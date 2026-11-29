@@ -90,6 +90,8 @@ export default function TransitDashboard() {
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState("")
   const [lastSync, setLastSync] = useState(null)
+  const [screen, setScreen] = useState("search")
+  const [searchResults, setSearchResults] = useState([])
 
   const refreshLiveBuses = useCallback(async (routeId, activeBoardingId, destinationId, routeStops) => {
     const liveResult = await apiGet("/api/v1/public/buses/live/", {
@@ -147,15 +149,6 @@ export default function TransitDashboard() {
         setStops(stopResult.stops || [])
         const allRoutes = routeResult.routes || []
         setRoutes(allRoutes)
-        const preferredRoute = allRoutes.find((item) => item.active_bus_count > 0) || allRoutes[0]
-        if (preferredRoute) {
-          const detail = await apiGet(`/api/v1/public/routes/${encodeURIComponent(preferredRoute.route_id)}/`)
-          if (!active) return
-          setRoute(detail)
-          const firstStopId = detail.route_stops[0]?.stop_id || ""
-          setBoardingStopId(firstStopId)
-          await refreshLiveBuses(preferredRoute.route_id, firstStopId, "", detail.route_stops)
-        }
       } catch (requestError) {
         if (active) setError(requestError.message)
       } finally {
@@ -231,17 +224,15 @@ export default function TransitDashboard() {
       || route.route_stops[route.route_stops.length - 1]
   }, [route, destination])
 
-  const segmentFare = useMemo(() => {
-    if (!route?.fares?.length || !selectedStop || !targetEndStop) return null
-    return route.fares.find(
-      (item) => item.from_stop_id === selectedStop.stop_id && item.to_stop_id === targetEndStop.stop_id,
-    ) || null
-  }, [route, selectedStop, targetEndStop])
-
   const segmentDistanceKm = useMemo(() => {
     if (!selectedStop || !targetEndStop) return null
     return Math.max(0, Number(targetEndStop.distance_km) - Number(selectedStop.distance_km))
   }, [selectedStop, targetEndStop])
+  const standardFare = selectedStop && targetEndStop
+    ? Math.round((Number(route?.fare_rule?.base_fare ?? 10)
+      + Math.max(0, Number(targetEndStop.distance_km) - Number(selectedStop.distance_km))
+        * Number(route?.fare_rule?.per_km_rate ?? 1.5) + Number.EPSILON) * 100) / 100
+    : null
 
   const totalActiveNetworkBuses = useMemo(
     () => routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0),
@@ -295,24 +286,48 @@ export default function TransitDashboard() {
     event.preventDefault()
     setSearching(true)
     setError("")
+    setScreen("results")
+    setRoute(null)
+    setBuses([])
+    setSelectedBusId("")
     try {
       const result = await apiGet("/api/v1/public/routes/", {
         origin_stop_id: origin,
         destination_stop_id: destination,
       })
-      setRoutes(result.routes || [])
-      if (result.routes?.length) {
-        await loadRoute(result.routes[0].route_id, origin, destination)
-      } else {
-        setRoute(null)
-        setBuses([])
-        setSelectedBusId("")
-        setEtaByBus({})
-      }
+      const matches = result.routes || []
+      setRoutes(matches)
+      const withBuses = await Promise.all(matches.map(async (item) => {
+        if (!item.active_bus_count) return { route: item, buses: [] }
+        try {
+          const live = await apiGet("/api/v1/public/buses/live/", {
+            route_id: item.route_id,
+            destination_stop_id: destination,
+          })
+          return { route: item, buses: live.buses || [] }
+        } catch (requestError) {
+          return { route: item, buses: [], error: requestError.message }
+        }
+      }))
+      setSearchResults(withBuses)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
       setSearching(false)
+    }
+  }
+
+  async function selectBus(routeItem, bus) {
+    setSelectedBusId(bus.bus_id)
+    try {
+      await loadRoute(routeItem.route_id, origin, destination)
+      setSelectedBusId(bus.bus_id)
+      setScreen("route")
+    } catch (requestError) {
+      setError(requestError.message)
+      setRoute(null)
+      setBuses([])
+      setScreen("results")
     }
   }
 
@@ -400,7 +415,7 @@ export default function TransitDashboard() {
           {route && <LiveBadge staleCount={staleBusCount} totalBuses={buses.length} />}
         </div>
 
-        <form className="route-search" onSubmit={searchRoutes}>
+        {screen === "search" && <form className="route-search" onSubmit={searchRoutes}>
           <label className="select-field">
             <span className="field-caption">FROM</span>
             <span className="field-control">
@@ -427,7 +442,42 @@ export default function TransitDashboard() {
           <button className="button button-primary search-button" type="submit" disabled={searching || loading}>
             {searching ? "Finding…" : "Find buses"} <span aria-hidden="true">→</span>
           </button>
-        </form>
+        </form>}
+
+        {screen === "results" && (
+          <section className="search-results" aria-labelledby="search-results-title">
+            <div className="search-results-heading">
+              <div>
+                <span className="eyebrow">YOUR TRIP</span>
+                <h2 id="search-results-title">Choose a bus</h2>
+                <p>{stops.find((stop) => stop.stop_id === origin)?.stop_name || "Any starting stop"} <span aria-hidden="true">→</span> {stops.find((stop) => stop.stop_id === destination)?.stop_name || "Any destination"}</p>
+              </div>
+              <button className="results-back-button" onClick={() => setScreen("search")} type="button">Edit stops</button>
+            </div>
+            {searching ? <p className="search-results-message" role="status">Finding routes and active buses…</p> : null}
+            {!searching && searchResults.length === 0 && !error ? <p className="search-results-message">No routes match these stops. Try changing or swapping them.</p> : null}
+            <div className="search-results-list">
+              {searchResults.map(({ route: item, buses: routeBuses, error: busError }) => (
+                <article className="search-route-card" key={item.route_id}>
+                  <div className="search-route-heading">
+                    <div>
+                      <h3>{item.route_name}</h3>
+                      <p>{stops.find((stop) => stop.stop_id === item.origin_stop_id)?.stop_name || "Route start"} <span aria-hidden="true">→</span> {stops.find((stop) => stop.stop_id === item.destination_stop_id)?.stop_name || "Route end"}</p>
+                    </div>
+                    <span className="search-route-count">{routeBuses.length} {routeBuses.length === 1 ? "bus" : "buses"}</span>
+                  </div>
+                  {busError ? <p className="search-results-message" role="alert">Could not load buses: {busError}</p> : routeBuses.length ? routeBuses.map((bus) => (
+                    <button className="search-bus-option" key={bus.bus_id} onClick={() => selectBus(item, bus)} type="button">
+                      <span className="search-bus-icon" aria-hidden="true">🚌</span>
+                      <span className="search-bus-copy"><b>{bus.bus_registration}</b><small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total} seats)</small></span>
+                      <span className="search-bus-action">View route <span aria-hidden="true">→</span></span>
+                    </button>
+                  )) : <p className="search-results-message">No active buses are available for this trip right now.</p>}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         {error && (
           <div className="error-banner" role="alert">
@@ -439,6 +489,15 @@ export default function TransitDashboard() {
           </div>
         )}
 
+        {screen === "route" && route && <>
+        <div className="route-screen-heading">
+          <button className="results-back-button" onClick={() => setScreen("results")} type="button">← Back to buses</button>
+          <div>
+            <b>{route.route_name}</b>
+            <span>{route.route_stops?.[0]?.stop_name} → {route.route_stops?.[route.route_stops.length - 1]?.stop_name}</span>
+            <small>{selectedBus?.bus_registration}</small>
+          </div>
+        </div>
         <div className="tracking-grid">
           <div className="route-overview">
             <div className="route-overview-heading">
@@ -450,9 +509,9 @@ export default function TransitDashboard() {
                     : "Available routes and active buses appear here"}
                 </small>
               </div>
-              {segmentFare && (
+              {standardFare != null && (
                 <span className="route-fare-chip">
-                  ₹{Number(segmentFare.fare).toFixed(2)} trip fare
+                  ₹{standardFare.toFixed(2)} standard fare
                 </span>
               )}
             </div>
@@ -607,27 +666,28 @@ export default function TransitDashboard() {
             )}
           </aside>
         </div>
+        </>}
       </section>
 
-      <section className="summary-section" id="journey-summary">
+      {screen === "route" && route && <section className="summary-section" id="journey-summary">
         <div className="summary-heading">
           <div>
             <span className="eyebrow">REAL-TIME TRIP DETAILS</span>
-            <h2>Fare breakdown & network telemetry</h2>
+            <h2>Trip details & standard fare</h2>
           </div>
           {route?.fare_rule && Number(route.fare_rule.discount_percentage) > 0 && (
-            <span className="discount-badge">{route.fare_rule.discount_percentage}% CONCESSION ACTIVE</span>
+            <span className="discount-badge">Standard price · no concessions</span>
           )}
         </div>
         <div className="summary-grid">
           <article className="summary-card">
             <span className="summary-icon">₹</span>
             <div>
-              <small>POINT-TO-POINT FARE</small>
-              <b>{segmentFare ? `₹${Number(segmentFare.fare).toFixed(2)}` : route?.fare_rule ? `From ₹${route.fare_rule.base_fare}` : "Unavailable"}</b>
+              <small>STANDARD TICKET FARE</small>
+              <b>{standardFare != null ? `₹${standardFare.toFixed(2)}` : "Unavailable"}</b>
               <p>
-                {segmentFare && selectedStop && targetEndStop
-                  ? `${selectedStop.stop_name} → ${targetEndStop.stop_name}`
+                {standardFare != null && selectedStop && targetEndStop
+                  ? `${selectedStop.stop_name} → ${targetEndStop.stop_name} · no concessions`
                   : route?.fare_rule
                     ? `Base ₹${route.fare_rule.base_fare} + ₹${route.fare_rule.per_km_rate}/km`
                     : "Select a route to compute fare"}
@@ -659,7 +719,7 @@ export default function TransitDashboard() {
             </div>
           </article>
         </div>
-      </section>
+      </section>}
 
       <footer className="dashboard-footer">
         <Link className="brand brand-small" href="/">

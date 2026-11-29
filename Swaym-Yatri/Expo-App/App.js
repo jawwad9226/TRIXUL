@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Modal,
   Platform,
   Pressable,
+  Share,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -13,8 +15,15 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { WebView } from 'react-native-webview';
 
 const CONFIGURED_API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+const RECENT_SEARCHES_KEY = '@swaym-yatri/recent-searches';
+const FEEDBACK_KEY = '@swaym-yatri/feedback';
+const GUIDE_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#f4f8f6;color:#20342f;font:15px Arial,sans-serif}.app{max-width:520px;margin:auto}.brand{font-weight:800;color:#357764;margin:6px 0 20px}.card{background:#fff;border:1px solid #e6ece7;border-radius:15px;padding:17px;margin:12px 0}.eyebrow{color:#357764;font-size:11px;font-weight:bold;letter-spacing:1px}.title{font-size:24px;font-weight:bold;margin:9px 0}.muted{color:#788780;font-size:13px;line-height:1.5}.field{padding:13px;border:1px solid #e8ede8;border-radius:9px;margin-top:9px;color:#52645c}.swap{text-align:center;color:#357764;font-weight:bold;padding:8px}.button{background:#357764;color:white;padding:14px;text-align:center;border-radius:9px;font-weight:bold;margin-top:12px}.route{font-weight:bold}.bus{border:1px solid #e6ece7;background:#fbfdfb;border-radius:9px;padding:14px;margin-top:10px}.stop{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #edf0ed}.dot{color:#357764;font-size:18px}
+</style></head><body><div class="app"><div class="brand">● Swaym Yatri</div><div class="eyebrow">YOUR EVERYDAY CITY GUIDE</div><div class="title">Where are you headed today?</div><div class="muted">A preview of the app. This guide is written in HTML and can be updated as features change.</div><div class="card"><b>Find buses on your route</b><div class="field">From · Central Station</div><div class="swap">⇅ Swap stops</div><div class="field">To · City Market</div><div class="button">Find buses</div></div><div class="card"><div class="eyebrow">NEXT</div><div class="title" style="font-size:19px">Choose a bus</div><div class="bus"><div class="route">Route 12 · 2 buses</div><div class="muted">Central Station → City Market</div><p>🚌 MH 01 AB 1234 · At River Road</p><div class="button">View route →</div></div></div><div class="card"><div class="eyebrow">LIVE ROUTE</div><div class="stop"><span class="dot">●</span><span>Central Station <span class="muted">· Your boarding stop</span></span></div><div class="stop"><span class="dot">○</span><span>River Road</span></div><div class="stop"><span class="dot">◎</span><span>City Market <span class="muted">· Destination</span></span></div></div><div class="card"><b>Tip</b><div class="muted">Choose your starting and ending stops, tap Find buses, then pick a bus to see its live route.</div></div></div></body></html>`;
 
 function isLocalDevelopmentHost(hostname) {
   return hostname === 'localhost'
@@ -433,6 +442,7 @@ function RouteProgress({
 
 export default function App() {
   const { width: windowWidth } = useWindowDimensions();
+  const contentRef = useRef(null);
   const [routes, setRoutes] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
@@ -453,6 +463,61 @@ export default function App() {
   const [lastRefresh, setLastRefresh] = useState(null);
   const [loginVisible, setLoginVisible] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [screen, setScreen] = useState('search');
+  const [searchResults, setSearchResults] = useState([]);
+  const [loadingSearch, setLoadingSearch] = useState(false);
+  const [recentSearches, setRecentSearches] = useState([]);
+  const [recentSearchError, setRecentSearchError] = useState('');
+  const [activeTool, setActiveTool] = useState('');
+  const [theme, setTheme] = useState('light');
+  const [language, setLanguage] = useState('English');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackKind, setFeedbackKind] = useState('Feedback');
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(RECENT_SEARCHES_KEY)
+      .then((saved) => {
+        if (active && saved) {
+          const parsed = JSON.parse(saved);
+          setRecentSearches(Array.isArray(parsed) ? parsed : []);
+        }
+      })
+      .catch((error) => {
+        if (active) setRecentSearchError(`Recent searches could not be loaded: ${error.message}`);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      AsyncStorage.getItem('@swaym-yatri/theme'),
+      AsyncStorage.getItem('@swaym-yatri/language'),
+    ]).then(([savedTheme, savedLanguage]) => {
+      if (!active) return;
+      if (savedTheme === 'light' || savedTheme === 'forest') setTheme(savedTheme);
+      if (['English', 'Hindi', 'Marathi'].includes(savedLanguage)) setLanguage(savedLanguage);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (screen === 'route') {
+        setScreen('results');
+        return true;
+      }
+      if (screen === 'results') {
+        setScreen('search');
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [screen]);
 
   const loadRoutes = useCallback(async (search = '', originId = '', destinationId = '') => {
     setLoadingRoutes(true);
@@ -488,24 +553,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadRoutes().then((routeResults) => {
-      const firstRoute = routeResults?.[0];
-      if (!firstRoute) return;
-      setSelectedRoute(firstRoute);
-      setLoadingRoute(true);
-      apiRequest(`routes/${encodeURIComponent(firstRoute.route_id)}/`)
-        .then((detail) => {
-          setRouteDetail(detail);
-          setSelectedStopId(detail.route_stops[0]?.stop_id || '');
-        })
-        .catch((error) => setApiError(error.message))
-        .finally(() => setLoadingRoute(false));
-    });
+    loadRoutes();
     loadStops();
   }, [loadRoutes, loadStops]);
 
   const selectRoute = async (route) => {
-    setSelectedRoute(route);
+    setSelectedRoute(null);
     setRouteDetail(null);
     setBuses([]);
     setBusesLoaded(false);
@@ -514,11 +567,14 @@ export default function App() {
     setApiError('');
     try {
       const detail = await apiRequest(`routes/${encodeURIComponent(route.route_id)}/`);
+      setSelectedRoute(route);
       setRouteDetail(detail);
       const sourceOnRoute = detail.route_stops.some((stop) => stop.stop_id === originStopId);
       setSelectedStopId(sourceOnRoute ? originStopId : detail.route_stops[0]?.stop_id || '');
+      return true;
     } catch (error) {
       setApiError(error.message);
+      return false;
     } finally {
       setLoadingRoute(false);
     }
@@ -615,13 +671,13 @@ export default function App() {
     || routeDetail?.route_stops?.[0];
   const targetEndStop = routeDetail?.route_stops?.find((stop) => stop.stop_id === destinationStopId)
     || routeDetail?.route_stops?.[routeDetail?.route_stops?.length - 1];
-  const segmentFare = boardingStop && targetEndStop
-    ? routeDetail?.fares?.find(
-      (item) => item.from_stop_id === boardingStop.stop_id && item.to_stop_id === targetEndStop.stop_id,
-    )
-    : null;
   const segmentDistanceKm = boardingStop && targetEndStop
     ? Math.max(0, Number(targetEndStop.distance_km) - Number(boardingStop.distance_km))
+    : null;
+  const standardFare = boardingStop && targetEndStop
+    ? Math.round((Number(routeDetail?.fare_rule?.base_fare ?? 10)
+      + Math.max(0, Number(targetEndStop.distance_km) - Number(boardingStop.distance_km))
+        * Number(routeDetail?.fare_rule?.per_km_rate ?? 1.5) + Number.EPSILON) * 100) / 100
     : null;
   const totalActiveNetworkBuses = routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0);
   const originIndex = routeDetail?.route_stops.findIndex(
@@ -695,21 +751,93 @@ export default function App() {
     routeEndIndex,
   ]);
 
+  const saveRecentSearch = async (search) => {
+    const searchId = JSON.stringify([
+      search.query.trim().toLocaleLowerCase(),
+      search.originStopId,
+      search.destinationStopId,
+    ]);
+    const entry = { ...search, searchId };
+    const next = [entry, ...recentSearches.filter((item) => item.searchId !== searchId)];
+    setRecentSearches(next);
+    try {
+      await AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      setRecentSearchError('');
+    } catch (error) {
+      setRecentSearchError(`Recent searches could not be saved: ${error.message}`);
+    }
+  };
+
+  const deleteRecentSearch = async (searchId) => {
+    const next = recentSearches.filter((item) => item.searchId !== searchId);
+    setRecentSearches(next);
+    try {
+      await AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      setRecentSearchError('');
+    } catch (error) {
+      setRecentSearchError(`Recent search could not be deleted: ${error.message}`);
+    }
+  };
+
+  const runSearch = async (search) => {
+    if (Boolean(search.originStopId) !== Boolean(search.destinationStopId)) {
+      setApiError('Choose both a source and destination, or clear both.');
+      return;
+    }
+    setQuery(search.query);
+    setOriginStopId(search.originStopId);
+    setDestinationStopId(search.destinationStopId);
+    setScreen('results');
+    setSelectedRoute(null);
+    setRouteDetail(null);
+    setBuses([]);
+    setSelectedBusId('');
+    setSearchResults([]);
+    setLoadingSearch(true);
+    try {
+      const matches = await loadRoutes(search.query, search.originStopId, search.destinationStopId);
+      const results = await Promise.all((matches || []).map(async (route) => {
+        if (!route.active_bus_count) return { route, buses: [] };
+        try {
+          const params = new URLSearchParams({ route_id: route.route_id });
+          if (search.destinationStopId) params.set('destination_stop_id', search.destinationStopId);
+          const live = await apiRequest(`buses/live/?${params}`);
+          return { route, buses: live.buses || [] };
+        } catch (error) {
+          return { route, buses: [], error: error.message };
+        }
+      }));
+      setSearchResults(results);
+      return results.some((result) => result.buses.length > 0);
+    } finally {
+      setLoadingSearch(false);
+    }
+  };
+
   const searchRoutes = async () => {
+    const search = { query, originStopId, destinationStopId };
     if (Boolean(originStopId) !== Boolean(destinationStopId)) {
       setApiError('Choose both a source and destination, or clear both.');
       return;
     }
-    const matches = await loadRoutes(query, originStopId, destinationStopId);
-    if (matches?.length) {
-      await selectRoute(matches[0]);
-    } else {
-      setSelectedRoute(null);
-      setRouteDetail(null);
-      setBuses([]);
-      setSelectedBusId('');
-      setBusesLoaded(false);
-      setEtas({});
+    const hasBuses = await runSearch(search);
+    if (hasBuses) await saveRecentSearch(search);
+  };
+
+  const runRecentSearch = async (search) => {
+    const hasBuses = await runSearch(search);
+    if (hasBuses) await saveRecentSearch(search);
+  };
+
+  const selectBus = async (route, bus) => {
+    setSelectedBusId(bus.bus_id);
+    try {
+      const loaded = await selectRoute(route);
+      if (!loaded) return;
+      setSelectedBusId(bus.bus_id);
+      setScreen('route');
+    } catch (error) {
+      setApiError(error.message);
     }
   };
 
@@ -729,19 +857,25 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f4f8f6" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <SafeAreaView style={[styles.safeArea, theme === 'forest' && styles.forestTheme]}>
+      <StatusBar barStyle="dark-content" backgroundColor={theme === 'forest' ? '#eaf2ee' : '#f4f8f6'} />
+      <ScrollView ref={contentRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.brandGroup}>
             <View style={styles.brandMark}><Text style={styles.brandMarkText}>s</Text></View>
             <Text style={styles.brand}>Swaym Yatri</Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={handleAccountPress} style={styles.accountButton}>
-            <Text style={styles.accountButtonText}>{authenticated ? 'Sign out' : 'Sign in'}</Text>
-          </Pressable>
         </View>
 
+        <View style={styles.topNavigation}>
+          <Pressable accessibilityRole="button" onPress={() => { setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'यात्रा' : language === 'Marathi' ? 'प्रवास' : 'Track'}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setActiveTool('theme')} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'थीम' : language === 'Marathi' ? 'रूप' : 'Theme'}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setActiveTool('language')} style={styles.navChip}><Text style={styles.navChipText}>{language}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setActiveTool('settings')} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'सेटिंग' : language === 'Marathi' ? 'सेटिंग्ज' : 'Settings'}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setActiveTool('guide')} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'गाइड' : language === 'Marathi' ? 'मार्गदर्शक' : 'Guide'}</Text></Pressable>
+        </View>
+
+        {screen === 'search' && <>
         <View style={styles.intro}>
           <View style={styles.introCopy}>
             <Text style={styles.eyebrow}><Text style={styles.eyebrowDot}>●</Text> YOUR EVERYDAY CITY GUIDE</Text>
@@ -809,9 +943,125 @@ export default function App() {
           </View>
         </View>
 
+        <View style={styles.recentSearchSection}>
+          <View style={styles.recentSearchHeading}>
+            <View>
+              <Text style={styles.sectionTitle}>Recent searches</Text>
+              <Text style={styles.muted}>Saved on this device until you remove them.</Text>
+            </View>
+            <Text style={styles.recentSearchCount}>{recentSearches.length}</Text>
+          </View>
+          {recentSearches.map((search) => {
+            const from = stops.find((stop) => stop.stop_id === search.originStopId)?.stop_name || 'Any starting stop';
+            const to = stops.find((stop) => stop.stop_id === search.destinationStopId)?.stop_name || 'Any destination';
+            return (
+              <View key={search.searchId} style={styles.recentSearchRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search again from ${from} to ${to}`}
+                  onPress={() => runRecentSearch(search)}
+                  style={({ pressed }) => [styles.recentSearchOpen, pressed && styles.cardPressed]}
+                >
+                  <Text style={styles.recentSearchRoute}>{from} → {to}</Text>
+                  {search.query ? <Text style={styles.recentSearchQuery}>Route: {search.query}</Text> : null}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete recent search from ${from} to ${to}`}
+                  onPress={() => deleteRecentSearch(search.searchId)}
+                  style={styles.recentSearchDelete}
+                >
+                  <Text style={styles.recentSearchDeleteText}>Delete</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+          {recentSearchError ? <Text accessibilityRole="alert" style={styles.errorText}>{recentSearchError}</Text> : null}
+          {recentSearches.length === 0 ? <Text style={styles.muted}>Your searches will appear here.</Text> : null}
+        </View>
+
+        <View style={styles.memberFeatures}>
+          <View style={styles.memberFeaturesHeading}>
+            <Text style={styles.memberFeaturesLock}>⌑</Text>
+            <View style={styles.memberFeaturesCopy}>
+              <Text style={styles.sectionTitle}>More for your trips</Text>
+              <Text style={styles.muted}>Member features will be announced here.</Text>
+            </View>
+          </View>
+          <View style={styles.memberFeaturePlaceholder}>
+            <Text style={styles.memberFeatureTitle}>More features are on the way</Text>
+            <Text style={styles.muted}>{authenticated ? 'You are signed in. New member features will appear here.' : 'Sign in to be ready when they arrive.'}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleAccountPress}
+            style={({ pressed }) => [styles.memberSignInButton, pressed && styles.buttonPressed]}
+          >
+            <Text style={styles.memberSignInButtonText}>{authenticated ? 'Sign out' : 'Sign in to unlock'}</Text>
+          </Pressable>
+        </View>
+
+        </>}
+
+        {screen === 'results' && (
+          <View style={styles.resultsScreen}>
+            <View style={styles.resultsHeader}>
+              <View style={styles.introCopy}>
+                <Text style={styles.eyebrow}>YOUR TRIP</Text>
+                <Text style={styles.resultsTitle}>Choose a bus</Text>
+                <Text style={styles.muted}>
+                  {stops.find((stop) => stop.stop_id === originStopId)?.stop_name || 'Any starting stop'} → {stops.find((stop) => stop.stop_id === destinationStopId)?.stop_name || 'Any destination'}
+                </Text>
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => setScreen('search')} style={styles.backButton}>
+                <Text style={styles.backButtonText}>Edit stops</Text>
+              </Pressable>
+            </View>
+            {loadingSearch ? <ActivityIndicator color="#357764" /> : null}
+            {!loadingSearch && searchResults.length === 0 && !apiError ? (
+              <Text style={styles.emptyStateText}>No routes match these stops. Try changing or swapping them.</Text>
+            ) : null}
+            {searchResults.map(({ route, buses: routeBuses, error: busError }) => (
+              <View key={route.route_id} style={styles.resultRouteCard}>
+                <View style={styles.resultRouteHeading}>
+                  <View style={styles.routeCopy}>
+                    <Text style={styles.sectionTitle}>{route.route_name}</Text>
+                    <Text style={styles.muted}>
+                      {stops.find((stop) => stop.stop_id === route.origin_stop_id)?.stop_name || 'Route start'} → {stops.find((stop) => stop.stop_id === route.destination_stop_id)?.stop_name || 'Route end'}
+                    </Text>
+                  </View>
+                  <Text style={styles.resultBusCount}>{routeBuses.length} {routeBuses.length === 1 ? 'bus' : 'buses'}</Text>
+                </View>
+                {routeBuses.map((bus) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`View route for bus ${bus.bus_registration}`}
+                    key={bus.bus_id}
+                    onPress={() => selectBus(route, bus)}
+                    style={({ pressed }) => [styles.resultBusCard, pressed && styles.cardPressed]}
+                  >
+                    <Text style={styles.activeBusIcon}>🚌</Text>
+                    <View style={styles.activeBusCopy}>
+                      <Text style={styles.activeBusRegistration}>{bus.bus_registration}</Text>
+                      <Text style={styles.activeBusStop}>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total} seats)</Text>
+                    </View>
+                    <Text style={styles.resultBusAction}>View route →</Text>
+                  </Pressable>
+                ))}
+                {busError ? <Text accessibilityRole="alert" style={styles.errorText}>Could not load buses: {busError}</Text> : null}
+                {routeBuses.length === 0 && !busError ? <Text style={styles.muted}>No active buses are available for this trip right now.</Text> : null}
+              </View>
+            ))}
+          </View>
+        )}
+
         {apiError ? <Text accessibilityRole="alert" style={styles.errorText}>{apiError}</Text> : null}
 
-        <View style={[styles.dashboardGrid, windowWidth >= 760 && selectedRoute && styles.dashboardGridWide]}>
+        {screen === 'route' && <>
+        <Pressable accessibilityRole="button" onPress={() => setScreen('results')} style={styles.routeBackButton}>
+          <Text style={styles.backButtonText}>← Back to buses</Text>
+        </Pressable>
+        <View style={[styles.dashboardGrid, windowWidth >= 820 && selectedRoute && styles.dashboardGridWide]}>
         {selectedRoute && (
           <View style={[styles.routePanel, windowWidth >= 760 && styles.routePanelWide]}>
             <View style={styles.routeHeading}>
@@ -825,9 +1075,13 @@ export default function App() {
                 </View>
               </View>
             </View>
+            <Text style={styles.muted}>
+              Route: {stops.find((stop) => stop.stop_id === selectedRoute.origin_stop_id)?.stop_name || 'Start'} → {stops.find((stop) => stop.stop_id === selectedRoute.destination_stop_id)?.stop_name || 'End'}
+            </Text>
             {loadingRoute ? <ActivityIndicator color="#087e75" /> : null}
             {routeDetail && (
               <>
+                <Text style={styles.fieldLabel}>Your trip: {boardingStop?.stop_name || 'Start'} → {targetEndStop?.stop_name || 'Destination'}</Text>
                 <Text style={styles.fieldLabel}>Route progress</Text>
                 <RouteProgress
                   stops={visibleStops}
@@ -930,14 +1184,14 @@ export default function App() {
                   <View style={styles.infoCard}>
                     <Text style={styles.infoIcon}>₹</Text>
                     <View style={styles.infoCopy}>
-                      <Text style={styles.infoLabel}>POINT-TO-POINT FARE</Text>
+                      <Text style={styles.infoLabel}>STANDARD TICKET FARE · NO CONCESSIONS</Text>
                       <Text style={styles.infoValue}>
-                        {segmentFare ? `₹${Number(segmentFare.fare).toFixed(2)}` : routeDetail.fare_rule ? `From ₹${routeDetail.fare_rule.base_fare}` : 'Fare unavailable'}
+                        {standardFare != null ? `₹${standardFare.toFixed(2)}` : 'Fare unavailable'}
                       </Text>
                       <Text style={styles.infoCaption}>
-                        {routeDetail.fare_rule
-                          ? `₹${routeDetail.fare_rule.per_km_rate}/km${segmentDistanceKm != null ? ` · ${segmentDistanceKm.toFixed(1)} km` : ''}${Number(routeDetail.fare_rule.discount_percentage) > 0 ? ` · ${routeDetail.fare_rule.discount_percentage}% discount active` : ''}`
-                          : 'No fare rule provided'}
+                        {boardingStop && targetEndStop
+                          ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${segmentDistanceKm != null ? ` · ${segmentDistanceKm.toFixed(1)} km` : ''}`
+                          : 'Choose a starting stop and destination'}
                       </Text>
                     </View>
                   </View>
@@ -947,38 +1201,6 @@ export default function App() {
           </View>
         )}
 
-        <View style={[styles.section, selectedRoute && windowWidth >= 760 && styles.routeListSide]}>
-          <View style={styles.routeListHeading}>
-            <View><Text style={styles.sectionTitle}>Available routes</Text><Text style={styles.muted}>{routes.length} routes</Text></View>
-            <Text style={styles.routeListIcon}>≋</Text>
-          </View>
-          {loadingRoutes ? <ActivityIndicator color="#357764" /> : null}
-          {!loadingRoutes && routes.length === 0 ? (
-            <Text style={styles.emptyStateText}>No routes serve those stops yet. Try swapping or clearing filters.</Text>
-          ) : null}
-          {routes.map((route) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: route.route_id === selectedRoute?.route_id }}
-              key={route.route_id}
-              onPress={() => selectRoute(route)}
-              style={({ pressed }) => [
-                styles.routeCard,
-                route.route_id === selectedRoute?.route_id && styles.routeCardSelected,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.routeBadge}><Text style={styles.routeBadgeText}>{route.route_id.replace('route-', '')}</Text></View>
-              <View style={styles.routeCopy}>
-                <Text style={styles.routeName}>{route.route_name}</Text>
-                <Text style={styles.muted}>
-                  {route.active_bus_count} {route.active_bus_count === 1 ? 'bus' : 'buses'} · {route.stop_count} stops
-                </Text>
-              </View>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          ))}
-        </View>
         </View>
 
         <View style={styles.discoverSection}>
@@ -988,7 +1210,7 @@ export default function App() {
             <Text style={styles.discoverIcon}>₹</Text>
             <View style={styles.discoverCopy}>
               <Text style={styles.discoverName}>
-                {segmentFare ? `Estimated fare: ₹${Number(segmentFare.fare).toFixed(2)}` : 'Select origin & destination for exact fare'}
+                {standardFare != null ? `Standard fare: ₹${standardFare.toFixed(2)} (no concessions)` : 'Select origin & destination for exact fare'}
               </Text>
               <Text style={styles.discoverCaption}>
                 {boardingStop && targetEndStop ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}` : 'Live PostGIS fare rule'}
@@ -1005,17 +1227,41 @@ export default function App() {
             </View>
           </View>
         </View>
+        </>}
+
+        {screen === 'search' && <View style={styles.bottomTools}>
+          <Text style={styles.sectionTitle}>More ways we can help</Text>
+          <View style={styles.toolGrid}>
+          <Pressable accessibilityRole="button" onPress={() => { setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.toolCard}><Text style={styles.toolIcon}>↗</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'रूट ट्रैक करें' : language === 'Marathi' ? 'मार्ग ट्रॅक करा' : 'Track a route'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'बसें खोजें और उनका लाइव रूट देखें।' : language === 'Marathi' ? 'बस शोधा आणि त्यांचा थेट मार्ग पहा.' : 'Find buses and follow their live stops.'}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setFeedbackKind('Feedback'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.toolCard}><Text style={styles.toolIcon}>✎</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'प्रतिक्रिया' : language === 'Marathi' ? 'अभिप्राय' : 'Feedback'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'बताएं कि क्या बेहतर हो सकता है।' : language === 'Marathi' ? 'काय सुधारता येईल ते सांगा.' : 'Tell us what could work better.'}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setActiveTool('help')} style={styles.toolCard}><Text style={styles.toolIcon}>?</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'मदद और गाइड' : language === 'Marathi' ? 'मदत आणि मार्गदर्शक' : 'Help & guide'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'यात्रा की योजना के आसान चरण देखें।' : language === 'Marathi' ? 'प्रवासाचे सोपे टप्पे पहा.' : 'See simple steps to plan a trip.'}</Text></Pressable>
+            {authenticated && <Pressable accessibilityRole="button" onPress={() => setActiveTool('member')} style={styles.toolCard}><Text style={styles.toolIcon}>✦</Text><Text style={styles.toolTitle}>Member features</Text><Text style={styles.toolCopy}>More account features will appear here.</Text></Pressable>}
+          </View>
+        </View>}
 
         <Text style={styles.footer}>Swaym Yatri · Connected to TRIXUL PostGIS & ETM Telemetry</Text>
       </ScrollView>
-      <View style={styles.bottomNav}>
-        <View style={styles.bottomNavItem}><Text style={styles.bottomNavIcon}>↗</Text><Text style={styles.bottomNavText}>Tracker</Text></View>
-        <View style={styles.bottomNavItem}><Text style={styles.bottomNavIcon}>₹</Text><Text style={styles.bottomNavText}>Fares</Text></View>
-        <Pressable onPress={handleAccountPress} style={styles.bottomNavItem}>
-          <Text style={styles.bottomNavIcon}>✦</Text>
-          <Text style={styles.bottomNavText}>{authenticated ? 'Sign out' : 'Sign in'}</Text>
-        </Pressable>
-      </View>
+      <Modal animationType="slide" onRequestClose={() => setActiveTool('')} transparent visible={Boolean(activeTool)}>
+        <View style={styles.toolModalBackdrop}><View style={styles.toolModalCard}>
+          <View style={styles.toolModalHeader}><Text style={styles.toolModalTitle}>{activeTool === 'guide' || activeTool === 'help' ? 'How to use Swaym Yatri' : activeTool === 'theme' ? 'Choose a theme' : activeTool === 'language' ? 'Choose a language' : activeTool === 'feedback' ? feedbackKind : activeTool === 'member' ? 'Member features' : 'Settings'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setActiveTool('')} style={styles.modalClose}><Text style={styles.modalCloseText}>×</Text></Pressable></View>
+          {activeTool === 'guide' ? <WebView originWhitelist={['*']} source={{ html: GUIDE_HTML }} style={styles.guideWebView} /> : null}
+          {activeTool === 'help' ? <View><Text style={styles.toolCopy}>1. Choose a starting stop and destination (or leave both as Any stop).{ '\n' }2. Tap Find buses to see routes with buses currently running.{ '\n' }3. Select a bus to view its route, stops, arrival progress, and fare.</Text><Pressable onPress={() => setActiveTool('guide')} style={styles.memberSignInButton}><Text style={styles.memberSignInButtonText}>Open visual guide</Text></Pressable></View> : null}
+          {activeTool === 'theme' ? <View style={styles.settingsOptions}><Text style={styles.toolCopy}>App appearance</Text>{['light', 'forest'].map((value) => <Pressable key={value} accessibilityRole="button" onPress={async () => { setTheme(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/theme', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value === 'light' ? '○  Light' : '○  Forest'}</Text><Text style={styles.muted}>{theme === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
+          {activeTool === 'language' ? <View style={styles.settingsOptions}>{['English', 'Hindi', 'Marathi'].map((value) => <Pressable key={value} accessibilityRole="button" onPress={async () => { setLanguage(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/language', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value}</Text><Text style={styles.muted}>{language === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
+          {activeTool === 'settings' ? <View style={styles.settingsOptions}>
+            <Pressable onPress={() => setActiveTool('theme')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Theme</Text><Text style={styles.muted}>{theme === 'light' ? 'Light' : 'Forest'} ›</Text></Pressable>
+            <Pressable onPress={() => setActiveTool('language')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Language</Text><Text style={styles.muted}>{language} ›</Text></Pressable>
+            <Pressable onPress={() => Share.share({ title: 'Swaym Yatri', message: 'Plan your bus trip with Swaym Yatri.' })} style={styles.settingsRow}><Text style={styles.settingsRowText}>Share app</Text><Text style={styles.muted}>›</Text></Pressable>
+            <Pressable onPress={() => setActiveTool('rate')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Rate us</Text><Text style={styles.muted}>›</Text></Pressable>
+            <Pressable onPress={() => { setFeedbackKind('Report an issue'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.settingsRow}><Text style={styles.settingsRowText}>Report an issue</Text><Text style={styles.muted}>›</Text></Pressable>
+            <Pressable onPress={() => { setFeedbackKind('Suggestion'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.settingsRow}><Text style={styles.settingsRowText}>Send a suggestion</Text><Text style={styles.muted}>›</Text></Pressable>
+            <Pressable onPress={() => setActiveTool('guide')} style={styles.settingsRow}><Text style={styles.settingsRowText}>How to use the app</Text><Text style={styles.muted}>›</Text></Pressable>
+          </View> : null}
+          {activeTool === 'rate' ? <View><Text style={styles.toolCopy}>The store listing link will be available when the app is published.</Text><Pressable onPress={() => setActiveTool('')} style={styles.memberSignInButton}><Text style={styles.memberSignInButtonText}>Done</Text></Pressable></View> : null}
+          {activeTool === 'feedback' ? <View>{feedbackSent ? <Text style={styles.toolCopy}>Thanks. Your {feedbackKind.toLowerCase()} is saved on this device.</Text> : <><Text style={styles.toolCopy}>Your message stays on this device until a feedback service is connected.</Text><TextInput accessibilityLabel={feedbackKind} multiline onChangeText={setFeedbackText} placeholder="Write a message" style={styles.feedbackInput} value={feedbackText} /><Pressable disabled={!feedbackText.trim()} onPress={async () => { try { const saved = JSON.parse(await AsyncStorage.getItem(FEEDBACK_KEY) || '[]'); saved.unshift({ kind: feedbackKind, message: feedbackText.trim(), createdAt: new Date().toISOString() }); await AsyncStorage.setItem(FEEDBACK_KEY, JSON.stringify(saved)); setFeedbackSent(true); } catch { setFeedbackSent(false); } }} style={[styles.memberSignInButton, !feedbackText.trim() && styles.disabledButton]}><Text style={styles.memberSignInButtonText}>Save feedback</Text></Pressable></>}</View> : null}
+          {activeTool === 'member' ? <Text style={styles.toolCopy}>You’re signed in. Member-only tools can be added here as they become available.</Text> : null}
+        </View></View>
+      </Modal>
       <PhoneLoginModal
         onAuthenticated={() => { setAuthenticated(true); setLoginVisible(false); }}
         onClose={() => setLoginVisible(false)}
@@ -1027,6 +1273,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#fbfcfa' },
+  forestTheme: { backgroundColor: '#eaf2ee' },
   content: { width: '100%', maxWidth: 1120, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24, gap: 16 },
   header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomColor: '#e7ece8', borderBottomWidth: StyleSheet.hairlineWidth },
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 9 },
@@ -1035,6 +1282,9 @@ const styles = StyleSheet.create({
   brand: { color: '#20342f', fontSize: 15, fontWeight: '800', letterSpacing: -0.3 },
   accountButton: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 10 },
   accountButtonText: { color: '#285d4f', fontSize: 12, fontWeight: '800' },
+  topNavigation: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingVertical: 4 },
+  navChip: { minHeight: 35, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: '#e1e9e3', backgroundColor: '#fff' },
+  navChipText: { color: '#285d4f', fontSize: 11, fontWeight: '800' },
   intro: { minHeight: 105, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9 },
   introCopy: { flex: 1, minWidth: 0 },
   eyebrow: { color: '#357764', fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
@@ -1199,8 +1449,52 @@ const styles = StyleSheet.create({
   bottomNavItem: { minWidth: 70, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
   bottomNavIcon: { color: '#357764', fontSize: 18, lineHeight: 21 },
   bottomNavText: { color: '#788780', fontSize: 9, fontWeight: '700' },
-  swapButton: { alignSelf: 'flex-start', borderColor: '#dce6e2', borderWidth: 1, borderRadius: 20, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6 },
-  swapButtonText: { color: '#285d4f', fontSize: 11, fontWeight: '800' },
+  swapButton: { alignSelf: 'flex-end', minHeight: 42, justifyContent: 'center', marginTop: 3, marginRight: 15, borderColor: '#dce6e2', borderWidth: 1, borderRadius: 21, backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 8 },
+  swapButtonText: { color: '#285d4f', fontSize: 12, fontWeight: '800' },
+  resultsScreen: { gap: 12, padding: 14, borderColor: '#e6ece7', borderWidth: 1, borderRadius: 14, backgroundColor: '#fff' },
+  resultsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 2 },
+  resultsTitle: { color: '#20342f', fontSize: 22, fontWeight: '800', marginTop: 4 },
+  backButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderColor: '#d6e4da', borderWidth: 1, borderRadius: 9, backgroundColor: '#fff' },
+  backButtonText: { color: '#285d4f', fontSize: 12, fontWeight: '800' },
+  resultRouteCard: { gap: 8, padding: 12, borderColor: '#e6ece7', borderWidth: 1, borderRadius: 11, backgroundColor: '#fbfdfb' },
+  resultRouteHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  resultBusCount: { color: '#285d4f', backgroundColor: '#e8f1ec', fontSize: 11, fontWeight: '800', overflow: 'hidden', borderRadius: 18, paddingHorizontal: 9, paddingVertical: 6 },
+  resultBusCard: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 9, paddingVertical: 8, borderColor: '#e6ece7', borderWidth: 1, borderRadius: 9, backgroundColor: '#fff' },
+  resultBusAction: { color: '#285d4f', fontSize: 10, fontWeight: '800' },
+  routeBackButton: { alignSelf: 'flex-start', minHeight: 42, justifyContent: 'center', paddingHorizontal: 12, borderColor: '#d6e4da', borderWidth: 1, borderRadius: 9, backgroundColor: '#fff' },
+  recentSearchSection: { gap: 8, padding: 14, borderColor: '#e6ece7', borderWidth: 1, borderRadius: 14, backgroundColor: '#fff' },
+  recentSearchHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 2 },
+  recentSearchCount: { minWidth: 28, borderRadius: 16, backgroundColor: '#e8f1ec', color: '#285d4f', fontSize: 11, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 5, textAlign: 'center' },
+  recentSearchRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 8, borderColor: '#e6ece7', borderWidth: 1, borderRadius: 9, backgroundColor: '#fbfdfb', paddingHorizontal: 10 },
+  recentSearchOpen: { flex: 1, justifyContent: 'center', minHeight: 48 },
+  recentSearchRoute: { color: '#20342f', fontSize: 12, fontWeight: '800' },
+  recentSearchQuery: { color: '#788780', fontSize: 10, marginTop: 3 },
+  recentSearchDelete: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 },
+  recentSearchDeleteText: { color: '#9a5144', fontSize: 11, fontWeight: '800' },
+  bottomTools: { gap: 10, paddingTop: 4 },
+  toolGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  toolCard: { flexGrow: 1, flexBasis: 145, minHeight: 120, borderRadius: 13, borderColor: '#e6ece7', borderWidth: 1, backgroundColor: '#fff', padding: 13 },
+  toolIcon: { width: 29, height: 29, overflow: 'hidden', borderRadius: 9, backgroundColor: '#eaf3ed', color: '#357764', fontSize: 18, lineHeight: 29, textAlign: 'center', fontWeight: '800' },
+  toolTitle: { color: '#20342f', fontSize: 12, fontWeight: '800', marginTop: 9 },
+  toolCopy: { color: '#788780', fontSize: 12, lineHeight: 18, marginTop: 8 },
+  toolModalBackdrop: { flex: 1, justifyContent: 'center', backgroundColor: '#20342f88', padding: 16 },
+  toolModalCard: { width: '100%', maxWidth: 560, maxHeight: '90%', alignSelf: 'center', overflow: 'hidden', borderRadius: 16, backgroundColor: '#fff', padding: 17 },
+  toolModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 10 },
+  toolModalTitle: { flex: 1, color: '#20342f', fontSize: 18, fontWeight: '800' },
+  guideWebView: { minHeight: 420, borderRadius: 10, backgroundColor: '#f4f8f6' },
+  settingsOptions: { gap: 2 },
+  settingsRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomColor: '#edf0ed', borderBottomWidth: StyleSheet.hairlineWidth },
+  settingsRowText: { color: '#20342f', fontSize: 13, fontWeight: '700' },
+  feedbackInput: { minHeight: 120, textAlignVertical: 'top', borderColor: '#e6ece7', borderWidth: 1, borderRadius: 10, color: '#20342f', padding: 12, marginTop: 12 },
+  disabledButton: { opacity: 0.5 },
+  memberFeatures: { gap: 11, padding: 15, borderColor: '#dce8df', borderWidth: 1, borderRadius: 14, backgroundColor: '#f5faf6' },
+  memberFeaturesHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  memberFeaturesLock: { width: 38, height: 38, borderRadius: 11, overflow: 'hidden', backgroundColor: '#e1eee5', color: '#357764', fontSize: 21, lineHeight: 38, textAlign: 'center' },
+  memberFeaturesCopy: { flex: 1 },
+  memberFeaturePlaceholder: { padding: 12, borderColor: '#e2ebe5', borderWidth: 1, borderRadius: 10, backgroundColor: '#fff' },
+  memberFeatureTitle: { color: '#20342f', fontSize: 12, fontWeight: '800' },
+  memberSignInButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#357764', paddingHorizontal: 14 },
+  memberSignInButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   crowdPill: { alignSelf: 'flex-start', borderRadius: 20, backgroundColor: '#eaf4ed', marginTop: 8, paddingHorizontal: 10, paddingVertical: 4 },
   crowdPillYellow: { backgroundColor: '#fff4df' },
   crowdPillRed: { backgroundColor: '#fdecea' },
