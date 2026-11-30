@@ -1,29 +1,112 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   BackHandler,
   Modal,
   Platform,
-  Pressable,
+  Pressable as NativePressable,
   Share,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
+  Text as NativeText,
+  TextInput as NativeTextInput,
   useWindowDimensions,
-  View,
+  useColorScheme,
+  View as NativeView,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 
 const CONFIGURED_API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const RECENT_SEARCHES_KEY = '@swaym-yatri/recent-searches';
 const FEEDBACK_KEY = '@swaym-yatri/feedback';
+const ThemeContext = createContext(false);
+
+const darkColorTokens = {
+  color: {
+    '#20342f': '#edf5ee', '#34443d': '#dbe7de', '#285d4f': '#91c9a5',
+    '#357764': '#83c89c', '#788780': '#afbeb3', '#7b8c91': '#b6c3c6',
+    '#73827a': '#bdc9bf', '#26755e': '#8ecfa7', '#95622f': '#e8b875',
+    '#a56a2c': '#e8b875', '#9a5144': '#f0a296', '#b33f35': '#ff9588',
+    '#1f6b43': '#9bd8ad', '#8c5a18': '#f0c779', '#a53024': '#ff9b8f',
+    '#8d9992': '#a8b6ac', '#64a183': '#91cba8',
+  },
+  backgroundColor: {
+    '#fbfcfa': '#141d18', '#f4f8f6': '#141d18', '#fff': '#1e2a23',
+    '#ffffffd9': '#26342c', '#fbfdfb': '#202d26', '#f5f8f4': '#1a2720',
+    '#f5faf6': '#202d26', '#f0f7f1': '#26382d', '#e8f1ec': '#2b4034',
+    '#eaf3ed': '#293d32', '#eaf3ec': '#293d32', '#e4f0e7': '#2b4034',
+    '#edf4ee': '#293d32', '#e1eee5': '#2b4034', '#eaf4ed': '#293d32',
+    '#eaf2ee': '#202d26', '#fff8ef': '#332a1d', '#fff0dc': '#49371f',
+    '#fff4df': '#49371f', '#fdecea': '#442522', '#fff7f4': '#382321',
+    '#ffffff': '#1e2a23',
+  },
+  borderColor: {
+    '#e7ece8': '#35443a', '#e6ece7': '#35443a', '#e8ede8': '#35443a',
+    '#e1e9e3': '#3b4b40', '#dce6e2': '#3b4b40', '#e4eae4': '#35443a',
+    '#dce8df': '#3b4b40', '#e2ebe5': '#3b4b40', '#e8eee9': '#35443a',
+    '#edf0ed': '#35443a', '#f1d8d1': '#62403a', '#d6e4da': '#3b4b40',
+    '#d7e7dc': '#3b4b40', '#9fbea9': '#587763',
+  },
+};
+
+function themeStyle(style, dark) {
+  if (!dark || !style) return style;
+  const flattened = StyleSheet.flatten(style) || {};
+  const themed = { ...flattened };
+  for (const [property, tokens] of Object.entries(darkColorTokens)) {
+    const value = themed[property];
+    if (typeof value === 'string' && tokens[value.toLowerCase()]) themed[property] = tokens[value.toLowerCase()];
+  }
+  return themed;
+}
+
+function ThemedText({ style, ...props }) {
+  const dark = useContext(ThemeContext);
+  return <NativeText {...props} style={themeStyle(style, dark)} />;
+}
+
+function ThemedView({ style, ...props }) {
+  const dark = useContext(ThemeContext);
+  return <NativeView {...props} style={themeStyle(style, dark)} />;
+}
+
+function ThemedPressable({ style, ...props }) {
+  const dark = useContext(ThemeContext);
+  const themed = typeof style === 'function' ? (state) => themeStyle(style(state), dark) : themeStyle(style, dark);
+  return <NativePressable {...props} style={themed} />;
+}
+
+function ThemedTextInput({ style, ...props }) {
+  const dark = useContext(ThemeContext);
+  return <NativeTextInput {...props} style={themeStyle(style, dark)} />;
+}
+
+const Text = ThemedText;
+const View = ThemedView;
+const Pressable = ThemedPressable;
+const TextInput = ThemedTextInput;
 const GUIDE_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;padding:20px;background:#f4f8f6;color:#20342f;font:15px Arial,sans-serif}.app{max-width:520px;margin:auto}.brand{font-weight:800;color:#357764;margin:6px 0 20px}.card{background:#fff;border:1px solid #e6ece7;border-radius:15px;padding:17px;margin:12px 0}.eyebrow{color:#357764;font-size:11px;font-weight:bold;letter-spacing:1px}.title{font-size:24px;font-weight:bold;margin:9px 0}.muted{color:#788780;font-size:13px;line-height:1.5}.field{padding:13px;border:1px solid #e8ede8;border-radius:9px;margin-top:9px;color:#52645c}.swap{text-align:center;color:#357764;font-weight:bold;padding:8px}.button{background:#357764;color:white;padding:14px;text-align:center;border-radius:9px;font-weight:bold;margin-top:12px}.route{font-weight:bold}.bus{border:1px solid #e6ece7;background:#fbfdfb;border-radius:9px;padding:14px;margin-top:10px}.stop{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #edf0ed}.dot{color:#357764;font-size:18px}
 </style></head><body><div class="app"><div class="brand">● Swaym Yatri</div><div class="eyebrow">YOUR EVERYDAY CITY GUIDE</div><div class="title">Where are you headed today?</div><div class="muted">A preview of the app. This guide is written in HTML and can be updated as features change.</div><div class="card"><b>Find buses on your route</b><div class="field">From · Central Station</div><div class="swap">⇅ Swap stops</div><div class="field">To · City Market</div><div class="button">Find buses</div></div><div class="card"><div class="eyebrow">NEXT</div><div class="title" style="font-size:19px">Choose a bus</div><div class="bus"><div class="route">Route 12 · 2 buses</div><div class="muted">Central Station → City Market</div><p>🚌 MH 01 AB 1234 · At River Road</p><div class="button">View route →</div></div></div><div class="card"><div class="eyebrow">LIVE ROUTE</div><div class="stop"><span class="dot">●</span><span>Central Station <span class="muted">· Your boarding stop</span></span></div><div class="stop"><span class="dot">○</span><span>River Road</span></div><div class="stop"><span class="dot">◎</span><span>City Market <span class="muted">· Destination</span></span></div></div><div class="card"><b>Tip</b><div class="muted">Choose your starting and ending stops, tap Find buses, then pick a bus to see its live route.</div></div></div></body></html>`;
+
+function getGuideHtml(dark) {
+  if (!dark) return GUIDE_HTML;
+  return GUIDE_HTML
+    .replace(/#f4f8f6/g, '#141d18')
+    .replace(/#20342f/g, '#edf5ee')
+    .replace(/#fff/g, '#1e2a23')
+    .replace(/#fbfdfb/g, '#202d26')
+    .replace(/#788780/g, '#afbeb3')
+    .replace(/#e6ece7/g, '#35443a')
+    .replace(/#e8ede8/g, '#35443a')
+    .replace(/#357764/g, '#83c89c')
+    .replace(/#eaf3ed/g, '#293d32')
+    .replace(/#52645c/g, '#dbe7de');
+}
 
 function isLocalDevelopmentHost(hostname) {
   return hostname === 'localhost'
@@ -288,16 +371,28 @@ function Button({ children, onPress, secondary = false, disabled = false }) {
   );
 }
 
-function StopSelector({ label, stops, value, onChange, loading, onRetry }) {
+function StopSelector({ label, stops, value, onChange, loading, onRetry, containerStyle }) {
   const [visible, setVisible] = useState(false);
+  const [stopSearch, setStopSearch] = useState('');
+  const stopSearchInputRef = useRef(null);
   const selectedStop = stops.find((stop) => stop.stop_id === value);
+  const sortedStops = [...stops].sort((left, right) => left.stop_name.localeCompare(right.stop_name, undefined, { sensitivity: 'base' }));
+  const matchingStops = sortedStops.filter((stop) => stop.stop_name.toLocaleLowerCase().includes(stopSearch.trim().toLocaleLowerCase()));
+  useEffect(() => {
+    if (!visible) return undefined;
+    const focusTimer = setTimeout(() => stopSearchInputRef.current?.focus(), 180);
+    return () => clearTimeout(focusTimer);
+  }, [visible]);
   const openSelector = () => {
-    if (stops.length) setVisible(true);
+    if (stops.length) {
+      setStopSearch('');
+      setVisible(true);
+    }
     else onRetry();
   };
 
   return (
-    <View style={styles.stopSelector}>
+    <View style={[styles.stopSelector, containerStyle]}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <Pressable
         accessibilityRole="button"
@@ -330,10 +425,22 @@ function StopSelector({ label, stops, value, onChange, loading, onRetry }) {
                 <Text style={styles.modalCloseText}>×</Text>
               </Pressable>
             </View>
+            <TextInput
+              accessibilityLabel="Search stops by name"
+              autoCapitalize="words"
+              autoFocus
+              onChangeText={setStopSearch}
+              placeholder="Type a stop name"
+              placeholderTextColor="#7b8c91"
+              returnKeyType="search"
+              ref={stopSearchInputRef}
+              style={styles.stopSearchInput}
+              value={stopSearch}
+            />
             <ScrollView keyboardShouldPersistTaps="handled">
               {[
                 { stop_id: '', stop_name: 'Any stop' },
-                ...stops,
+                ...matchingStops,
               ].map((stop) => (
           <Pressable
             accessibilityRole="button"
@@ -351,6 +458,9 @@ function StopSelector({ label, stops, value, onChange, loading, onRetry }) {
             {stop.stop_id === value && <Text style={styles.stopOptionCheck}>✓</Text>}
           </Pressable>
               ))}
+              {matchingStops.length === 0 && stopSearch.trim() ? (
+                <Text style={styles.stopSearchEmpty}>No stops match “{stopSearch.trim()}”.</Text>
+              ) : null}
             </ScrollView>
           </View>
         </View>
@@ -440,9 +550,12 @@ function RouteProgress({
   );
 }
 
-export default function App() {
+function AppContent() {
   const { width: windowWidth } = useWindowDimensions();
+  const systemColorScheme = useColorScheme();
   const contentRef = useRef(null);
+  const drawerWidth = Math.min(windowWidth * 0.84, 340);
+  const [drawerOffset] = useState(() => new Animated.Value(-drawerWidth));
   const [routes, setRoutes] = useState([]);
   const [stops, setStops] = useState([]);
   const [query, setQuery] = useState('');
@@ -469,11 +582,14 @@ export default function App() {
   const [recentSearches, setRecentSearches] = useState([]);
   const [recentSearchError, setRecentSearchError] = useState('');
   const [activeTool, setActiveTool] = useState('');
-  const [theme, setTheme] = useState('light');
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const [activeBottomTab, setActiveBottomTab] = useState('tracker');
+  const [theme, setTheme] = useState('system');
   const [language, setLanguage] = useState('English');
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackKind, setFeedbackKind] = useState('Feedback');
+  const isDarkTheme = theme === 'dark' || (theme === 'system' && systemColorScheme === 'dark');
 
   useEffect(() => {
     let active = true;
@@ -497,11 +613,24 @@ export default function App() {
       AsyncStorage.getItem('@swaym-yatri/language'),
     ]).then(([savedTheme, savedLanguage]) => {
       if (!active) return;
-      if (savedTheme === 'light' || savedTheme === 'forest') setTheme(savedTheme);
+      if (['system', 'light', 'dark'].includes(savedTheme)) setTheme(savedTheme);
+      else if (savedTheme === 'forest') setTheme('system');
       if (['English', 'Hindi', 'Marathi'].includes(savedLanguage)) setLanguage(savedLanguage);
     }).catch(() => {});
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!drawerVisible) return undefined;
+    drawerOffset.setValue(-drawerWidth);
+    const animation = Animated.timing(drawerOffset, {
+      toValue: 0,
+      duration: 230,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [drawerVisible, drawerOffset, drawerWidth]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -553,6 +682,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Initial network loading is intentionally triggered by the mount effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadRoutes();
     loadStops();
   }, [loadRoutes, loadStops]);
@@ -612,6 +743,8 @@ export default function App() {
 
   useEffect(() => {
     if (!selectedStopId || buses.length === 0 || !routeDetail) {
+      // Clear stale ETA data whenever the selected trip no longer has a stop.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setEtas({});
       return undefined;
     }
@@ -705,6 +838,8 @@ export default function App() {
 
   useEffect(() => {
     if (!selectedBus || !routeDetail?.route_stops?.length) {
+      // Clear the old stop estimates when there is no selected bus to query.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setStopEtas({});
       return undefined;
     }
@@ -857,23 +992,29 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, theme === 'forest' && styles.forestTheme]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme === 'forest' ? '#eaf2ee' : '#f4f8f6'} />
-      <ScrollView ref={contentRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ThemeContext.Provider value={isDarkTheme}>
+    <SafeAreaView style={themeStyle(styles.safeArea, isDarkTheme)}>
+      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} backgroundColor={isDarkTheme ? '#121a16' : '#f4f8f6'} />
+      <ScrollView ref={contentRef} contentContainerStyle={[styles.content, Platform.OS === 'android' && styles.contentWithBottomNav]} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.brandGroup}>
             <View style={styles.brandMark}><Text style={styles.brandMarkText}>s</Text></View>
             <Text style={styles.brand}>Swaym Yatri</Text>
           </View>
+          {Platform.OS === 'android' && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => setDrawerVisible(true)} style={styles.menuButton}>
+              <Text style={styles.menuButtonText}>☰</Text>
+            </Pressable>
+          )}
         </View>
 
-        <View style={styles.topNavigation}>
+        {Platform.OS !== 'android' && <View style={styles.topNavigation}>
           <Pressable accessibilityRole="button" onPress={() => { setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'यात्रा' : language === 'Marathi' ? 'प्रवास' : 'Track'}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => setActiveTool('theme')} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'थीम' : language === 'Marathi' ? 'रूप' : 'Theme'}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => setActiveTool('language')} style={styles.navChip}><Text style={styles.navChipText}>{language}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => setActiveTool('settings')} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'सेटिंग' : language === 'Marathi' ? 'सेटिंग्ज' : 'Settings'}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => setActiveTool('guide')} style={styles.navChip}><Text style={styles.navChipText}>{language === 'Hindi' ? 'गाइड' : language === 'Marathi' ? 'मार्गदर्शक' : 'Guide'}</Text></Pressable>
-        </View>
+        </View>}
 
         {screen === 'search' && <>
         <View style={styles.intro}>
@@ -913,7 +1054,7 @@ export default function App() {
             }}
             style={styles.swapButton}
           >
-            <Text style={styles.swapButtonText}>⇅ Swap stops</Text>
+            <Text style={styles.swapButtonText}>⇅</Text>
           </Pressable>
           <StopSelector
             label="To"
@@ -922,6 +1063,7 @@ export default function App() {
             onChange={setDestinationStopId}
             loading={loadingStops}
             onRetry={loadStops}
+            containerStyle={styles.stopSelectorAfterSwap}
           />
           <View style={styles.searchRow}>
             <TextInput
@@ -1017,7 +1159,7 @@ export default function App() {
                 <Text style={styles.backButtonText}>Edit stops</Text>
               </Pressable>
             </View>
-            {loadingSearch ? <ActivityIndicator color="#357764" /> : null}
+            {loadingSearch ? <ActivityIndicator color={isDarkTheme ? '#83c89c' : '#357764'} /> : null}
             {!loadingSearch && searchResults.length === 0 && !apiError ? (
               <Text style={styles.emptyStateText}>No routes match these stops. Try changing or swapping them.</Text>
             ) : null}
@@ -1078,7 +1220,7 @@ export default function App() {
             <Text style={styles.muted}>
               Route: {stops.find((stop) => stop.stop_id === selectedRoute.origin_stop_id)?.stop_name || 'Start'} → {stops.find((stop) => stop.stop_id === selectedRoute.destination_stop_id)?.stop_name || 'End'}
             </Text>
-            {loadingRoute ? <ActivityIndicator color="#087e75" /> : null}
+            {loadingRoute ? <ActivityIndicator color={isDarkTheme ? '#83c89c' : '#087e75'} /> : null}
             {routeDetail && (
               <>
                 <Text style={styles.fieldLabel}>Your trip: {boardingStop?.stop_name || 'Start'} → {targetEndStop?.stop_name || 'Destination'}</Text>
@@ -1178,7 +1320,7 @@ export default function App() {
                     </Pressable>
                   );
                 })}
-                {!busesLoaded && !apiError ? <ActivityIndicator color="#357764" /> : null}
+                {!busesLoaded && !apiError ? <ActivityIndicator color={isDarkTheme ? '#83c89c' : '#357764'} /> : null}
 
                 <View style={styles.bottomInfo}>
                   <View style={styles.infoCard}>
@@ -1229,7 +1371,7 @@ export default function App() {
         </View>
         </>}
 
-        {screen === 'search' && <View style={styles.bottomTools}>
+        {screen === 'search' && Platform.OS !== 'android' && <View style={styles.bottomTools}>
           <Text style={styles.sectionTitle}>More ways we can help</Text>
           <View style={styles.toolGrid}>
           <Pressable accessibilityRole="button" onPress={() => { setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.toolCard}><Text style={styles.toolIcon}>↗</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'रूट ट्रैक करें' : language === 'Marathi' ? 'मार्ग ट्रॅक करा' : 'Track a route'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'बसें खोजें और उनका लाइव रूट देखें।' : language === 'Marathi' ? 'बस शोधा आणि त्यांचा थेट मार्ग पहा.' : 'Find buses and follow their live stops.'}</Text></Pressable>
@@ -1241,15 +1383,50 @@ export default function App() {
 
         <Text style={styles.footer}>Swaym Yatri · Connected to TRIXUL PostGIS & ETM Telemetry</Text>
       </ScrollView>
+      {Platform.OS === 'android' && <View style={styles.bottomNav}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Track a route" accessibilityState={{ selected: activeBottomTab === 'tracker' }} onPress={() => { setActiveBottomTab('tracker'); setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.bottomNavItem}>
+          <View style={[styles.bottomNavIconPill, activeBottomTab === 'tracker' && styles.bottomNavIconPillActive]}><Text style={[styles.bottomNavIcon, activeBottomTab === 'tracker' && styles.bottomNavIconActive]}>↗</Text></View>
+          <Text style={[styles.bottomNavText, activeBottomTab === 'tracker' && styles.bottomNavTextActive]}>Tracker</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Send feedback" accessibilityState={{ selected: activeBottomTab === 'feedback' }} onPress={() => { setActiveBottomTab('feedback'); setFeedbackKind('Feedback'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.bottomNavItem}>
+          <View style={[styles.bottomNavIconPill, activeBottomTab === 'feedback' && styles.bottomNavIconPillActive]}><Text style={[styles.bottomNavIcon, activeBottomTab === 'feedback' && styles.bottomNavIconActive]}>✎</Text></View>
+          <Text style={[styles.bottomNavText, activeBottomTab === 'feedback' && styles.bottomNavTextActive]}>Feedback</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Help and guide" accessibilityState={{ selected: activeBottomTab === 'help' }} onPress={() => { setActiveBottomTab('help'); setActiveTool('help'); }} style={styles.bottomNavItem}>
+          <View style={[styles.bottomNavIconPill, activeBottomTab === 'help' && styles.bottomNavIconPillActive]}><Text style={[styles.bottomNavIcon, activeBottomTab === 'help' && styles.bottomNavIconActive]}>?</Text></View>
+          <Text style={[styles.bottomNavText, activeBottomTab === 'help' && styles.bottomNavTextActive]}>Help</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={authenticated ? 'Sign out' : 'Sign in'} accessibilityState={{ selected: activeBottomTab === 'account' }} onPress={() => { setActiveBottomTab('account'); handleAccountPress(); }} style={styles.bottomNavItem}>
+          <View style={[styles.bottomNavIconPill, activeBottomTab === 'account' && styles.bottomNavIconPillActive]}><Text style={[styles.bottomNavIcon, activeBottomTab === 'account' && styles.bottomNavIconActive]}>♙</Text></View>
+          <Text style={[styles.bottomNavText, activeBottomTab === 'account' && styles.bottomNavTextActive]}>Account</Text>
+        </Pressable>
+      </View>}
+      {Platform.OS === 'android' && <Modal animationType="none" onRequestClose={() => setDrawerVisible(false)} transparent visible={drawerVisible}>
+        <View style={styles.drawerBackdrop}>
+          <Pressable accessibilityLabel="Close navigation menu" onPress={() => setDrawerVisible(false)} style={styles.drawerScrim} />
+          <Animated.View style={[themeStyle(styles.drawerPanel, isDarkTheme), { width: drawerWidth, transform: [{ translateX: drawerOffset }] }]}>
+            <View style={styles.drawerHeading}>
+              <View style={styles.brandGroup}><View style={styles.brandMark}><Text style={styles.brandMarkText}>s</Text></View><Text style={styles.brand}>Swaym Yatri</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setDrawerVisible(false)} style={styles.modalClose}><Text style={styles.modalCloseText}>×</Text></Pressable>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>↗</Text><Text style={styles.drawerItemText}>Track route</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('theme'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>◐</Text><Text style={styles.drawerItemText}>Theme</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('language'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>文</Text><Text style={styles.drawerItemText}>Language</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('settings'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>⚙</Text><Text style={styles.drawerItemText}>Settings</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('guide'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>ⓘ</Text><Text style={styles.drawerItemText}>How to use</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); handleAccountPress(); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>♙</Text><Text style={styles.drawerItemText}>{authenticated ? 'Sign out' : 'Sign in'}</Text></Pressable>
+          </Animated.View>
+        </View>
+      </Modal>}
       <Modal animationType="slide" onRequestClose={() => setActiveTool('')} transparent visible={Boolean(activeTool)}>
         <View style={styles.toolModalBackdrop}><View style={styles.toolModalCard}>
           <View style={styles.toolModalHeader}><Text style={styles.toolModalTitle}>{activeTool === 'guide' || activeTool === 'help' ? 'How to use Swaym Yatri' : activeTool === 'theme' ? 'Choose a theme' : activeTool === 'language' ? 'Choose a language' : activeTool === 'feedback' ? feedbackKind : activeTool === 'member' ? 'Member features' : 'Settings'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setActiveTool('')} style={styles.modalClose}><Text style={styles.modalCloseText}>×</Text></Pressable></View>
-          {activeTool === 'guide' ? <WebView originWhitelist={['*']} source={{ html: GUIDE_HTML }} style={styles.guideWebView} /> : null}
+          {activeTool === 'guide' ? <WebView originWhitelist={['*']} source={{ html: getGuideHtml(isDarkTheme) }} style={themeStyle(styles.guideWebView, isDarkTheme)} /> : null}
           {activeTool === 'help' ? <View><Text style={styles.toolCopy}>1. Choose a starting stop and destination (or leave both as Any stop).{ '\n' }2. Tap Find buses to see routes with buses currently running.{ '\n' }3. Select a bus to view its route, stops, arrival progress, and fare.</Text><Pressable onPress={() => setActiveTool('guide')} style={styles.memberSignInButton}><Text style={styles.memberSignInButtonText}>Open visual guide</Text></Pressable></View> : null}
-          {activeTool === 'theme' ? <View style={styles.settingsOptions}><Text style={styles.toolCopy}>App appearance</Text>{['light', 'forest'].map((value) => <Pressable key={value} accessibilityRole="button" onPress={async () => { setTheme(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/theme', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value === 'light' ? '○  Light' : '○  Forest'}</Text><Text style={styles.muted}>{theme === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
+          {activeTool === 'theme' ? <View style={styles.settingsOptions}><Text style={styles.toolCopy}>Choose System to follow your phone’s display setting.</Text>{['system', 'light', 'dark'].map((value) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: theme === value }} onPress={async () => { setTheme(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/theme', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value === 'system' ? '◉  System default' : value === 'light' ? '☀  Light' : '☾  Dark'}</Text><Text style={styles.muted}>{theme === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
           {activeTool === 'language' ? <View style={styles.settingsOptions}>{['English', 'Hindi', 'Marathi'].map((value) => <Pressable key={value} accessibilityRole="button" onPress={async () => { setLanguage(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/language', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value}</Text><Text style={styles.muted}>{language === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
           {activeTool === 'settings' ? <View style={styles.settingsOptions}>
-            <Pressable onPress={() => setActiveTool('theme')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Theme</Text><Text style={styles.muted}>{theme === 'light' ? 'Light' : 'Forest'} ›</Text></Pressable>
+            <Pressable onPress={() => setActiveTool('theme')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Theme</Text><Text style={styles.muted}>{theme === 'system' ? 'System default' : theme === 'light' ? 'Light' : 'Dark'} ›</Text></Pressable>
             <Pressable onPress={() => setActiveTool('language')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Language</Text><Text style={styles.muted}>{language} ›</Text></Pressable>
             <Pressable onPress={() => Share.share({ title: 'Swaym Yatri', message: 'Plan your bus trip with Swaym Yatri.' })} style={styles.settingsRow}><Text style={styles.settingsRowText}>Share app</Text><Text style={styles.muted}>›</Text></Pressable>
             <Pressable onPress={() => setActiveTool('rate')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Rate us</Text><Text style={styles.muted}>›</Text></Pressable>
@@ -1268,15 +1445,26 @@ export default function App() {
         visible={loginVisible}
       />
     </SafeAreaView>
+    </ThemeContext.Provider>
   );
 }
 
-const styles = StyleSheet.create({
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AppContent />
+    </SafeAreaProvider>
+  );
+}
+
+const baseStyles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#fbfcfa' },
-  forestTheme: { backgroundColor: '#eaf2ee' },
   content: { width: '100%', maxWidth: 1120, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24, gap: 16 },
+  contentWithBottomNav: { paddingBottom: 92 },
   header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomColor: '#e7ece8', borderBottomWidth: StyleSheet.hairlineWidth },
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  menuButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: 2, borderRadius: 10, backgroundColor: '#e8f1ec' },
+  menuButtonText: { color: '#285d4f', fontSize: 19, fontWeight: '800' },
   brandMark: { width: 31, height: 31, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 10, borderTopRightRadius: 10, borderBottomRightRadius: 10, borderBottomLeftRadius: 3, backgroundColor: '#357764' },
   brandMarkText: { color: '#fff', fontFamily: 'Georgia', fontSize: 21, fontStyle: 'italic', fontWeight: '700' },
   brand: { color: '#20342f', fontSize: 15, fontWeight: '800', letterSpacing: -0.3 },
@@ -1306,16 +1494,19 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff', borderColor: '#e8ede8', borderRadius: 8, borderWidth: 1, color: '#34443d', fontSize: 13, minHeight: 44, paddingHorizontal: 11 },
   searchInput: { flex: 1 },
   stopSelector: { marginTop: 7, paddingHorizontal: 15 },
+  stopSelectorAfterSwap: { marginTop: 0 },
   stopSelectButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderColor: '#e8ede8', borderWidth: 1, borderRadius: 8, backgroundColor: '#fff', paddingHorizontal: 11 },
   stopSelectValue: { flex: 1, color: '#34443d', fontSize: 13 },
   stopSelectChevron: { color: '#357764', fontSize: 19, fontWeight: '700' },
   stopUnavailable: { color: '#a56a2c', fontSize: 10, marginTop: 4 },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#20342f88' },
   modalDismiss: { flex: 1 },
-  stopPicker: { width: '100%', maxWidth: 600, maxHeight: '80%', alignSelf: 'center', borderTopLeftRadius: 18, borderTopRightRadius: 18, backgroundColor: '#fbfcfa', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 20 },
+  stopPicker: { width: '100%', maxWidth: 600, maxHeight: '84%', alignSelf: 'center', borderTopLeftRadius: 18, borderTopRightRadius: 18, backgroundColor: '#fbfcfa', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 20 },
   stopPickerHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 },
   stopPickerTitle: { color: '#20342f', fontSize: 17, fontWeight: '800' },
   stopPickerCaption: { color: '#788780', fontSize: 11, marginTop: 4 },
+  stopSearchInput: { minHeight: 46, borderColor: '#e1e9e3', borderWidth: 1, borderRadius: 10, backgroundColor: '#fff', color: '#34443d', fontSize: 14, marginBottom: 9, paddingHorizontal: 12 },
+  stopSearchEmpty: { color: '#788780', fontSize: 13, paddingHorizontal: 8, paddingVertical: 18, textAlign: 'center' },
   modalClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#e8f1ec' },
   modalCloseText: { color: '#285d4f', fontSize: 25, lineHeight: 28 },
   stopOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomColor: '#e7ece8', borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 7 },
@@ -1445,12 +1636,23 @@ const styles = StyleSheet.create({
   discoverCaption: { color: '#788780', fontSize: 9, marginTop: 3 },
   comingSoon: { maxWidth: 75, color: '#a56a2c', fontSize: 7, fontWeight: '800', textAlign: 'right' },
   footer: { color: '#8d9992', fontSize: 9, paddingTop: 10, textAlign: 'center' },
-  bottomNav: { minHeight: 59, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopColor: '#e6ece7', borderTopWidth: StyleSheet.hairlineWidth, backgroundColor: '#fff' },
-  bottomNavItem: { minWidth: 70, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
-  bottomNavIcon: { color: '#357764', fontSize: 18, lineHeight: 21 },
-  bottomNavText: { color: '#788780', fontSize: 9, fontWeight: '700' },
-  swapButton: { alignSelf: 'flex-end', minHeight: 42, justifyContent: 'center', marginTop: 3, marginRight: 15, borderColor: '#dce6e2', borderWidth: 1, borderRadius: 21, backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 8 },
-  swapButtonText: { color: '#285d4f', fontSize: 12, fontWeight: '800' },
+  bottomNav: { minHeight: 67, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopColor: '#e6ece7', borderTopWidth: StyleSheet.hairlineWidth, backgroundColor: '#fff', paddingHorizontal: 7, paddingTop: 4, paddingBottom: 5 },
+  bottomNavItem: { flex: 1, minWidth: 62, height: 58, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 12 },
+  bottomNavIconPill: { minWidth: 38, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  bottomNavIconPillActive: { backgroundColor: '#eaf5ff' },
+  bottomNavIcon: { color: '#64748b', fontSize: 18, lineHeight: 22, fontWeight: '700' },
+  bottomNavIconActive: { color: '#1769aa' },
+  bottomNavText: { color: '#64748b', fontSize: 9, fontWeight: '700' },
+  bottomNavTextActive: { color: '#1769aa' },
+  drawerBackdrop: { flex: 1, flexDirection: 'row', backgroundColor: '#17211d88' },
+  drawerScrim: { ...StyleSheet.absoluteFillObject },
+  drawerPanel: { height: '100%', backgroundColor: '#fbfcfa', paddingHorizontal: 18, paddingTop: 24, elevation: 18, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 4, height: 0 } },
+  drawerHeading: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomColor: '#e7ece8', borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 10, paddingBottom: 10 },
+  drawerItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomColor: '#edf0ed', borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4 },
+  drawerItemIcon: { width: 28, color: '#357764', fontSize: 18, textAlign: 'center' },
+  drawerItemText: { color: '#20342f', fontSize: 14, fontWeight: '700' },
+  swapButton: { alignSelf: 'center', width: 38, height: 38, alignItems: 'center', justifyContent: 'center', marginTop: 7, marginBottom: 0, borderColor: '#dce6e2', borderWidth: 1, borderRadius: 19, backgroundColor: '#fff' },
+  swapButtonText: { color: '#285d4f', fontSize: 20, fontWeight: '800' },
   resultsScreen: { gap: 12, padding: 14, borderColor: '#e6ece7', borderWidth: 1, borderRadius: 14, backgroundColor: '#fff' },
   resultsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 2 },
   resultsTitle: { color: '#20342f', fontSize: 22, fontWeight: '800', marginTop: 4 },
@@ -1502,3 +1704,5 @@ const styles = StyleSheet.create({
   crowdPillTextYellow: { color: '#8c5a18' },
   crowdPillTextRed: { color: '#a53024' },
 });
+
+const styles = baseStyles;
