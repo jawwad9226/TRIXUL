@@ -32,7 +32,7 @@ const deleteToken = async (key) => {
 export const API_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
-  "https://trixul.onrender.com"
+  ""
 ).replace(/\/+$/, "");
 
 export const getApiErrorMessage = (error) => {

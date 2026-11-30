@@ -20,7 +20,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 
-const CONFIGURED_API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+const CONFIGURED_API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 const RECENT_SEARCHES_KEY = '@swaym-yatri/recent-searches';
 const FEEDBACK_KEY = '@swaym-yatri/feedback';
 const ThemeContext = createContext(false);
@@ -118,6 +118,10 @@ function isLocalDevelopmentHost(hostname) {
 }
 
 function resolveApiBaseUrl() {
+  if (!CONFIGURED_API_BASE_URL) {
+    throw new Error('EXPO_PUBLIC_API_BASE_URL is missing from the project-root .env file');
+  }
+
   const url = new URL(CONFIGURED_API_BASE_URL);
   if (
     Platform.OS === 'web'
