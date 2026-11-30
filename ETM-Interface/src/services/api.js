@@ -1,10 +1,10 @@
-import axios from 'axios';
-import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
+import axios from "axios";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 
 const setToken = async (key, value) => {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === "web") {
     await AsyncStorage.setItem(key, value);
   } else {
     await SecureStore.setItemAsync(key, value);
@@ -12,7 +12,7 @@ const setToken = async (key, value) => {
 };
 
 const getToken = async (key) => {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === "web") {
     return await AsyncStorage.getItem(key);
   } else {
     return await SecureStore.getItemAsync(key);
@@ -20,7 +20,7 @@ const getToken = async (key) => {
 };
 
 const deleteToken = async (key) => {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === "web") {
     await AsyncStorage.removeItem(key);
   } else {
     await SecureStore.deleteItemAsync(key);
@@ -29,13 +29,13 @@ const deleteToken = async (key) => {
 
 // Retrieve API URL from Expo Environment Variables
 // Defaults to 10.0.2.2 for Android emulator if not set in .env
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8000";
 
 const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 10000,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
 });
 
@@ -43,16 +43,16 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   async (config) => {
     try {
-      const token = await getToken('jwt_token');
+      const token = await getToken("jwt_token");
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
     } catch (error) {
-      console.error('Error fetching token from SecureStore', error);
+      console.error("Error fetching token from SecureStore", error);
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 // Response Interceptor: Handle 401 Unauthorized with silent refresh
@@ -60,48 +60,53 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response && error.response.status === 401 && !originalRequest._retry) {
+    if (
+      error.response &&
+      error.response.status === 401 &&
+      !originalRequest._retry
+    ) {
       originalRequest._retry = true;
       try {
-        const refreshToken = await getToken('refresh_token');
+        const refreshToken = await getToken("refresh_token");
         if (refreshToken) {
           const res = await axios.post(`${API_URL}/api/v1/auth/refresh/`, {
             refresh: refreshToken,
           });
           const newAccess = res.data?.access || res.data?.token;
           if (newAccess) {
-            await setToken('jwt_token', newAccess);
+            await setToken("jwt_token", newAccess);
             originalRequest.headers.Authorization = `Bearer ${newAccess}`;
             return apiClient(originalRequest);
           }
         }
       } catch (refreshErr) {
-        console.warn('Session expired. Silent refresh failed.');
+        console.warn("Session expired. Silent refresh failed.");
       }
       // If refresh fails, clear tokens
-      await deleteToken('jwt_token');
-      await deleteToken('refresh_token');
+      await deleteToken("jwt_token");
+      await deleteToken("refresh_token");
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 // --- API Service Functions ---
 
 /**
  * Authentication Service
- * @param {string} emp_id 
+ * @param {string} emp_id
  */
 export const login = async (emp_id) => {
-  const response = await apiClient.post('/api/v1/auth/login/', { emp_id });
-  const token = response.data.token || response.data.access || response.data.tokens?.access;
+  const response = await apiClient.post("/api/v1/auth/login/", { emp_id });
+  const token =
+    response.data.token || response.data.access || response.data.tokens?.access;
   const refreshToken = response.data.refresh || response.data.tokens?.refresh;
-  
+
   if (token) {
-    await setToken('jwt_token', token);
+    await setToken("jwt_token", token);
   }
   if (refreshToken) {
-    await setToken('refresh_token', refreshToken);
+    await setToken("refresh_token", refreshToken);
   }
   return response.data;
 };
@@ -116,7 +121,7 @@ export const login = async (emp_id) => {
  * @param {string} payload.timestamp - ISO-8601-string
  */
 export const sendHeartbeat = async (payload) => {
-  const response = await apiClient.post('/api/v1/telemetry/heartbeat/', {
+  const response = await apiClient.post("/api/v1/telemetry/heartbeat/", {
     shift_id: payload.shift_id,
     latitude: payload.latitude,
     longitude: payload.longitude,
@@ -138,7 +143,7 @@ export const sendHeartbeat = async (payload) => {
  * @param {string} payload.timestamp - ISO-8601-string
  */
 export const issueTicket = async (payload) => {
-  const response = await apiClient.post('/api/v1/ticketing/issue/', {
+  const response = await apiClient.post("/api/v1/ticketing/issue/", {
     shift_id: payload.shift_id,
     source_stop_id: payload.source_stop_id,
     dest_stop_id: payload.dest_stop_id,
@@ -169,7 +174,7 @@ export const fetchRouteData = async (routeId) => {
  * @param {number} [payload.longitude]
  */
 export const reportIncident = async (payload) => {
-  const response = await apiClient.post('/api/v1/admin/incidents/', payload);
+  const response = await apiClient.post("/api/v1/admin/incidents/", payload);
   return response.data;
 };
 
@@ -180,7 +185,7 @@ export const reportIncident = async (payload) => {
  * @param {Array} payload.tickets
  */
 export const batchSyncTickets = async (payload) => {
-  const response = await apiClient.post('/api/v1/sync/batch/', payload);
+  const response = await apiClient.post("/api/v1/sync/batch/", payload);
   return response.data;
 };
 
@@ -189,7 +194,9 @@ export const batchSyncTickets = async (payload) => {
  * @param {string} shiftId
  */
 export const fetchShiftSummary = async (shiftId) => {
-  const response = await apiClient.get(`/api/v1/ticketing/shift/${shiftId}/summary/`);
+  const response = await apiClient.get(
+    `/api/v1/ticketing/shift/${shiftId}/summary/`,
+  );
   return response.data;
 };
 
@@ -197,7 +204,7 @@ export const fetchShiftSummary = async (shiftId) => {
  * Live Fleet Directory for Other Buses
  */
 export const fetchActiveFleet = async () => {
-  const response = await apiClient.get('/api/v1/admin/fleet/');
+  const response = await apiClient.get("/api/v1/admin/fleet/");
   return response.data;
 };
 
@@ -205,7 +212,7 @@ export const fetchActiveFleet = async () => {
  * Live Incident Stream for Road Advisories & Updates
  */
 export const fetchActiveIncidents = async () => {
-  const response = await apiClient.get('/api/v1/admin/incidents/');
+  const response = await apiClient.get("/api/v1/admin/incidents/");
   return response.data;
 };
 
@@ -213,7 +220,7 @@ export const fetchActiveIncidents = async () => {
  * Dynamic Fare Controls Lookup
  */
 export const fetchFareControls = async () => {
-  const response = await apiClient.get('/api/v1/admin/fare-controls/');
+  const response = await apiClient.get("/api/v1/admin/fare-controls/");
   return response.data;
 };
 
@@ -221,7 +228,7 @@ export const fetchFareControls = async () => {
  * Dispatch Options Lookup (Buses & Routes)
  */
 export const fetchDispatchOptions = async () => {
-  const response = await apiClient.get('/api/v1/admin/dispatch-options/');
+  const response = await apiClient.get("/api/v1/admin/dispatch-options/");
   return response.data;
 };
 
@@ -230,7 +237,11 @@ export const fetchDispatchOptions = async () => {
  * Creates a real Active shift in PostgreSQL so it is immediately trackable on Admin Dashboard
  */
 export const selfDispatchShift = async ({ emp_id, bus_id, route_id }) => {
-  const response = await apiClient.post('/api/v1/admin/shifts/', { emp_id, bus_id, route_id });
+  const response = await apiClient.post("/api/v1/admin/shifts/", {
+    emp_id,
+    bus_id,
+    route_id,
+  });
   return response.data;
 };
 

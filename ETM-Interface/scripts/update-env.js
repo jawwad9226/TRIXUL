@@ -19,8 +19,8 @@ function getLocalIp() {
 const localIp = getLocalIp();
 const envPath = path.join(__dirname, "..", ".env");
 const envContent = [
-  `EXPO_PUBLIC_API_URL=http://${localIp}:8000`,
-  `EXPO_PUBLIC_API_BASE_URL=http://${localIp}:8000`,
+  `EXPO_PUBLIC_API_URL=https://trixul.onrender.com`,
+  `EXPO_PUBLIC_API_BASE_URL=https://trixul.onrender.com`,
   `EXPO_PUBLIC_LOCAL_IP=${localIp}`,
   "",
 ].join("\n");
