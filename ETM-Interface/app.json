@@ -17,6 +17,8 @@
     "ios": {
       "bundleIdentifier": "com.trixual.etm"
     },
-    "plugins": []
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }
