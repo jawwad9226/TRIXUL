@@ -27,9 +27,64 @@ const deleteToken = async (key) => {
   }
 };
 
-// Retrieve API URL from Expo Environment Variables
-// Defaults to 10.0.2.2 for Android emulator if not set in .env
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8000";
+// Expo reads public variables from the project-root .env file at startup.
+// Keep the previous variable as an alias for older local configurations.
+export const API_URL = (
+  process.env.EXPO_PUBLIC_API_BASE_URL ||
+  process.env.EXPO_PUBLIC_API_URL ||
+  "https://trixul.onrender.com"
+).replace(/\/+$/, "");
+
+export const getApiErrorMessage = (error) => {
+  const data = error?.response?.data;
+  const firstMessage = (value) => {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) return firstMessage(value[0]);
+    if (value && typeof value === "object") {
+      for (const item of Object.values(value)) {
+        const message = firstMessage(item);
+        if (message) return message;
+      }
+    }
+    return "";
+  };
+
+  if (error?.code === "ECONNABORTED" || error?.code === "ETIMEDOUT") {
+    return "The server took too long to respond. Check your connection and try again.";
+  }
+  if (!error?.response) {
+    if (!error?.isAxiosError && !error?.request) {
+      return error?.message || "The request could not be completed.";
+    }
+    return "Could not connect to TRIXUL. Check your internet connection and try again.";
+  }
+  if (error.response.status === 401 || error.response.status === 403) {
+    return firstMessage(data) || "The employee ID was not accepted. Check it and try again.";
+  }
+  if (error.response.status >= 500) {
+    return "TRIXUL is temporarily unavailable. Please try again shortly.";
+  }
+  return firstMessage(data) || error.message || "The request could not be completed.";
+};
+
+export const checkBackendConnection = async (timeoutMs = 8000) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    // This public endpoint checks that the deployed API routes are responding,
+    // not just that the hosting domain can be reached.
+    const response = await fetch(`${API_URL}/api/v1/public/routes/`, {
+      method: "HEAD",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`TRIXUL returned HTTP ${response.status}`);
+    }
+    return true;
+  } finally {
+    clearTimeout(timeout);
+  }
+};
 
 const apiClient = axios.create({
   baseURL: API_URL,
@@ -63,6 +118,7 @@ apiClient.interceptors.response.use(
     if (
       error.response &&
       error.response.status === 401 &&
+      !originalRequest.url?.includes("/auth/login/") &&
       !originalRequest._retry
     ) {
       originalRequest._retry = true;
