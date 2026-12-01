@@ -1,4 +1,4 @@
-const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
+const configuredApiBaseUrl = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "https://trixul.onrender.com"
 
 function isLocalDevelopmentHost(hostname) {
   return hostname === "localhost"

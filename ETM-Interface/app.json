@@ -5,9 +5,6 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "backgroundColor": "#07111f"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -17,6 +14,16 @@
     "ios": {
       "bundleIdentifier": "com.trixual.etm"
     },
-    "plugins": []
+    "plugins": [
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#07111f"
+        }
+      ]
+    ]
   }
 }

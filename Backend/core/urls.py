@@ -9,11 +9,12 @@ from .views import (
     BatchTicketSyncView, ShiftTicketSummaryView, AdminFareControlView,
     CsrfTokenView, OtpRequestView, OtpVerifyView, AuthSessionView, LogoutView,
     PublicRouteListView, PublicRouteDetailView, PublicStopListView,
-    PublicLiveBusListView, PublicBusEtaView,
+    PublicLiveBusListView, PublicBusEtaView, HealthCheckView,
 )
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/v1/health/', HealthCheckView.as_view(), name='health_check'),
 
     # ── ETM (Stage 1 & 2) ──────────────────────────────────────────────────────
     path('api/v1/auth/login/', ConductorLoginView.as_view(), name='conductor_login'),
