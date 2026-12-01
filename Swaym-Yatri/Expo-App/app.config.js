@@ -23,18 +23,14 @@ function readEnvFile(filePath) {
 
 const expoProjectRoot = path.dirname(require.resolve('./package.json'));
 const localEnv = readEnvFile(path.resolve(expoProjectRoot, '.env'));
-const parentLocalEnv = readEnvFile(path.resolve(expoProjectRoot, '..', '.env.local'));
-const parentEnv = readEnvFile(path.resolve(expoProjectRoot, '..', '.env'));
 
-const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL
+const apiBaseUrl = process.env.API_BASE_URL
+  || localEnv.API_BASE_URL
+  || process.env.EXPO_PUBLIC_API_BASE_URL
   || process.env.EXPO_PUBLIC_API_URL
   || localEnv.EXPO_PUBLIC_API_BASE_URL
   || localEnv.EXPO_PUBLIC_API_URL
-  || parentLocalEnv.EXPO_PUBLIC_API_BASE_URL
-  || parentLocalEnv.NEXT_PUBLIC_API_BASE_URL
-  || parentEnv.EXPO_PUBLIC_API_BASE_URL
-  || parentEnv.NEXT_PUBLIC_API_BASE_URL
-  || 'http://localhost:8000';
+  || 'https://trixul.onrender.com';
 
 process.env.EXPO_PUBLIC_API_BASE_URL = apiBaseUrl;
 

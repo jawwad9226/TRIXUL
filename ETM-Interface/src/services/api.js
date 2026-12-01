@@ -27,12 +27,12 @@ const deleteToken = async (key) => {
   }
 };
 
-// Expo reads public variables from the project-root .env file at startup.
-// Keep the previous variable as an alias for older local configurations.
+// Exposed via app.config.js from the local .env file (`API_BASE_URL`).
 export const API_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
+  process.env.API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
-  "http://localhost:8000"
+  "https://trixul.onrender.com"
 ).replace(/\/+$/, "");
 
 export const getApiErrorMessage = (error) => {
