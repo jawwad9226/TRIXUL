@@ -1,6 +1,7 @@
 # TRIXUL Project Memory Scratchpad
 
 ## Current Focus & Status
+
 - **Active Sprint:** Stages 1, 2, and 3 Hardened & 100% Completed
 - **Target Component:** Full Stack Monorepo (`Backend`, `ETM-Interface`, `Admin-Dashboard`)
 - **Master Plan Source:** `MASTER_EXECUTION_LOG.md` (Synchronized)
@@ -10,6 +11,7 @@
 ## Sub-Product Execution Trackers
 
 ### 1. Backend (`Backend/`)
+
 - [x] Single-app `core` architecture (`models.py`, `services.py`, `views.py`, `serializers.py`, `urls.py`).
 - [x] Custom SimpleJWT authentication via `EmployeeJWTAuthentication` (`authentication.py`) keyed to `emp_id`.
 - [x] PostgreSQL + PostGIS integration with GeoDjango spatial queries (`Distance()`, `ST_Distance_Sphere`).
@@ -26,6 +28,7 @@
 - [x] Dynamic Fare Control API (`GET` & `POST /api/v1/admin/fare-controls/`) supporting 10% midday discounts.
 
 ### 2. ETM-Interface (`ETM-Interface/`)
+
 - [x] Zero-mock architecture — All actions communicate directly with PostgreSQL backend via Axios client.
 - [x] Pure Redux store integration across 6 slices (`conductor`, `route`, `ticket`, `alerts`, `bus`, `updates`).
 - [x] Rugged thumb-friendly booking UI with `+ / −` steppers for Adult Male, Women (50% Mahila Sanman), Senior Citizens (Free), and Children (50%).
@@ -40,6 +43,7 @@
 - [x] Dynamic mid-shift bus swap detection on heartbeat.
 
 ### 3. Admin-Dashboard (`Admin-Dashboard/`)
+
 - [x] Standalone sub-project (React 18 + Vite + Tailwind CSS + Leaflet + Recharts + Lucide).
 - [x] Persistent Global Revenue HUD & Active Fleet KPI banner in header across all pages.
 - [x] OpenStreetMap Leaflet map with pulsing real-time bus telemetry markers.
@@ -54,6 +58,7 @@
 ---
 
 ## Key System Architecture Rules Locked
+
 - **Monorepo Boundaries:** No Node dependencies in `Backend/`, no Django code in frontends.
 - **Data Integrity:** Absolutely zero fake/mock data layers (`mockApi.js`, `mockData.js`). All states pull from live PostgreSQL queries.
 - **Contract Enforcement:** Backend `snake_case` serialized into frontend models or normalized at service boundaries.
@@ -63,6 +68,7 @@
 ---
 
 ## Active Immediate Tasks (Stage 3 & 4 Unification on `harsh` → `main`)
+
 1. **Swaym Yatri & ETM Hardening (`harsh` branch):** Unified `harsh` upgrades (`BackendConnectionBanner`, `getApiErrorMessage`, `InitializerScreen` inline feedback, `Screen.js` bottom tabs, `search → results → route` flow, recent searches, Android `BackHandler`) with `Jawwad`'s live backend integration (`route.fares` + active Admin discount badge, `Active buses right now` preview, Next.js PWA, lightweight `/api/v1/health/` probe, and standardized `API_BASE_URL=https://trixul.onrender.com` across each frontend's `.env` / `.env.example` with Render cloud default).
 2. **Hygiene & Quality:** Fixed `.gitignore` so `.env.example` templates remain tracked while build/cache directories stay ignored; removed `Swaym-Yatri/document.md`, WebView HTML mockup bloat, and placeholder cards; retained Expo SDK 58 across both Expo clients.
 3. **Next Release Step:** Review & commit changes on `harsh`, merge `harsh` → `main` via GitHub PR, redeploy Render (`https://trixul.onrender.com`), and set production `CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS`.

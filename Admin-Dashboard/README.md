@@ -27,26 +27,32 @@ The high-density web command center for depot managers and fleet controllers to 
 ## 🚀 Installation & Setup
 
 1. **Navigate to the dashboard directory**:
+
    ```bash
    cd Admin-Dashboard
    ```
 
 2. **Install dependencies**:
+
    ```bash
    npm install
    ```
 
 3. **Configure environment variables**:
    Create a `.env` file from `.env.example`:
+
    ```bash
    cp .env.example .env
    ```
+
    Ensure the API URL points to the Django backend:
+
    ```env
    API_BASE_URL=https://trixul.onrender.com
    ```
 
 4. **Start the development server**:
+
    ```bash
    npm run dev
    ```
@@ -89,13 +95,13 @@ Admin-Dashboard/src/
 
 ## 📡 Backend API Endpoints Consumed
 
-| Endpoint | Method | Purpose |
-| :--- | :---: | :--- |
-| `/api/v1/admin/fleet/` | `GET` | Live telemetry, vehicle positions, speed, occupancy, AI alerts |
-| `/api/v1/admin/dispatch-options/` | `GET` | Registered conductors, buses, and routes |
-| `/api/v1/admin/shifts/` | `GET` / `POST` | List shifts / Deploy new shift to wake ETM |
-| `/api/v1/admin/shifts/<id>/close/` | `POST` | Complete and close active shift |
-| `/api/v1/admin/shifts/<id>/reassign-bus/` | `POST` | Mid-shift vehicle swap during highway breakdowns |
-| `/api/v1/admin/revenue/` | `GET` | Real-time cash vs. UPI financial reconciliation |
-| `/api/v1/admin/incidents/` | `GET` | Conductor SOS alerts and road hazard warnings |
-| `/api/v1/admin/incidents/<id>/acknowledge/` | `PATCH` | Silence emergency alarm in the UI |
+| Endpoint                                    |     Method     | Purpose                                                        |
+| :------------------------------------------ | :------------: | :------------------------------------------------------------- |
+| `/api/v1/admin/fleet/`                      |     `GET`      | Live telemetry, vehicle positions, speed, occupancy, AI alerts |
+| `/api/v1/admin/dispatch-options/`           |     `GET`      | Registered conductors, buses, and routes                       |
+| `/api/v1/admin/shifts/`                     | `GET` / `POST` | List shifts / Deploy new shift to wake ETM                     |
+| `/api/v1/admin/shifts/<id>/close/`          |     `POST`     | Complete and close active shift                                |
+| `/api/v1/admin/shifts/<id>/reassign-bus/`   |     `POST`     | Mid-shift vehicle swap during highway breakdowns               |
+| `/api/v1/admin/revenue/`                    |     `GET`      | Real-time cash vs. UPI financial reconciliation                |
+| `/api/v1/admin/incidents/`                  |     `GET`      | Conductor SOS alerts and road hazard warnings                  |
+| `/api/v1/admin/incidents/<id>/acknowledge/` |    `PATCH`     | Silence emergency alarm in the UI                              |

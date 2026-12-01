@@ -45,16 +45,16 @@ The API service uses a request timeout, bearer-token storage, and token refresh.
 
 ## API endpoints used
 
-| Endpoint | Method | Purpose |
-| --- | --- | --- |
-| `/api/v1/auth/login/` | POST | Verify conductor ID and retrieve shift |
-| `/api/v1/auth/refresh/` | POST | Refresh the stored access token |
-| `/api/v1/routes/{id}/` | GET | Load route and stop details |
-| `/api/v1/telemetry/heartbeat/` | POST | Send location and shift telemetry |
-| `/api/v1/ticketing/issue/` | POST | Issue a ticket |
-| `/api/v1/sync/batch/` | POST | Sync queued tickets |
-| `/api/v1/ticketing/shift/{id}/summary/` | GET | Load shift summary and tickets |
-| `/api/v1/admin/` | GET/POST | Dispatch, fleet, fare, and incident operations |
+| Endpoint                                | Method   | Purpose                                        |
+| --------------------------------------- | -------- | ---------------------------------------------- |
+| `/api/v1/auth/login/`                   | POST     | Verify conductor ID and retrieve shift         |
+| `/api/v1/auth/refresh/`                 | POST     | Refresh the stored access token                |
+| `/api/v1/routes/{id}/`                  | GET      | Load route and stop details                    |
+| `/api/v1/telemetry/heartbeat/`          | POST     | Send location and shift telemetry              |
+| `/api/v1/ticketing/issue/`              | POST     | Issue a ticket                                 |
+| `/api/v1/sync/batch/`                   | POST     | Sync queued tickets                            |
+| `/api/v1/ticketing/shift/{id}/summary/` | GET      | Load shift summary and tickets                 |
+| `/api/v1/admin/`                        | GET/POST | Dispatch, fleet, fare, and incident operations |
 
 ## Main project areas
 
