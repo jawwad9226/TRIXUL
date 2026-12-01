@@ -4,10 +4,10 @@ from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
 
-# Load environment variables from .env file (safe to call even if file doesn't exist)
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load environment variables from Backend/.env regardless of working directory
+load_dotenv(BASE_DIR / '.env')
 
 # ============================================================
 # SECURITY — All secrets loaded from environment variables

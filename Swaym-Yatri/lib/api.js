@@ -1,4 +1,4 @@
-const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
 
 function isLocalDevelopmentHost(hostname) {
   return hostname === "localhost"
@@ -10,10 +10,6 @@ function isLocalDevelopmentHost(hostname) {
 }
 
 function resolveApiBaseUrl() {
-  if (!configuredApiBaseUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing from the project-root .env file")
-  }
-
   const url = new URL(configuredApiBaseUrl)
   if (
     typeof window !== "undefined"

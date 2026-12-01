@@ -1,11 +1,8 @@
 node_modules/
 .next/
+out/
+.expo/
+.env
 .env.local
-Backend/.env
-Backend/.venv/
-Backend/venv/
-Backend/**/__pycache__/
-Backend/**/*.py[cod]
-.gitattributes
-.env.example
-.env.example
+.env.*.local
+*.tsbuildinfo

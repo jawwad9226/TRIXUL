@@ -18,9 +18,8 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { WebView } from 'react-native-webview';
 
-const CONFIGURED_API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+const CONFIGURED_API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const RECENT_SEARCHES_KEY = '@swaym-yatri/recent-searches';
 const FEEDBACK_KEY = '@swaym-yatri/feedback';
 const ThemeContext = createContext(false);
@@ -89,24 +88,6 @@ const Text = ThemedText;
 const View = ThemedView;
 const Pressable = ThemedPressable;
 const TextInput = ThemedTextInput;
-const GUIDE_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
-*{box-sizing:border-box}body{margin:0;padding:20px;background:#f4f8f6;color:#20342f;font:15px Arial,sans-serif}.app{max-width:520px;margin:auto}.brand{font-weight:800;color:#357764;margin:6px 0 20px}.card{background:#fff;border:1px solid #e6ece7;border-radius:15px;padding:17px;margin:12px 0}.eyebrow{color:#357764;font-size:11px;font-weight:bold;letter-spacing:1px}.title{font-size:24px;font-weight:bold;margin:9px 0}.muted{color:#788780;font-size:13px;line-height:1.5}.field{padding:13px;border:1px solid #e8ede8;border-radius:9px;margin-top:9px;color:#52645c}.swap{text-align:center;color:#357764;font-weight:bold;padding:8px}.button{background:#357764;color:white;padding:14px;text-align:center;border-radius:9px;font-weight:bold;margin-top:12px}.route{font-weight:bold}.bus{border:1px solid #e6ece7;background:#fbfdfb;border-radius:9px;padding:14px;margin-top:10px}.stop{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #edf0ed}.dot{color:#357764;font-size:18px}
-</style></head><body><div class="app"><div class="brand">● Swaym Yatri</div><div class="eyebrow">YOUR EVERYDAY CITY GUIDE</div><div class="title">Where are you headed today?</div><div class="muted">A preview of the app. This guide is written in HTML and can be updated as features change.</div><div class="card"><b>Find buses on your route</b><div class="field">From · Central Station</div><div class="swap">⇅ Swap stops</div><div class="field">To · City Market</div><div class="button">Find buses</div></div><div class="card"><div class="eyebrow">NEXT</div><div class="title" style="font-size:19px">Choose a bus</div><div class="bus"><div class="route">Route 12 · 2 buses</div><div class="muted">Central Station → City Market</div><p>🚌 MH 01 AB 1234 · At River Road</p><div class="button">View route →</div></div></div><div class="card"><div class="eyebrow">LIVE ROUTE</div><div class="stop"><span class="dot">●</span><span>Central Station <span class="muted">· Your boarding stop</span></span></div><div class="stop"><span class="dot">○</span><span>River Road</span></div><div class="stop"><span class="dot">◎</span><span>City Market <span class="muted">· Destination</span></span></div></div><div class="card"><b>Tip</b><div class="muted">Choose your starting and ending stops, tap Find buses, then pick a bus to see its live route.</div></div></div></body></html>`;
-
-function getGuideHtml(dark) {
-  if (!dark) return GUIDE_HTML;
-  return GUIDE_HTML
-    .replace(/#f4f8f6/g, '#141d18')
-    .replace(/#20342f/g, '#edf5ee')
-    .replace(/#fff/g, '#1e2a23')
-    .replace(/#fbfdfb/g, '#202d26')
-    .replace(/#788780/g, '#afbeb3')
-    .replace(/#e6ece7/g, '#35443a')
-    .replace(/#e8ede8/g, '#35443a')
-    .replace(/#357764/g, '#83c89c')
-    .replace(/#eaf3ed/g, '#293d32')
-    .replace(/#52645c/g, '#dbe7de');
-}
 
 function isLocalDevelopmentHost(hostname) {
   return hostname === 'localhost'
@@ -118,10 +99,6 @@ function isLocalDevelopmentHost(hostname) {
 }
 
 function resolveApiBaseUrl() {
-  if (!CONFIGURED_API_BASE_URL) {
-    throw new Error('EXPO_PUBLIC_API_BASE_URL is missing from the project-root .env file');
-  }
-
   const url = new URL(CONFIGURED_API_BASE_URL);
   if (
     Platform.OS === 'web'
@@ -690,6 +667,9 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadRoutes();
     loadStops();
+    apiRequest('auth/session/')
+      .then((res) => setAuthenticated(Boolean(res?.authenticated)))
+      .catch(() => {});
   }, [loadRoutes, loadStops]);
 
   const selectRoute = async (route) => {
@@ -811,11 +791,13 @@ function AppContent() {
   const segmentDistanceKm = boardingStop && targetEndStop
     ? Math.max(0, Number(targetEndStop.distance_km) - Number(boardingStop.distance_km))
     : null;
-  const standardFare = boardingStop && targetEndStop
-    ? Math.round((Number(routeDetail?.fare_rule?.base_fare ?? 10)
-      + Math.max(0, Number(targetEndStop.distance_km) - Number(boardingStop.distance_km))
-        * Number(routeDetail?.fare_rule?.per_km_rate ?? 1.5) + Number.EPSILON) * 100) / 100
+  const segmentFare = boardingStop && targetEndStop
+    ? routeDetail?.fares?.find(
+      (item) => item.from_stop_id === boardingStop.stop_id && item.to_stop_id === targetEndStop.stop_id,
+    ) || null
     : null;
+  const adminDiscountPct = Number(routeDetail?.fare_rule?.discount_percentage || 0);
+  const activeRoutesPreview = routes.filter((item) => item.active_bus_count > 0);
   const totalActiveNetworkBuses = routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0);
   const originIndex = routeDetail?.route_stops.findIndex(
     (stop) => stop.stop_id === originStopId,
@@ -966,6 +948,26 @@ function AppContent() {
   const runRecentSearch = async (search) => {
     const hasBuses = await runSearch(search);
     if (hasBuses) await saveRecentSearch(search);
+  };
+
+  const openActiveRoute = async (route) => {
+    setOriginStopId('');
+    setDestinationStopId('');
+    setScreen('results');
+    setSelectedRoute(null);
+    setRouteDetail(null);
+    setBuses([]);
+    setSelectedBusId('');
+    setSearchResults([]);
+    setLoadingSearch(true);
+    try {
+      const live = await apiRequest(`buses/live/?route_id=${encodeURIComponent(route.route_id)}`);
+      setSearchResults([{ route, buses: live.buses || [] }]);
+    } catch (error) {
+      setSearchResults([{ route, buses: [], error: error.message }]);
+    } finally {
+      setLoadingSearch(false);
+    }
   };
 
   const selectBus = async (route, bus) => {
@@ -1126,25 +1128,38 @@ function AppContent() {
           {recentSearches.length === 0 ? <Text style={styles.muted}>Your searches will appear here.</Text> : null}
         </View>
 
-        <View style={styles.memberFeatures}>
-          <View style={styles.memberFeaturesHeading}>
-            <Text style={styles.memberFeaturesLock}>⌑</Text>
-            <View style={styles.memberFeaturesCopy}>
-              <Text style={styles.sectionTitle}>More for your trips</Text>
-              <Text style={styles.muted}>Member features will be announced here.</Text>
+        <View style={styles.recentSearchSection}>
+          <View style={styles.recentSearchHeading}>
+            <View>
+              <Text style={styles.sectionTitle}>Active buses right now</Text>
+              <Text style={styles.muted}>
+                {loadingRoutes ? 'Checking active shifts…' : `${activeRoutesPreview.length} routes running`}
+              </Text>
             </View>
+            <Text style={styles.recentSearchCount}>{totalActiveNetworkBuses}</Text>
           </View>
-          <View style={styles.memberFeaturePlaceholder}>
-            <Text style={styles.memberFeatureTitle}>More features are on the way</Text>
-            <Text style={styles.muted}>{authenticated ? 'You are signed in. New member features will appear here.' : 'Sign in to be ready when they arrive.'}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleAccountPress}
-            style={({ pressed }) => [styles.memberSignInButton, pressed && styles.buttonPressed]}
-          >
-            <Text style={styles.memberSignInButtonText}>{authenticated ? 'Sign out' : 'Sign in to unlock'}</Text>
-          </Pressable>
+          {activeRoutesPreview.map((route) => (
+            <Pressable
+              accessibilityRole="button"
+              key={route.route_id}
+              onPress={() => openActiveRoute(route)}
+              style={({ pressed }) => [styles.routeCard, pressed && styles.cardPressed]}
+            >
+              <View style={styles.routeBadge}>
+                <Text style={styles.routeBadgeText}>{route.route_id.replace('route-', '')}</Text>
+              </View>
+              <View style={styles.routeCopy}>
+                <Text style={styles.routeName}>{route.route_name}</Text>
+                <Text style={styles.muted}>
+                  {route.active_bus_count} active {route.active_bus_count === 1 ? 'bus' : 'buses'} · {route.stop_count} stops
+                </Text>
+              </View>
+              <Text style={styles.resultBusAction}>Track →</Text>
+            </Pressable>
+          ))}
+          {!loadingRoutes && activeRoutesPreview.length === 0 ? (
+            <Text style={styles.muted}>No active buses running right now. Search stops above to view schedules.</Text>
+          ) : null}
         </View>
 
         </>}
@@ -1330,13 +1345,17 @@ function AppContent() {
                   <View style={styles.infoCard}>
                     <Text style={styles.infoIcon}>₹</Text>
                     <View style={styles.infoCopy}>
-                      <Text style={styles.infoLabel}>STANDARD TICKET FARE · NO CONCESSIONS</Text>
+                      <Text style={styles.infoLabel}>STANDARD TRIP FARE</Text>
                       <Text style={styles.infoValue}>
-                        {standardFare != null ? `₹${standardFare.toFixed(2)}` : 'Fare unavailable'}
+                        {segmentFare
+                          ? `₹${Number(segmentFare.fare).toFixed(2)}`
+                          : routeDetail.fare_rule
+                            ? `From ₹${routeDetail.fare_rule.base_fare}`
+                            : 'Fare unavailable'}
                       </Text>
                       <Text style={styles.infoCaption}>
                         {boardingStop && targetEndStop
-                          ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${segmentDistanceKm != null ? ` · ${segmentDistanceKm.toFixed(1)} km` : ''}`
+                          ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${segmentDistanceKm != null ? ` · ${segmentDistanceKm.toFixed(1)} km` : ''}${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount active` : ''}`
                           : 'Choose a starting stop and destination'}
                       </Text>
                     </View>
@@ -1356,10 +1375,16 @@ function AppContent() {
             <Text style={styles.discoverIcon}>₹</Text>
             <View style={styles.discoverCopy}>
               <Text style={styles.discoverName}>
-                {standardFare != null ? `Standard fare: ₹${standardFare.toFixed(2)} (no concessions)` : 'Select origin & destination for exact fare'}
+                {segmentFare
+                  ? `Standard trip fare: ₹${Number(segmentFare.fare).toFixed(2)}`
+                  : routeDetail?.fare_rule
+                    ? `Base fare ₹${routeDetail.fare_rule.base_fare} + ₹${routeDetail.fare_rule.per_km_rate}/km`
+                    : 'Select origin & destination for exact fare'}
               </Text>
               <Text style={styles.discoverCaption}>
-                {boardingStop && targetEndStop ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}` : 'Live PostGIS fare rule'}
+                {boardingStop && targetEndStop
+                  ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount applied` : ''}`
+                  : 'Live PostGIS fare rule'}
               </Text>
             </View>
           </View>
@@ -1381,7 +1406,6 @@ function AppContent() {
           <Pressable accessibilityRole="button" onPress={() => { setScreen('search'); contentRef.current?.scrollTo({ y: 0, animated: true }); }} style={styles.toolCard}><Text style={styles.toolIcon}>↗</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'रूट ट्रैक करें' : language === 'Marathi' ? 'मार्ग ट्रॅक करा' : 'Track a route'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'बसें खोजें और उनका लाइव रूट देखें।' : language === 'Marathi' ? 'बस शोधा आणि त्यांचा थेट मार्ग पहा.' : 'Find buses and follow their live stops.'}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { setFeedbackKind('Feedback'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.toolCard}><Text style={styles.toolIcon}>✎</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'प्रतिक्रिया' : language === 'Marathi' ? 'अभिप्राय' : 'Feedback'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'बताएं कि क्या बेहतर हो सकता है।' : language === 'Marathi' ? 'काय सुधारता येईल ते सांगा.' : 'Tell us what could work better.'}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => setActiveTool('help')} style={styles.toolCard}><Text style={styles.toolIcon}>?</Text><Text style={styles.toolTitle}>{language === 'Hindi' ? 'मदद और गाइड' : language === 'Marathi' ? 'मदत आणि मार्गदर्शक' : 'Help & guide'}</Text><Text style={styles.toolCopy}>{language === 'Hindi' ? 'यात्रा की योजना के आसान चरण देखें।' : language === 'Marathi' ? 'प्रवासाचे सोपे टप्पे पहा.' : 'See simple steps to plan a trip.'}</Text></Pressable>
-            {authenticated && <Pressable accessibilityRole="button" onPress={() => setActiveTool('member')} style={styles.toolCard}><Text style={styles.toolIcon}>✦</Text><Text style={styles.toolTitle}>Member features</Text><Text style={styles.toolCopy}>More account features will appear here.</Text></Pressable>}
           </View>
         </View>}
 
@@ -1417,30 +1441,26 @@ function AppContent() {
             <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('theme'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>◐</Text><Text style={styles.drawerItemText}>Theme</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('language'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>文</Text><Text style={styles.drawerItemText}>Language</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('settings'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>⚙</Text><Text style={styles.drawerItemText}>Settings</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('guide'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>ⓘ</Text><Text style={styles.drawerItemText}>How to use</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); setActiveTool('help'); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>ⓘ</Text><Text style={styles.drawerItemText}>How to use</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { setDrawerVisible(false); handleAccountPress(); }} style={styles.drawerItem}><Text style={styles.drawerItemIcon}>♙</Text><Text style={styles.drawerItemText}>{authenticated ? 'Sign out' : 'Sign in'}</Text></Pressable>
           </Animated.View>
         </View>
       </Modal>}
       <Modal animationType="slide" onRequestClose={() => setActiveTool('')} transparent visible={Boolean(activeTool)}>
         <View style={styles.toolModalBackdrop}><View style={styles.toolModalCard}>
-          <View style={styles.toolModalHeader}><Text style={styles.toolModalTitle}>{activeTool === 'guide' || activeTool === 'help' ? 'How to use Swaym Yatri' : activeTool === 'theme' ? 'Choose a theme' : activeTool === 'language' ? 'Choose a language' : activeTool === 'feedback' ? feedbackKind : activeTool === 'member' ? 'Member features' : 'Settings'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setActiveTool('')} style={styles.modalClose}><Text style={styles.modalCloseText}>×</Text></Pressable></View>
-          {activeTool === 'guide' ? <WebView originWhitelist={['*']} source={{ html: getGuideHtml(isDarkTheme) }} style={themeStyle(styles.guideWebView, isDarkTheme)} /> : null}
-          {activeTool === 'help' ? <View><Text style={styles.toolCopy}>1. Choose a starting stop and destination (or leave both as Any stop).{ '\n' }2. Tap Find buses to see routes with buses currently running.{ '\n' }3. Select a bus to view its route, stops, arrival progress, and fare.</Text><Pressable onPress={() => setActiveTool('guide')} style={styles.memberSignInButton}><Text style={styles.memberSignInButtonText}>Open visual guide</Text></Pressable></View> : null}
+          <View style={styles.toolModalHeader}><Text style={styles.toolModalTitle}>{activeTool === 'help' ? 'How to use Swaym Yatri' : activeTool === 'theme' ? 'Choose a theme' : activeTool === 'language' ? 'Choose a language' : activeTool === 'feedback' ? feedbackKind : 'Settings'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setActiveTool('')} style={styles.modalClose}><Text style={styles.modalCloseText}>×</Text></Pressable></View>
+          {activeTool === 'help' ? <View style={styles.settingsOptions}><Text style={styles.toolCopy}>1. Choose a starting stop and destination (or tap a running route under Active buses right now).{ '\n\n' }2. Tap Find buses to see matching routes and live crowdedness.{ '\n\n' }3. Select a bus to follow its stop-by-stop timeline, PostGIS ETAs, and standard trip fare.</Text><Pressable onPress={() => setActiveTool('')} style={styles.memberSignInButton}><Text style={styles.memberSignInButtonText}>Got it</Text></Pressable></View> : null}
           {activeTool === 'theme' ? <View style={styles.settingsOptions}><Text style={styles.toolCopy}>Choose System to follow your phone’s display setting.</Text>{['system', 'light', 'dark'].map((value) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: theme === value }} onPress={async () => { setTheme(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/theme', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value === 'system' ? '◉  System default' : value === 'light' ? '☀  Light' : '☾  Dark'}</Text><Text style={styles.muted}>{theme === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
           {activeTool === 'language' ? <View style={styles.settingsOptions}>{['English', 'Hindi', 'Marathi'].map((value) => <Pressable key={value} accessibilityRole="button" onPress={async () => { setLanguage(value); setActiveTool(''); try { await AsyncStorage.setItem('@swaym-yatri/language', value); } catch {} }} style={styles.settingsRow}><Text style={styles.settingsRowText}>{value}</Text><Text style={styles.muted}>{language === value ? 'Selected' : ''}</Text></Pressable>)}</View> : null}
           {activeTool === 'settings' ? <View style={styles.settingsOptions}>
             <Pressable onPress={() => setActiveTool('theme')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Theme</Text><Text style={styles.muted}>{theme === 'system' ? 'System default' : theme === 'light' ? 'Light' : 'Dark'} ›</Text></Pressable>
             <Pressable onPress={() => setActiveTool('language')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Language</Text><Text style={styles.muted}>{language} ›</Text></Pressable>
             <Pressable onPress={() => Share.share({ title: 'Swaym Yatri', message: 'Plan your bus trip with Swaym Yatri.' })} style={styles.settingsRow}><Text style={styles.settingsRowText}>Share app</Text><Text style={styles.muted}>›</Text></Pressable>
-            <Pressable onPress={() => setActiveTool('rate')} style={styles.settingsRow}><Text style={styles.settingsRowText}>Rate us</Text><Text style={styles.muted}>›</Text></Pressable>
             <Pressable onPress={() => { setFeedbackKind('Report an issue'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.settingsRow}><Text style={styles.settingsRowText}>Report an issue</Text><Text style={styles.muted}>›</Text></Pressable>
             <Pressable onPress={() => { setFeedbackKind('Suggestion'); setFeedbackSent(false); setActiveTool('feedback'); }} style={styles.settingsRow}><Text style={styles.settingsRowText}>Send a suggestion</Text><Text style={styles.muted}>›</Text></Pressable>
-            <Pressable onPress={() => setActiveTool('guide')} style={styles.settingsRow}><Text style={styles.settingsRowText}>How to use the app</Text><Text style={styles.muted}>›</Text></Pressable>
+            <Pressable onPress={() => setActiveTool('help')} style={styles.settingsRow}><Text style={styles.settingsRowText}>How to use the app</Text><Text style={styles.muted}>›</Text></Pressable>
           </View> : null}
-          {activeTool === 'rate' ? <View><Text style={styles.toolCopy}>The store listing link will be available when the app is published.</Text><Pressable onPress={() => setActiveTool('')} style={styles.memberSignInButton}><Text style={styles.memberSignInButtonText}>Done</Text></Pressable></View> : null}
-          {activeTool === 'feedback' ? <View>{feedbackSent ? <Text style={styles.toolCopy}>Thanks. Your {feedbackKind.toLowerCase()} is saved on this device.</Text> : <><Text style={styles.toolCopy}>Your message stays on this device until a feedback service is connected.</Text><TextInput accessibilityLabel={feedbackKind} multiline onChangeText={setFeedbackText} placeholder="Write a message" style={styles.feedbackInput} value={feedbackText} /><Pressable disabled={!feedbackText.trim()} onPress={async () => { try { const saved = JSON.parse(await AsyncStorage.getItem(FEEDBACK_KEY) || '[]'); saved.unshift({ kind: feedbackKind, message: feedbackText.trim(), createdAt: new Date().toISOString() }); await AsyncStorage.setItem(FEEDBACK_KEY, JSON.stringify(saved)); setFeedbackSent(true); } catch { setFeedbackSent(false); } }} style={[styles.memberSignInButton, !feedbackText.trim() && styles.disabledButton]}><Text style={styles.memberSignInButtonText}>Save feedback</Text></Pressable></>}</View> : null}
-          {activeTool === 'member' ? <Text style={styles.toolCopy}>You’re signed in. Member-only tools can be added here as they become available.</Text> : null}
+          {activeTool === 'feedback' ? <View>{feedbackSent ? <Text style={styles.toolCopy}>Thanks. Your {feedbackKind.toLowerCase()} is saved on this device.</Text> : <><Text style={styles.toolCopy}>Your message stays on this device.</Text><TextInput accessibilityLabel={feedbackKind} multiline onChangeText={setFeedbackText} placeholder="Write a message" style={styles.feedbackInput} value={feedbackText} /><Pressable disabled={!feedbackText.trim()} onPress={async () => { try { const saved = JSON.parse(await AsyncStorage.getItem(FEEDBACK_KEY) || '[]'); saved.unshift({ kind: feedbackKind, message: feedbackText.trim(), createdAt: new Date().toISOString() }); await AsyncStorage.setItem(FEEDBACK_KEY, JSON.stringify(saved)); setFeedbackSent(true); } catch { setFeedbackSent(false); } }} style={[styles.memberSignInButton, !feedbackText.trim() && styles.disabledButton]}><Text style={styles.memberSignInButtonText}>Save feedback</Text></Pressable></>}</View> : null}
         </View></View>
       </Modal>
       <PhoneLoginModal
@@ -1687,18 +1707,11 @@ const baseStyles = StyleSheet.create({
   toolModalCard: { width: '100%', maxWidth: 560, maxHeight: '90%', alignSelf: 'center', overflow: 'hidden', borderRadius: 16, backgroundColor: '#fff', padding: 17 },
   toolModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 10 },
   toolModalTitle: { flex: 1, color: '#20342f', fontSize: 18, fontWeight: '800' },
-  guideWebView: { minHeight: 420, borderRadius: 10, backgroundColor: '#f4f8f6' },
-  settingsOptions: { gap: 2 },
+  settingsOptions: { gap: 8 },
   settingsRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomColor: '#edf0ed', borderBottomWidth: StyleSheet.hairlineWidth },
   settingsRowText: { color: '#20342f', fontSize: 13, fontWeight: '700' },
   feedbackInput: { minHeight: 120, textAlignVertical: 'top', borderColor: '#e6ece7', borderWidth: 1, borderRadius: 10, color: '#20342f', padding: 12, marginTop: 12 },
   disabledButton: { opacity: 0.5 },
-  memberFeatures: { gap: 11, padding: 15, borderColor: '#dce8df', borderWidth: 1, borderRadius: 14, backgroundColor: '#f5faf6' },
-  memberFeaturesHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  memberFeaturesLock: { width: 38, height: 38, borderRadius: 11, overflow: 'hidden', backgroundColor: '#e1eee5', color: '#357764', fontSize: 21, lineHeight: 38, textAlign: 'center' },
-  memberFeaturesCopy: { flex: 1 },
-  memberFeaturePlaceholder: { padding: 12, borderColor: '#e2ebe5', borderWidth: 1, borderRadius: 10, backgroundColor: '#fff' },
-  memberFeatureTitle: { color: '#20342f', fontSize: 12, fontWeight: '800' },
   memberSignInButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#357764', paddingHorizontal: 14 },
   memberSignInButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   crowdPill: { alignSelf: 'flex-start', borderRadius: 20, backgroundColor: '#eaf4ed', marginTop: 8, paddingHorizontal: 10, paddingVertical: 4 },

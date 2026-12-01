@@ -449,13 +449,16 @@ def test_public_live_buses_and_eta():
 results.append(("Public: Live Buses, Crowdedness & PostGIS ETA (/api/v1/public/buses/)", *run_test("Public Live Buses & ETA", test_public_live_buses_and_eta)))
 
 def test_public_otp_session_flow():
+    health_get = client.get("/api/v1/health/")
+    health_head = client.head("/api/v1/health/")
+    health_ok = health_get.status_code == 200 and health_head.status_code == 200
     csrf_resp = client.get("/api/v1/public/auth/csrf/")
     csrf_ok = csrf_resp.status_code == 200 and bool(csrf_resp.data.get("csrf_token"))
     sess_resp = client.get("/api/v1/public/auth/session/")
     sess_ok = sess_resp.status_code == 200 and sess_resp.data.get("authenticated") is False
     otp_req = client.post("/api/v1/public/auth/otp/request/", {"phone_number": "+919876543210"}, format="json")
     otp_ok = otp_req.status_code == 200 and otp_req.data.get("delivery_mode") == "console"
-    return {"passed": csrf_ok and sess_ok and otp_ok, "status_code": otp_req.status_code}
+    return {"passed": health_ok and csrf_ok and sess_ok and otp_ok, "status_code": otp_req.status_code}
 
 results.append(("Public: CSRF & Console OTP Auth Flow (/api/v1/public/auth/)", *run_test("Public Auth CSRF & OTP Request", test_public_otp_session_flow)))
 

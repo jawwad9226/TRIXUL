@@ -333,6 +333,15 @@ class PublicAPIView(APIView):
     permission_classes = [AllowAny]
 
 
+class HealthCheckView(PublicAPIView):
+    """Lightweight GET/HEAD probe used by ETM and hosting monitors."""
+    def get(self, request):
+        return Response({"status": "ok"}, status=status.HTTP_200_OK)
+
+    def head(self, request):
+        return Response(status=status.HTTP_200_OK)
+
+
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class CsrfTokenView(PublicAPIView):
     def get(self, request):

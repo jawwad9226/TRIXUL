@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
 import RouteProgress from "@/components/RouteProgress"
 
+const RECENT_SEARCHES_KEY = "swaym-yatri:recent-searches"
+
 function formatUpdated(value) {
   if (!value) return "Not checked yet"
   return new Intl.DateTimeFormat("en-IN", {
@@ -92,6 +94,7 @@ export default function TransitDashboard() {
   const [lastSync, setLastSync] = useState(null)
   const [screen, setScreen] = useState("search")
   const [searchResults, setSearchResults] = useState([])
+  const [recentSearches, setRecentSearches] = useState([])
 
   const refreshLiveBuses = useCallback(async (routeId, activeBoardingId, destinationId, routeStops) => {
     const liveResult = await apiGet("/api/v1/public/buses/live/", {
@@ -137,6 +140,16 @@ export default function TransitDashboard() {
 
   useEffect(() => {
     let active = true
+    try {
+      const saved = window.localStorage.getItem(RECENT_SEARCHES_KEY)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) setRecentSearches(parsed)
+      }
+    } catch {
+      // Ignore storage errors in restricted browser contexts.
+    }
+
     async function initialize() {
       try {
         const [stopResult, routeResult, sessionResult] = await Promise.all([
@@ -147,8 +160,7 @@ export default function TransitDashboard() {
         if (!active) return
         setAuthenticated(Boolean(sessionResult?.authenticated))
         setStops(stopResult.stops || [])
-        const allRoutes = routeResult.routes || []
-        setRoutes(allRoutes)
+        setRoutes(routeResult.routes || [])
       } catch (requestError) {
         if (active) setError(requestError.message)
       } finally {
@@ -157,7 +169,7 @@ export default function TransitDashboard() {
     }
     initialize()
     return () => { active = false }
-  }, [refreshLiveBuses])
+  }, [])
 
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -166,13 +178,13 @@ export default function TransitDashboard() {
   }, [])
 
   useEffect(() => {
-    if (!route?.route_id) return undefined
+    if (screen !== "route" || !route?.route_id) return undefined
     const intervalId = window.setInterval(() => {
       refreshLiveBuses(route.route_id, boardingStopId, destination, route.route_stops)
         .catch((requestError) => setError(requestError.message))
     }, 10000)
     return () => window.clearInterval(intervalId)
-  }, [route?.route_id, route?.route_stops, boardingStopId, destination, refreshLiveBuses])
+  }, [screen, route?.route_id, route?.route_stops, boardingStopId, destination, refreshLiveBuses])
 
   const selectedBus = buses.find((bus) => bus.bus_id === selectedBusId) || null
   const selectedEta = etaByBus[selectedBusId]
@@ -224,16 +236,22 @@ export default function TransitDashboard() {
       || route.route_stops[route.route_stops.length - 1]
   }, [route, destination])
 
+  const segmentFare = useMemo(() => {
+    if (!route?.fares?.length || !selectedStop || !targetEndStop) return null
+    return route.fares.find(
+      (item) => item.from_stop_id === selectedStop.stop_id && item.to_stop_id === targetEndStop.stop_id,
+    ) || null
+  }, [route, selectedStop, targetEndStop])
+
   const segmentDistanceKm = useMemo(() => {
     if (!selectedStop || !targetEndStop) return null
     return Math.max(0, Number(targetEndStop.distance_km) - Number(selectedStop.distance_km))
   }, [selectedStop, targetEndStop])
-  const standardFare = selectedStop && targetEndStop
-    ? Math.round((Number(route?.fare_rule?.base_fare ?? 10)
-      + Math.max(0, Number(targetEndStop.distance_km) - Number(selectedStop.distance_km))
-        * Number(route?.fare_rule?.per_km_rate ?? 1.5) + Number.EPSILON) * 100) / 100
-    : null
 
+  const activeRoutesPreview = useMemo(
+    () => routes.filter((item) => item.active_bus_count > 0),
+    [routes],
+  )
   const totalActiveNetworkBuses = useMemo(
     () => routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0),
     [routes],
@@ -242,9 +260,10 @@ export default function TransitDashboard() {
     () => buses.filter((bus) => bus.is_stale).length,
     [buses],
   )
+  const adminDiscountPct = Number(route?.fare_rule?.discount_percentage || 0)
 
   useEffect(() => {
-    if (!selectedBus || !route?.route_stops?.length) {
+    if (screen !== "route" || !selectedBus || !route?.route_stops?.length) {
       setStopEtas({})
       return undefined
     }
@@ -280,29 +299,54 @@ export default function TransitDashboard() {
       if (active) setStopEtas(Object.fromEntries(entries))
     })
     return () => { active = false }
-  }, [selectedBus, route?.route_stops, visibleStartIndex, routeEndIndex])
+  }, [screen, selectedBus, route?.route_stops, visibleStartIndex, routeEndIndex])
 
-  async function searchRoutes(event) {
-    event.preventDefault()
+  function persistRecentSearches(next) {
+    setRecentSearches(next)
+    try {
+      window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  function saveRecentSearch(originId, destinationId) {
+    const searchId = `${originId || ""}:${destinationId || ""}`
+    const entry = { searchId, originStopId: originId, destinationStopId: destinationId }
+    const next = [entry, ...recentSearches.filter((item) => item.searchId !== searchId)].slice(0, 5)
+    persistRecentSearches(next)
+  }
+
+  function deleteRecentSearch(searchId) {
+    persistRecentSearches(recentSearches.filter((item) => item.searchId !== searchId))
+  }
+
+  async function executeSearch(originId, destinationId) {
+    if (Boolean(originId) !== Boolean(destinationId)) {
+      setError("Choose both a starting stop and destination, or clear both.")
+      return
+    }
+    setOrigin(originId)
+    setDestination(destinationId)
     setSearching(true)
     setError("")
     setScreen("results")
     setRoute(null)
     setBuses([])
     setSelectedBusId("")
+    setSearchResults([])
     try {
       const result = await apiGet("/api/v1/public/routes/", {
-        origin_stop_id: origin,
-        destination_stop_id: destination,
+        origin_stop_id: originId,
+        destination_stop_id: destinationId,
       })
       const matches = result.routes || []
-      setRoutes(matches)
       const withBuses = await Promise.all(matches.map(async (item) => {
         if (!item.active_bus_count) return { route: item, buses: [] }
         try {
           const live = await apiGet("/api/v1/public/buses/live/", {
             route_id: item.route_id,
-            destination_stop_id: destination,
+            destination_stop_id: destinationId,
           })
           return { route: item, buses: live.buses || [] }
         } catch (requestError) {
@@ -310,6 +354,9 @@ export default function TransitDashboard() {
         }
       }))
       setSearchResults(withBuses)
+      if (withBuses.some((entry) => entry.buses.length > 0)) {
+        saveRecentSearch(originId, destinationId)
+      }
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -317,8 +364,34 @@ export default function TransitDashboard() {
     }
   }
 
+  async function openActiveRoute(routeItem) {
+    setOrigin("")
+    setDestination("")
+    setSearching(true)
+    setError("")
+    setScreen("results")
+    setRoute(null)
+    setBuses([])
+    setSelectedBusId("")
+    setSearchResults([])
+    try {
+      const live = await apiGet("/api/v1/public/buses/live/", { route_id: routeItem.route_id })
+      setSearchResults([{ route: routeItem, buses: live.buses || [] }])
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  async function searchRoutes(event) {
+    event.preventDefault()
+    await executeSearch(origin, destination)
+  }
+
   async function selectBus(routeItem, bus) {
     setSelectedBusId(bus.bus_id)
+    setError("")
     try {
       await loadRoute(routeItem.route_id, origin, destination)
       setSelectedBusId(bus.bus_id)
@@ -328,15 +401,6 @@ export default function TransitDashboard() {
       setRoute(null)
       setBuses([])
       setScreen("results")
-    }
-  }
-
-  async function selectRoute(routeId) {
-    setError("")
-    try {
-      await loadRoute(routeId, origin, destination)
-    } catch (requestError) {
-      setError(requestError.message)
     }
   }
 
@@ -376,8 +440,8 @@ export default function TransitDashboard() {
           <span className="brand-mark">s</span><span>Swaym Yatri</span>
         </Link>
         <nav className="dashboard-nav" aria-label="Main navigation">
-          <a className="nav-active" href="#bus-tracker">Live Tracker</a>
-          <a href="#journey-summary">Fare & Fleet</a>
+          <a className="nav-active" href="#bus-tracker" onClick={() => setScreen("search")}>Live Tracker</a>
+          {screen === "route" && route && <a href="#journey-summary">Fare & Fleet</a>}
         </nav>
         {authenticated ? (
           <button className="quiet-link quiet-button" onClick={handleLogout} type="button">
@@ -392,7 +456,7 @@ export default function TransitDashboard() {
         <div>
           <span className="eyebrow"><span className="eyebrow-dot" /> LIVE PUBLIC TRANSIT</span>
           <h1>Where are you<br className="mobile-break" /> headed today?</h1>
-          <p>Real-time ETM bus positions, live seat occupancy, and PostGIS stop arrival estimates.</p>
+          <p>Search stops to see active buses on your route, live seat occupancy, and PostGIS arrival estimates.</p>
         </div>
         <div className="intro-stats">
           <span className="intro-stat-icon">↗</span>
@@ -412,37 +476,108 @@ export default function TransitDashboard() {
               <p>Select your origin and destination stops to view active buses and live fares.</p>
             </div>
           </div>
-          {route && <LiveBadge staleCount={staleBusCount} totalBuses={buses.length} />}
+          {screen === "route" && route && <LiveBadge staleCount={staleBusCount} totalBuses={buses.length} />}
         </div>
 
-        {screen === "search" && <form className="route-search" onSubmit={searchRoutes}>
-          <label className="select-field">
-            <span className="field-caption">FROM</span>
-            <span className="field-control">
-              <i className="field-dot field-dot-origin" />
-              <select value={origin} onChange={(event) => setOrigin(event.target.value)} aria-label="Origin stop">
-                <option value="">Any starting stop</option>
-                {stops.map((stop) => <option value={stop.stop_id} key={stop.stop_id}>{stop.stop_name}</option>)}
-              </select>
-            </span>
-          </label>
-          <button aria-label="Swap origin and destination" className="search-connector" onClick={swapStops} title="Swap stops" type="button">⇄</button>
-          <label className="select-field">
-            <span className="field-caption">TO</span>
-            <span className="field-control">
-              <i className="field-dot field-dot-destination" />
-              <select value={destination} onChange={(event) => setDestination(event.target.value)} aria-label="Destination stop">
-                <option value="">Any destination</option>
-                {stops.filter((stop) => stop.stop_id !== origin).map((stop) => (
-                  <option value={stop.stop_id} key={stop.stop_id}>{stop.stop_name}</option>
-                ))}
-              </select>
-            </span>
-          </label>
-          <button className="button button-primary search-button" type="submit" disabled={searching || loading}>
-            {searching ? "Finding…" : "Find buses"} <span aria-hidden="true">→</span>
-          </button>
-        </form>}
+        {screen === "search" && (
+          <>
+            <form className="route-search" onSubmit={searchRoutes}>
+              <label className="select-field">
+                <span className="field-caption">FROM</span>
+                <span className="field-control">
+                  <i className="field-dot field-dot-origin" />
+                  <select value={origin} onChange={(event) => setOrigin(event.target.value)} aria-label="Origin stop">
+                    <option value="">Any starting stop</option>
+                    {stops.map((stop) => <option value={stop.stop_id} key={stop.stop_id}>{stop.stop_name}</option>)}
+                  </select>
+                </span>
+              </label>
+              <button aria-label="Swap origin and destination" className="search-connector" onClick={swapStops} title="Swap stops" type="button">⇄</button>
+              <label className="select-field">
+                <span className="field-caption">TO</span>
+                <span className="field-control">
+                  <i className="field-dot field-dot-destination" />
+                  <select value={destination} onChange={(event) => setDestination(event.target.value)} aria-label="Destination stop">
+                    <option value="">Any destination</option>
+                    {stops.filter((stop) => stop.stop_id !== origin).map((stop) => (
+                      <option value={stop.stop_id} key={stop.stop_id}>{stop.stop_name}</option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <button
+                className="button button-primary search-button"
+                type="submit"
+                disabled={searching || loading || Boolean(origin) !== Boolean(destination)}
+              >
+                {searching ? "Finding…" : "Find buses"} <span aria-hidden="true">→</span>
+              </button>
+            </form>
+
+            {recentSearches.length > 0 && (
+              <div className="search-preview-block">
+                <div className="search-preview-head">
+                  <b>Recent searches</b>
+                  <small>{recentSearches.length} saved</small>
+                </div>
+                <div className="recent-list">
+                  {recentSearches.map((item) => {
+                    const fromName = stops.find((s) => s.stop_id === item.originStopId)?.stop_name || "Any starting stop"
+                    const toName = stops.find((s) => s.stop_id === item.destinationStopId)?.stop_name || "Any destination"
+                    return (
+                      <div className="recent-row" key={item.searchId}>
+                        <button
+                          className="recent-open"
+                          onClick={() => executeSearch(item.originStopId, item.destinationStopId)}
+                          type="button"
+                        >
+                          <span>{fromName} → {toName}</span>
+                          <small>Run search</small>
+                        </button>
+                        <button
+                          aria-label={`Remove ${fromName} to ${toName}`}
+                          className="recent-delete"
+                          onClick={() => deleteRecentSearch(item.searchId)}
+                          type="button"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="search-preview-block">
+              <div className="search-preview-head">
+                <b>Active buses right now</b>
+                <small>{loading ? "Checking active shifts…" : `${activeRoutesPreview.length} routes running`}</small>
+              </div>
+              {activeRoutesPreview.length > 0 ? (
+                <div className="active-preview-grid">
+                  {activeRoutesPreview.map((item) => (
+                    <button
+                      className="active-preview-card"
+                      key={item.route_id}
+                      onClick={() => openActiveRoute(item)}
+                      type="button"
+                    >
+                      <span className="route-badge">{item.route_id.replace("route-", "")}</span>
+                      <span className="active-preview-copy">
+                        <b>{item.route_name}</b>
+                        <small>{item.active_bus_count} active {item.active_bus_count === 1 ? "bus" : "buses"} · {item.stop_count} stops</small>
+                      </span>
+                      <span className="search-bus-action">Track →</span>
+                    </button>
+                  ))}
+                </div>
+              ) : !loading ? (
+                <p className="search-results-message">No buses are currently active across the network. Search above to browse route schedules.</p>
+              ) : null}
+            </div>
+          </>
+        )}
 
         {screen === "results" && (
           <section className="search-results" aria-labelledby="search-results-title">
@@ -450,29 +585,46 @@ export default function TransitDashboard() {
               <div>
                 <span className="eyebrow">YOUR TRIP</span>
                 <h2 id="search-results-title">Choose a bus</h2>
-                <p>{stops.find((stop) => stop.stop_id === origin)?.stop_name || "Any starting stop"} <span aria-hidden="true">→</span> {stops.find((stop) => stop.stop_id === destination)?.stop_name || "Any destination"}</p>
+                <p>
+                  {stops.find((stop) => stop.stop_id === origin)?.stop_name || "Any starting stop"}{" "}
+                  <span aria-hidden="true">→</span>{" "}
+                  {stops.find((stop) => stop.stop_id === destination)?.stop_name || "Any destination"}
+                </p>
               </div>
               <button className="results-back-button" onClick={() => setScreen("search")} type="button">Edit stops</button>
             </div>
             {searching ? <p className="search-results-message" role="status">Finding routes and active buses…</p> : null}
-            {!searching && searchResults.length === 0 && !error ? <p className="search-results-message">No routes match these stops. Try changing or swapping them.</p> : null}
+            {!searching && searchResults.length === 0 && !error ? (
+              <p className="search-results-message">No routes match these stops. Try changing or swapping them.</p>
+            ) : null}
             <div className="search-results-list">
               {searchResults.map(({ route: item, buses: routeBuses, error: busError }) => (
                 <article className="search-route-card" key={item.route_id}>
                   <div className="search-route-heading">
                     <div>
                       <h3>{item.route_name}</h3>
-                      <p>{stops.find((stop) => stop.stop_id === item.origin_stop_id)?.stop_name || "Route start"} <span aria-hidden="true">→</span> {stops.find((stop) => stop.stop_id === item.destination_stop_id)?.stop_name || "Route end"}</p>
+                      <p>
+                        {stops.find((stop) => stop.stop_id === item.origin_stop_id)?.stop_name || "Route start"}{" "}
+                        <span aria-hidden="true">→</span>{" "}
+                        {stops.find((stop) => stop.stop_id === item.destination_stop_id)?.stop_name || "Route end"}
+                      </p>
                     </div>
                     <span className="search-route-count">{routeBuses.length} {routeBuses.length === 1 ? "bus" : "buses"}</span>
                   </div>
-                  {busError ? <p className="search-results-message" role="alert">Could not load buses: {busError}</p> : routeBuses.length ? routeBuses.map((bus) => (
+                  {busError ? (
+                    <p className="search-results-message" role="alert">Could not load buses: {busError}</p>
+                  ) : routeBuses.length ? routeBuses.map((bus) => (
                     <button className="search-bus-option" key={bus.bus_id} onClick={() => selectBus(item, bus)} type="button">
                       <span className="search-bus-icon" aria-hidden="true">🚌</span>
-                      <span className="search-bus-copy"><b>{bus.bus_registration}</b><small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total} seats)</small></span>
+                      <span className="search-bus-copy">
+                        <b>{bus.bus_registration}</b>
+                        <small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total} seats)</small>
+                      </span>
                       <span className="search-bus-action">View route <span aria-hidden="true">→</span></span>
                     </button>
-                  )) : <p className="search-results-message">No active buses are available for this trip right now.</p>}
+                  )) : (
+                    <p className="search-results-message">No active buses are available for this trip right now.</p>
+                  )}
                 </article>
               ))}
             </div>
@@ -489,237 +641,201 @@ export default function TransitDashboard() {
           </div>
         )}
 
-        {screen === "route" && route && <>
-        <div className="route-screen-heading">
-          <button className="results-back-button" onClick={() => setScreen("results")} type="button">← Back to buses</button>
-          <div>
-            <b>{route.route_name}</b>
-            <span>{route.route_stops?.[0]?.stop_name} → {route.route_stops?.[route.route_stops.length - 1]?.stop_name}</span>
-            <small>{selectedBus?.bus_registration}</small>
-          </div>
-        </div>
-        <div className="tracking-grid">
-          <div className="route-overview">
-            <div className="route-overview-heading">
+        {screen === "route" && route && (
+          <>
+            <div className="route-screen-heading">
+              <button className="results-back-button" onClick={() => setScreen("results")} type="button">← Back to buses</button>
               <div>
-                <b>{route?.route_name || "Choose a route"}</b>
-                <small>
-                  {route
-                    ? `${buses.length} active ${buses.length === 1 ? "bus" : "buses"} on this route · ${route.route_stops?.length || 0} stops`
-                    : "Available routes and active buses appear here"}
-                </small>
+                <b>{route.route_name}</b>
+                <span>{route.route_stops?.[0]?.stop_name} → {route.route_stops?.[route.route_stops.length - 1]?.stop_name}</span>
+                <small>{selectedBus?.bus_registration}</small>
               </div>
-              {standardFare != null && (
-                <span className="route-fare-chip">
-                  ₹{standardFare.toFixed(2)} standard fare
-                </span>
-              )}
             </div>
-
-            {route && route.route_stops?.length ? (
-              <RouteProgress
-                stops={visibleRouteStops}
-                bus={selectedBus}
-                sourceStopId={origin}
-                destinationStopId={destination}
-                boardingStopId={boardingStopId}
-                currentStopSequence={currentStopSequence}
-                stopEtas={stopEtas}
-                onSelectStop={changeBoardingStop}
-              />
-            ) : (
-              <div className="route-overview-empty">
-                <span>↗</span>
-                <b>{loading ? "Loading live routes…" : "No route selected"}</b>
-                <small>Choose an origin and destination to see active buses.</small>
-              </div>
-            )}
-
-            {route && buses.length === 0 && (
-              <div className="empty-live">
-                <span aria-hidden="true">◷</span>
-                <span>
-                  <b>No active bus dispatched on this route</b>
-                  <small>Route stops and live fares remain available while waiting for an active shift.</small>
-                </span>
-                <i>No active shift</i>
-              </div>
-            )}
-
-            {selectedBus && (
-              <section className="bus-status-card" aria-label="Selected bus status">
-                <div className="bus-status-heading">
-                  <span className="bus-status-icon" aria-hidden="true">🚌</span>
-                  <div className="bus-status-identity">
-                    <small>Active Vehicle · {selectedBus.bus_id}</small>
-                    <b>{selectedBus.bus_registration}</b>
-                  </div>
-                  <span className={`bus-status-badge ${selectedBus.is_stale ? "bus-status-stale" : ""}`}>
-                    {selectedBus.is_stale ? "Last known GPS" : "Live GPS"}
-                  </span>
-                </div>
-
-                <div className="bus-status-arrival">
-                  <small>{selectedJourney.label}</small>
-                  <b>{arrivalValue}</b>
-                  {arrivalDetail && <span className="bus-status-arrival-detail">{arrivalDetail}</span>}
-                </div>
-
-                <div className="bus-status-location">
-                  <span aria-hidden="true">●</span>
+            <div className="tracking-grid">
+              <div className="route-overview">
+                <div className="route-overview-heading">
                   <div>
-                    <small>Current nearest stop</small>
-                    <b>{selectedBus.current_stop_name}</b>
+                    <b>{route.route_name}</b>
+                    <small>
+                      {buses.length} active {buses.length === 1 ? "bus" : "buses"} on this route · {route.route_stops?.length || 0} stops
+                    </small>
                   </div>
+                  {segmentFare && (
+                    <span className="route-fare-chip">
+                      ₹{Number(segmentFare.fare).toFixed(2)} standard fare
+                    </span>
+                  )}
                 </div>
 
-                {selectedBus.crowdedness_level && (
-                  <div className="crowd-box">
-                    <div className="crowd-box-head">
-                      <span className={`crowd-pill crowd-pill-${selectedBus.crowdedness_level}`}>
-                        <i aria-hidden="true" /> {selectedBus.crowdedness_label}
-                      </span>
-                      <span className="crowd-count">
-                        <b>{selectedBus.passenger_count ?? 0}</b> / {selectedBus.capacity_total ?? 56} seats
-                      </span>
-                    </div>
-                    <div className="crowd-meter" aria-label={`Bus occupancy ${occupancyPct}%`}>
-                      <div className={`crowd-meter-fill crowd-meter-${selectedBus.crowdedness_level}`} style={{ width: `${occupancyPct}%` }} />
-                    </div>
+                {route.route_stops?.length ? (
+                  <RouteProgress
+                    stops={visibleRouteStops}
+                    bus={selectedBus}
+                    sourceStopId={origin}
+                    destinationStopId={destination}
+                    boardingStopId={boardingStopId}
+                    currentStopSequence={currentStopSequence}
+                    stopEtas={stopEtas}
+                    onSelectStop={changeBoardingStop}
+                  />
+                ) : (
+                  <div className="route-overview-empty">
+                    <span>↗</span>
+                    <b>No stops configured on this route</b>
                   </div>
                 )}
 
-                <div className="bus-status-footer">
-                  <span>Speed <b>{selectedBus.speed_kmh} km/h</b></span>
-                  <span>GPS {selectedBus.latitude.toFixed(3)}, {selectedBus.longitude.toFixed(3)}</span>
-                  {lastSync && <span>Synced {formatUpdated(lastSync)}</span>}
-                </div>
-              </section>
-            )}
-
-            {route && buses.length > 0 && (
-              <div className="active-bus-list">
-                <div className="active-bus-heading">
-                  <b>{buses.length > 1 ? "All active buses on this route" : "Active bus on this route"}</b>
-                  <small>Tap a vehicle to inspect live telemetry</small>
-                </div>
-                {buses.map((bus) => (
-                  <button
-                    aria-pressed={bus.bus_id === selectedBusId}
-                    className={`active-bus-card ${bus.bus_id === selectedBusId ? "active-bus-card-selected" : ""}`}
-                    key={bus.bus_id}
-                    onClick={() => setSelectedBusId(bus.bus_id)}
-                    type="button"
-                  >
-                    <span className="active-bus-icon" aria-hidden="true">🚌</span>
-                    <span className="active-bus-copy">
-                      <b>{bus.bus_registration}</b>
-                      <small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total})</small>
+                {buses.length === 0 && (
+                  <div className="empty-live">
+                    <span aria-hidden="true">◷</span>
+                    <span>
+                      <b>No active bus dispatched on this route</b>
+                      <small>Route stops and live fares remain available while waiting for an active shift.</small>
                     </span>
-                    <span className="bus-select-indicator">{bus.bus_id === selectedBusId ? "Tracking" : "Inspect"}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+                    <i>No active shift</i>
+                  </div>
+                )}
 
-          <aside className="route-side">
-            <div className="side-heading">
-              <div><h3>Available Routes</h3><span>{routes.length} routes</span></div>
-              <span className="route-list-icon">≋</span>
+                {selectedBus && (
+                  <section className="bus-status-card" aria-label="Selected bus status">
+                    <div className="bus-status-heading">
+                      <span className="bus-status-icon" aria-hidden="true">🚌</span>
+                      <div className="bus-status-identity">
+                        <small>Active Vehicle · {selectedBus.bus_id}</small>
+                        <b>{selectedBus.bus_registration}</b>
+                      </div>
+                      <span className={`bus-status-badge ${selectedBus.is_stale ? "bus-status-stale" : ""}`}>
+                        {selectedBus.is_stale ? "Last known GPS" : "Live GPS"}
+                      </span>
+                    </div>
+
+                    <div className="bus-status-arrival">
+                      <small>{selectedJourney.label}</small>
+                      <b>{arrivalValue}</b>
+                      {arrivalDetail && <span className="bus-status-arrival-detail">{arrivalDetail}</span>}
+                    </div>
+
+                    <div className="bus-status-location">
+                      <span aria-hidden="true">●</span>
+                      <div>
+                        <small>Current nearest stop</small>
+                        <b>{selectedBus.current_stop_name}</b>
+                      </div>
+                    </div>
+
+                    {selectedBus.crowdedness_level && (
+                      <div className="crowd-box">
+                        <div className="crowd-box-head">
+                          <span className={`crowd-pill crowd-pill-${selectedBus.crowdedness_level}`}>
+                            <i aria-hidden="true" /> {selectedBus.crowdedness_label}
+                          </span>
+                          <span className="crowd-count">
+                            <b>{selectedBus.passenger_count ?? 0}</b> / {selectedBus.capacity_total ?? 56} seats
+                          </span>
+                        </div>
+                        <div className="crowd-meter" aria-label={`Bus occupancy ${occupancyPct}%`}>
+                          <div className={`crowd-meter-fill crowd-meter-${selectedBus.crowdedness_level}`} style={{ width: `${occupancyPct}%` }} />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="bus-status-footer">
+                      <span>Speed <b>{selectedBus.speed_kmh} km/h</b></span>
+                      <span>GPS {selectedBus.latitude.toFixed(3)}, {selectedBus.longitude.toFixed(3)}</span>
+                      {lastSync && <span>Synced {formatUpdated(lastSync)}</span>}
+                    </div>
+                  </section>
+                )}
+
+                {buses.length > 0 && (
+                  <div className="active-bus-list">
+                    <div className="active-bus-heading">
+                      <b>{buses.length > 1 ? "All active buses on this route" : "Active bus on this route"}</b>
+                      <small>Tap a vehicle to inspect live telemetry</small>
+                    </div>
+                    {buses.map((bus) => (
+                      <button
+                        aria-pressed={bus.bus_id === selectedBusId}
+                        className={`active-bus-card ${bus.bus_id === selectedBusId ? "active-bus-card-selected" : ""}`}
+                        key={bus.bus_id}
+                        onClick={() => setSelectedBusId(bus.bus_id)}
+                        type="button"
+                      >
+                        <span className="active-bus-icon" aria-hidden="true">🚌</span>
+                        <span className="active-bus-copy">
+                          <b>{bus.bus_registration}</b>
+                          <small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total})</small>
+                        </span>
+                        <span className="bus-select-indicator">{bus.bus_id === selectedBusId ? "Tracking" : "Inspect"}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            {loading ? <div className="small-loading">Loading routes from PostGIS…</div> : routes.length ? (
-              <div className="route-list">
-                {routes.map((item) => (
-                  <button
-                    className={`route-option ${route?.route_id === item.route_id ? "route-option-active" : ""}`}
-                    key={item.route_id}
-                    onClick={() => selectRoute(item.route_id)}
-                    type="button"
-                  >
-                    <span className="route-badge">{item.route_id.replace("route-", "")}</span>
-                    <span className="route-option-copy">
-                      <b>{item.route_name}</b>
-                      <small>
-                        {item.active_bus_count} {item.active_bus_count === 1 ? "bus" : "buses"} · {item.stop_count} stops
-                      </small>
-                    </span>
-                    <span className="route-chevron">›</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="no-routes">
-                {error ? "Route results are unavailable until backend connection is restored." : "No routes match those stops. Try swapping or clearing filters."}
-              </div>
-            )}
-
-            {route && selectedStop && (
-              <div className="boarding-select">
-                <b>Boarding at {selectedStop.stop_name}</b>
-                <small>
-                  {targetEndStop && selectedStop.stop_id !== targetEndStop.stop_id
-                    ? `Destination: ${targetEndStop.stop_name}${segmentDistanceKm != null ? ` (${segmentDistanceKm.toFixed(1)} km)` : ""}`
-                    : "Tap any earlier stop on the timeline to change boarding stop."}
-                </small>
-              </div>
-            )}
-          </aside>
-        </div>
-        </>}
+          </>
+        )}
       </section>
 
-      {screen === "route" && route && <section className="summary-section" id="journey-summary">
-        <div className="summary-heading">
-          <div>
-            <span className="eyebrow">REAL-TIME TRIP DETAILS</span>
-            <h2>Trip details & standard fare</h2>
+      {screen === "route" && route && (
+        <section className="summary-section" id="journey-summary">
+          <div className="summary-heading">
+            <div>
+              <span className="eyebrow">REAL-TIME TRIP DETAILS</span>
+              <h2>Standard trip fare & network telemetry</h2>
+            </div>
+            {adminDiscountPct > 0 && (
+              <span className="discount-badge">{adminDiscountPct}% ROUTE DISCOUNT ACTIVE</span>
+            )}
           </div>
-          {route?.fare_rule && Number(route.fare_rule.discount_percentage) > 0 && (
-            <span className="discount-badge">Standard price · no concessions</span>
-          )}
-        </div>
-        <div className="summary-grid">
-          <article className="summary-card">
-            <span className="summary-icon">₹</span>
-            <div>
-              <small>STANDARD TICKET FARE</small>
-              <b>{standardFare != null ? `₹${standardFare.toFixed(2)}` : "Unavailable"}</b>
-              <p>
-                {standardFare != null && selectedStop && targetEndStop
-                  ? `${selectedStop.stop_name} → ${targetEndStop.stop_name} · no concessions`
-                  : route?.fare_rule
-                    ? `Base ₹${route.fare_rule.base_fare} + ₹${route.fare_rule.per_km_rate}/km`
-                    : "Select a route to compute fare"}
-              </p>
-            </div>
-          </article>
+          <div className="summary-grid">
+            <article className="summary-card">
+              <span className="summary-icon">₹</span>
+              <div>
+                <small>STANDARD TRIP FARE</small>
+                <b>
+                  {segmentFare
+                    ? `₹${Number(segmentFare.fare).toFixed(2)}`
+                    : route.fare_rule
+                      ? `From ₹${route.fare_rule.base_fare}`
+                      : "Unavailable"}
+                </b>
+                <p>
+                  {segmentFare && selectedStop && targetEndStop
+                    ? `${selectedStop.stop_name} → ${targetEndStop.stop_name}`
+                    : route.fare_rule
+                      ? `Base ₹${route.fare_rule.base_fare} + ₹${route.fare_rule.per_km_rate}/km`
+                      : "No fare rule configured"}
+                </p>
+              </div>
+            </article>
 
-          <article className="summary-card">
-            <span className="summary-icon summary-icon-teal">⌖</span>
-            <div>
-              <small>ROUTE & DISTANCE</small>
-              <b>{segmentDistanceKm != null ? `${segmentDistanceKm.toFixed(1)} km trip` : `${route?.route_stops?.length || 0} stops`}</b>
-              <p>
-                {route?.fare_rule
-                  ? `₹${route.fare_rule.per_km_rate}/km rate${Number(route.fare_rule.discount_percentage) > 0 ? ` · ${route.fare_rule.discount_percentage}% off` : ""}`
-                  : "PostGIS stop coordinates synced"}
-              </p>
-            </div>
-          </article>
+            <article className="summary-card">
+              <span className="summary-icon summary-icon-teal">⌖</span>
+              <div>
+                <small>ROUTE & DISTANCE</small>
+                <b>{segmentDistanceKm != null ? `${segmentDistanceKm.toFixed(1)} km trip` : `${route.route_stops?.length || 0} stops`}</b>
+                <p>
+                  {route.fare_rule
+                    ? `₹${route.fare_rule.per_km_rate}/km rate${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount applied` : ""}`
+                    : "PostGIS stop coordinates synced"}
+                </p>
+              </div>
+            </article>
 
-          <article className="summary-card">
-            <span className="summary-icon summary-icon-amber">↗</span>
-            <div>
-              <small>ACTIVE FLEET STATUS</small>
-              <b>{totalActiveNetworkBuses} buses running</b>
-              <p>
-                {lastSync ? `Updated at ${formatUpdated(lastSync)} · 10s cadence` : "Waiting for initial sync"}
-              </p>
-            </div>
-          </article>
-        </div>
-      </section>}
+            <article className="summary-card">
+              <span className="summary-icon summary-icon-amber">↗</span>
+              <div>
+                <small>ACTIVE FLEET STATUS</small>
+                <b>{totalActiveNetworkBuses} buses running</b>
+                <p>
+                  {lastSync ? `Updated at ${formatUpdated(lastSync)} · 10s cadence` : "Waiting for initial sync"}
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
 
       <footer className="dashboard-footer">
         <Link className="brand brand-small" href="/">
@@ -729,8 +845,8 @@ export default function TransitDashboard() {
       </footer>
 
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-        <a href="#bus-tracker"><span aria-hidden="true">↗</span><small>Tracker</small></a>
-        <a href="#journey-summary"><span aria-hidden="true">₹</span><small>Fares</small></a>
+        <a href="#bus-tracker" onClick={() => setScreen("search")}><span aria-hidden="true">↗</span><small>Tracker</small></a>
+        <a href={screen === "route" ? "#journey-summary" : "#bus-tracker"}><span aria-hidden="true">₹</span><small>Fares</small></a>
         <Link href="/login"><span aria-hidden="true">✦</span><small>{authenticated ? "Account" : "Sign in"}</small></Link>
       </nav>
     </main>

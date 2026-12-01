@@ -32,7 +32,7 @@ const deleteToken = async (key) => {
 export const API_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
-  ""
+  "http://localhost:8000"
 ).replace(/\/+$/, "");
 
 export const getApiErrorMessage = (error) => {
@@ -71,9 +71,8 @@ export const checkBackendConnection = async (timeoutMs = 8000) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    // This public endpoint checks that the deployed API routes are responding,
-    // not just that the hosting domain can be reached.
-    const response = await fetch(`${API_URL}/api/v1/public/routes/`, {
+    // Lightweight health probe so ETM does not run heavy route queries every 30s.
+    const response = await fetch(`${API_URL}/api/v1/health/`, {
       method: "HEAD",
       signal: controller.signal,
     });

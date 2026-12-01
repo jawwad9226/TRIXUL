@@ -4,7 +4,7 @@ The ETM frontend uses `src/services/api.js` as its single API client. It preserv
 
 ## Base URL
 
-Expo loads environment values from the `.env` file at the ETM project root. The default host is `https://trixul.onrender.com`. To override it, set `EXPO_PUBLIC_API_BASE_URL` in that root `.env` file and restart Expo. `EXPO_PUBLIC_API_URL` is supported as a compatibility alias. Nested `.env` files are not read by Expo for this app.
+Expo loads environment values from the `.env` file at the ETM project root. Set `EXPO_PUBLIC_API_BASE_URL` in that root `.env` file (`http://localhost:8000` locally, or `https://trixul.onrender.com` for cloud) and restart Expo. `EXPO_PUBLIC_API_URL` is supported as a compatibility alias. Nested `.env` files are not read by Expo for this app.
 
 The app's `start:lan`, `android:lan`, `ios:lan`, and `web:lan` scripts only select Expo's LAN connection mode; they do not edit the environment file.
 
@@ -23,6 +23,6 @@ Payloads are kept in snake_case to match the Django API. When adding an endpoint
 
 ## Connection and error behavior
 
-`checkBackendConnection()` requests `HEAD /api/v1/public/routes/` with an eight-second timeout. Timeout, network, and non-success responses are reported as unavailable. The app checks at startup and every 30 seconds, offers a manual retry, and displays a short connection-restored message after recovery. API requests have a ten-second timeout and user-facing errors distinguish rejected credentials, server failures, timeouts, and network failures.
+`checkBackendConnection()` requests `HEAD /api/v1/health/` with an eight-second timeout. Timeout, network, and non-success responses are reported as unavailable. The app checks at startup and every 30 seconds, offers a manual retry, and displays a short connection-restored message after recovery. API requests have a ten-second timeout and user-facing errors distinguish rejected credentials, server failures, timeouts, and network failures.
 
 Do not place secrets in `EXPO_PUBLIC_*` variables; Expo embeds those values in the client bundle.

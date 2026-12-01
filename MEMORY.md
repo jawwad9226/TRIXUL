@@ -62,7 +62,7 @@
 
 ---
 
-## Active Immediate Tasks (Stage 3 & 4 Integration)
-1. **Swaym Yatri Public Commuter Platform (`Swaym-Yatri/`)**: Unified Next.js PWA + Expo React Native app into `Jawwad`, removed isolated mock backend (`User_Swaym-Yatri/Backend/`), and wired `/api/v1/public/*` directly to PostGIS & live `Shift`/`BusLocation`/`Ticket` models in `Backend/core/`.
-2. **Stage 4 Improvements Completed**: Added Real-Time Crowdedness indicators (`green`/`yellow`/`red` vs 45 seated / 56 capacity), 1-click Origin/Destination swap (`⇄`), and Next.js PWA (`app/manifest.js` + `public/sw.js`).
-3. **Next Cloud Sync Step**: Push `Jawwad` to Render (`https://trixul.onrender.com`) and configure `CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS` for the deployed Swaym Yatri frontend origin.
+## Active Immediate Tasks (Stage 3 & 4 Unification on `harsh` → `main`)
+1. **Swaym Yatri & ETM Hardening (`harsh` branch):** Unified `harsh` upgrades (`BackendConnectionBanner`, `getApiErrorMessage`, `InitializerScreen` inline feedback, `Screen.js` bottom tabs, `search → results → route` flow, recent searches, Android `BackHandler`) with `Jawwad`'s live backend integration (`route.fares` + active Admin discount badge, `Active buses right now` preview, Next.js PWA, lightweight `/api/v1/health/` probe, and unified `EXPO_PUBLIC_API_BASE_URL` / `NEXT_PUBLIC_API_BASE_URL` env handling).
+2. **Hygiene & Quality:** Fixed `.gitignore` so `.env.example` templates remain tracked while build/cache directories stay ignored; removed `Swaym-Yatri/document.md`, WebView HTML mockup bloat, and placeholder cards; retained Expo SDK 58 across both Expo clients.
+3. **Next Release Step:** Review & commit changes on `harsh`, merge `harsh` → `main` via GitHub PR, redeploy Render (`https://trixul.onrender.com`), and set production `CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS`.
