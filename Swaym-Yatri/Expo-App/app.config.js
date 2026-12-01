@@ -39,7 +39,7 @@ const apiBaseUrl =
   process.env.EXPO_PUBLIC_API_URL ||
   localEnv.EXPO_PUBLIC_API_BASE_URL ||
   localEnv.EXPO_PUBLIC_API_URL ||
-  "https://trixul.onrender.com";
+  "";
 
 process.env.EXPO_PUBLIC_API_BASE_URL = apiBaseUrl;
 

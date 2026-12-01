@@ -32,7 +32,7 @@ export const API_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
-  "https://trixul.onrender.com"
+  ""
 ).replace(/\/+$/, "");
 
 export const getApiErrorMessage = (error) => {
@@ -73,6 +73,9 @@ export const getApiErrorMessage = (error) => {
 };
 
 export const checkBackendConnection = async (timeoutMs = 8000) => {
+  if (!API_URL) {
+    throw new Error("Missing API_BASE_URL. Set it in ETM-Interface/.env.");
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {

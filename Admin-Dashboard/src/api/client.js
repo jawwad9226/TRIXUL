@@ -10,7 +10,7 @@ const client = axios.create({
     import.meta.env.API_BASE_URL ||
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
-    "https://trixul.onrender.com",
+    "",
   timeout: 10000,
   headers: { "Content-Type": "application/json" },
 });

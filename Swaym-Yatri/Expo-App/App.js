@@ -31,7 +31,7 @@ const CONFIGURED_API_BASE_URL =
   Constants.expoConfig?.extra?.apiBaseUrl ||
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.API_BASE_URL ||
-  "https://trixul.onrender.com";
+  "";
 const RECENT_SEARCHES_KEY = "@swaym-yatri/recent-searches";
 const FEEDBACK_KEY = "@swaym-yatri/feedback";
 const ThemeContext = createContext(false);
@@ -183,11 +183,10 @@ function resolveApiBaseUrl() {
   return url.toString().replace(/\/+$/, "");
 }
 
-const API_BASE_URL = resolveApiBaseUrl();
 const REFRESH_INTERVAL_MS = 10_000;
 
 async function apiRequest(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}/api/v1/public/${path}`, {
+  const response = await fetch(`${resolveApiBaseUrl()}/api/v1/public/${path}`, {
     ...options,
     credentials: "include",
     headers: { Accept: "application/json", ...options.headers },

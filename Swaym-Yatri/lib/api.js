@@ -1,7 +1,5 @@
 const configuredApiBaseUrl =
-  process.env.API_BASE_URL ||
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "https://trixul.onrender.com";
+  process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "";
 
 function isLocalDevelopmentHost(hostname) {
   return (
@@ -14,8 +12,12 @@ function isLocalDevelopmentHost(hostname) {
   );
 }
 
-function resolveApiBaseUrl() {
-  const url = new URL(configuredApiBaseUrl);
+function getApiBaseUrl() {
+  const configuredUrl = configuredApiBaseUrl.trim();
+  if (!configuredUrl) {
+    throw new Error("Missing API_BASE_URL. Set API_BASE_URL in Swaym-Yatri/.env.");
+  }
+  const url = new URL(configuredUrl);
   if (
     typeof window !== "undefined" &&
     isLocalDevelopmentHost(window.location.hostname) &&
@@ -27,10 +29,8 @@ function resolveApiBaseUrl() {
   return url.toString().replace(/\/+$/, "");
 }
 
-const apiBaseUrl = resolveApiBaseUrl();
-
 export async function apiGet(path, params, signal) {
-  const url = new URL(`${apiBaseUrl}${path}`);
+  const url = new URL(`${getApiBaseUrl()}${path}`);
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value) url.searchParams.set(key, value);
   });
@@ -44,7 +44,7 @@ export async function apiGet(path, params, signal) {
 }
 
 export async function apiPost(path, body, csrfToken) {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: "POST",
     credentials: "include",
     headers: {

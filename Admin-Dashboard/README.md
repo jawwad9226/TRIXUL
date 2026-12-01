@@ -20,7 +20,7 @@ The high-density web command center for depot managers and fleet controllers to 
 
 - **Node.js**: v18.0.0 or higher
 - **npm** (v9+) or **yarn** / **pnpm**
-- **Running Backend**: TRIXUL Django API (defaults to `https://trixul.onrender.com`; set `http://localhost:8000` in `.env` for local backend work)
+- **Running Backend**: TRIXUL Django API configured via `API_BASE_URL` in `.env` (e.g. `https://your-app-name.onrender.com` or `http://localhost:8000`)
 
 ---
 
@@ -48,7 +48,7 @@ The high-density web command center for depot managers and fleet controllers to 
    Ensure the API URL points to the Django backend:
 
    ```env
-   API_BASE_URL=https://trixul.onrender.com
+   API_BASE_URL=https://your-app-name.onrender.com
    ```
 
 4. **Start the development server**:

@@ -33,10 +33,10 @@ The `*:lan` scripts start Expo in LAN mode and do not rewrite configuration file
 
 ## Backend configuration
 
-`app.config.js` reads `API_BASE_URL` from the `.env` file in this project root and defaults to `https://trixul.onrender.com`. To point at a local backend server, set `API_BASE_URL=http://localhost:8000` in `.env`:
+`app.config.js` reads `API_BASE_URL` from the `.env` file in this project root. Set it to your backend deployment (or `http://localhost:8000` for local development) in `.env`:
 
 ```env
-API_BASE_URL=https://trixul.onrender.com
+API_BASE_URL=https://your-app-name.onrender.com
 ```
 
 `EXPO_PUBLIC_API_BASE_URL` and `EXPO_PUBLIC_API_URL` remain accepted as compatibility aliases. After changing `.env`, restart Expo and clear its cache if the old value remains (`npx expo start --clear`). Do not put credentials or private keys in client env variables; Expo embeds them in the client app.
