@@ -19,6 +19,7 @@ import { Platform, useColorScheme } from "react-native";
 import { store } from "./src/store";
 import { navigationTheme } from "./src/constants/theme";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import { BackendConnectionBanner } from "./src/components/BackendConnectionBanner";
 
 export default function App() {
   // This keeps the app theme in sync with the phone's dark/light mode.
@@ -64,6 +65,7 @@ export default function App() {
           >
             {/* StatusBar is updated to match the active theme. */}
             <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+            <BackendConnectionBanner />
             {/* RootNavigator lists the full app flow. */}
             <RootNavigator />
           </NavigationContainer>

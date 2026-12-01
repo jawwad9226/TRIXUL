@@ -4,7 +4,7 @@ venv/
 .venv/
 env/
 .env/
-
+cache/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.pyc
@@ -14,6 +14,9 @@ __pycache__/
 db.sqlite3
 media/
 static/
+staticfiles/
+Backend/scripts/last_test_results.json
+.pytest_cache/
 
 # Environment variables (Crucial: Keep secrets out of Git)
 .env
@@ -49,3 +52,8 @@ yarn-error.log*
 # --- Logs & Misc ---
 *.log
 *.sqlite3
+*.pid
+*.tmp
+*.bak
+*.orig
+cache/

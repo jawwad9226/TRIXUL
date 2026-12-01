@@ -2,7 +2,7 @@
 // Purpose: Lets the conductor authenticate, review their assigned duty shift & route, or self-dispatch ad-hoc duty.
 // Behavior: Guarantees every active duty has an authentic PostgreSQL shift, 100% trackable on Admin Dashboard.
 import React, { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View, TextInput, useColorScheme } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View, TextInput, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Picker } from "@react-native-picker/picker";
@@ -13,6 +13,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { colors, radii, spacing } from "../constants/theme";
 import {
   login,
+  getApiErrorMessage,
   fetchRouteData,
   fetchShiftSummary,
   fetchDispatchOptions,
@@ -35,6 +36,7 @@ export const InitializerScreen = () => {
   const [empId, setEmpId] = useState("cond-1001");
   const [loading, setLoading] = useState(false);
   const [dutyReview, setDutyReview] = useState(null);
+  const [loginFeedback, setLoginFeedback] = useState(null);
 
   // Self-dispatch selections
   const [selectedBusId, setSelectedBusId] = useState("");
@@ -43,17 +45,20 @@ export const InitializerScreen = () => {
   // Step 1: Verify Conductor credentials and check PostgreSQL for assigned shift
   const checkShiftAssignment = async () => {
     if (!empId.trim()) {
-      Alert.alert("Missing ID", "Please enter your Conductor Employee ID.");
+      setLoginFeedback({ type: "error", message: "Enter your conductor employee ID to continue." });
       return;
     }
 
     setLoading(true);
+    setLoginFeedback({ type: "loading", message: "Checking your ID and fetching duty details…" });
+    let credentialsVerified = false;
     try {
       // 1. Authenticate Conductor
       const loginRes = await login(empId.trim());
       if (!loginRes?.employee) {
         throw new Error("Unable to authenticate conductor credentials.");
       }
+      credentialsVerified = true;
 
       const activeShift = loginRes.shift;
 
@@ -94,9 +99,15 @@ export const InitializerScreen = () => {
           routes,
         });
       }
+      setLoginFeedback({ type: "success", message: "Conductor ID verified. Review the duty details below." });
     } catch (error) {
-      const msg = error.response?.data?.error || error.response?.data?.detail || error.message || "Unknown error";
-      Alert.alert("Verification Failed", msg);
+      const msg = getApiErrorMessage(error);
+      setLoginFeedback({
+        type: "error",
+        message: credentialsVerified
+          ? `ID verified, but duty details could not be loaded. ${msg}`
+          : msg,
+      });
     } finally {
       setLoading(false);
     }
@@ -201,13 +212,38 @@ export const InitializerScreen = () => {
   };
 
   return (
-    <Screen showBack backTitle="Dashboard">
+    <Screen showBack backTitle="Dashboard" showNavigation={false}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.text }]}>Duty Shift Initialization</Text>
         <Text style={[styles.subtitle, { color: theme.textMuted }]}>
           Verify conductor credentials and synchronize active duty with central depot dispatch.
         </Text>
       </View>
+
+      {loginFeedback && (
+        <View
+          accessibilityRole={loginFeedback.type === "error" ? "alert" : undefined}
+          accessibilityLiveRegion={loginFeedback.type === "error" ? "assertive" : "polite"}
+          style={[
+            styles.feedback,
+            {
+              backgroundColor: loginFeedback.type === "error"
+                ? (isDark ? "#3a191c" : "#fff0f0")
+                : loginFeedback.type === "success"
+                  ? (isDark ? "#123323" : "#eaf8ef")
+                  : (isDark ? "#14253d" : "#edf4ff"),
+              borderColor: loginFeedback.type === "error"
+                ? theme.danger
+                : loginFeedback.type === "success"
+                  ? theme.success
+                  : theme.primary,
+            },
+          ]}
+        >
+          {loginFeedback.type === "loading" && <ActivityIndicator size="small" color={theme.primary} />}
+          <Text style={[styles.feedbackText, { color: theme.text }]}>{loginFeedback.message}</Text>
+        </View>
+      )}
 
       {!dutyReview ? (
         /* Step 1: Conductor Login */
@@ -299,7 +335,7 @@ export const InitializerScreen = () => {
             />
 
             <Pressable
-              onPress={() => setDutyReview(null)}
+              onPress={() => { setDutyReview(null); setLoginFeedback(null); }}
               style={[styles.cancelBtn, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
             >
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>
@@ -395,7 +431,7 @@ export const InitializerScreen = () => {
             </Pressable>
 
             <Pressable
-              onPress={() => setDutyReview(null)}
+              onPress={() => { setDutyReview(null); setLoginFeedback(null); }}
               style={[styles.cancelBtn, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
             >
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>
@@ -411,6 +447,16 @@ export const InitializerScreen = () => {
 
 const styles = StyleSheet.create({
   header: { marginBottom: spacing.lg },
+  feedback: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  feedbackText: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 19 },
   title: { fontSize: 24, fontWeight: "900" },
   subtitle: { marginTop: 6, maxWidth: 640, fontSize: 14 },
   panel: {
