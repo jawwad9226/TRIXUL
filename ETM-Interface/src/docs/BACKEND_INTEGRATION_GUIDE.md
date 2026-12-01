@@ -4,7 +4,7 @@ The ETM frontend uses `src/services/api.js` as its single API client. It preserv
 
 ## Base URL
 
-`app.config.js` loads `API_BASE_URL` from `.env` at the ETM project root and defaults to `https://trixul.onrender.com` (set `http://localhost:8000` locally when needed) and exposes it to Expo. `EXPO_PUBLIC_API_BASE_URL` and `EXPO_PUBLIC_API_URL` are supported as compatibility aliases. Nested `.env` files are not read for this app.
+`app.config.js` loads `API_BASE_URL` from `.env` at the ETM project root and defaults to `API_MAIN` (set `http://localhost:8000` locally when needed) and exposes it to Expo. `EXPO_PUBLIC_API_BASE_URL` and `EXPO_PUBLIC_API_URL` are supported as compatibility aliases. Nested `.env` files are not read for this app.
 
 The app's `start:lan`, `android:lan`, `ios:lan`, and `web:lan` scripts only select Expo's LAN connection mode; they do not edit the environment file.
 

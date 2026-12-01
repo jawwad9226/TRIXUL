@@ -4,7 +4,9 @@ venv/
 .venv/
 env/
 .env/
-
+.env.example
+.env.example/
+cache/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.pyc

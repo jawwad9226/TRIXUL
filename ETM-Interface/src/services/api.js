@@ -32,7 +32,7 @@ export const API_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
-  "https://trixul.onrender.com"
+  ""
 ).replace(/\/+$/, "");
 
 export const getApiErrorMessage = (error) => {
@@ -59,12 +59,17 @@ export const getApiErrorMessage = (error) => {
     return "Could not connect to TRIXUL. Check your internet connection and try again.";
   }
   if (error.response.status === 401 || error.response.status === 403) {
-    return firstMessage(data) || "The employee ID was not accepted. Check it and try again.";
+    return (
+      firstMessage(data) ||
+      "The employee ID was not accepted. Check it and try again."
+    );
   }
   if (error.response.status >= 500) {
     return "TRIXUL is temporarily unavailable. Please try again shortly.";
   }
-  return firstMessage(data) || error.message || "The request could not be completed.";
+  return (
+    firstMessage(data) || error.message || "The request could not be completed."
+  );
 };
 
 export const checkBackendConnection = async (timeoutMs = 8000) => {
