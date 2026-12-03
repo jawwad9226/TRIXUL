@@ -16,6 +16,7 @@ The foundational data generator and database orchestrator.
 - [x] Build Depot Shift Closure endpoint (`POST /api/v1/admin/shifts/<id>/close/`) to calculate total shift collections automatically.
 - [x] Refine the ETM "Slide to SOS" gesture to prevent accidental panic triggers on bumpy roads.
 - [x] Wire automated connectivity detection to fully automate the ETM's Offline/Online UI badge.
+- [x] Complete ETM mobile UI/UX polish: compact 2x2 passenger stepper grid, icon-blended quick-stop chips, unified `SelectField` modal dropdowns, dark-mode contrast fixes, and Expo SDK 58 dependency/bundle hardening.
 
 ---
 
@@ -34,19 +35,15 @@ The web-based operational hub for fleet management.
 
 ---
 
-## Stage 4: Public Passenger Platform (Commuter App)
-The commuter-facing application for real-time tracking.
+## Stage 4: Public Passenger Platform — Swaym Yatri (Status: Delegated to Group Mate)
+The commuter-facing application (`Swaym-Yatri/`) for real-time tracking; core backend integration & Next.js PWA/Expo scaffolding are in place, and remaining feature completion is owned by the group mate.
 
-- [ ] Scaffold React Native User App with Mapbox/Leaflet integration.
-- [ ] Build real-time map tracking to plot active bus locations based on ETM coordinates.
-- [ ] Implement Dynamic ETA calculations (starting with Distance/Speed math).
-- [ ] Build Real-Time Crowdedness Indicator (Green/Yellow/Red badge based on active ETM ticket counts versus the 56-seat limit).
-- [ ] Build Digital Boarding Pass system generating QR codes for passengers.
-- [ ] Add a Lost & Found reporting tab linked directly to specific ETM/Conductor IDs.
+- [x] Scaffold Expo + Next.js PWA Passenger App (`Swaym-Yatri/`) wired to live backend routes, fares, and active buses.
+- [ ] Remaining commuter features (live map tracking, Dynamic ETA, Crowdedness Indicator, Digital Boarding Pass QR, Lost & Found) — *owned by group mate*.
 
 ---
 
-## Stage 5: AI & Predictive Optimization (The Data Science Layer)
+## Stage 5: AI & Predictive Optimization (Next Goal — Primary Track)
 The intelligence layer training on PostgreSQL ticket and telemetry logs.
 
 - [ ] Train Demand Forecasting models (e.g., XGBoost, Pandas) to predict specific route overflows 24–48 hours in advance.

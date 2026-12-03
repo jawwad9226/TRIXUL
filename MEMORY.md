@@ -2,8 +2,8 @@
 
 ## Current Focus & Status
 
-- **Active Sprint:** Stages 1, 2, and 3 Hardened & 100% Completed
-- **Target Component:** Full Stack Monorepo (`Backend`, `ETM-Interface`, `Admin-Dashboard`)
+- **Active Sprint:** Stages 1–3 Completed & ETM Mobile/Dependency Hardening Done (`Jawwad` branch)
+- **Target Component:** `Backend`, `ETM-Interface`, `Admin-Dashboard` (`Swaym-Yatri` completion handed off to group mate)
 - **Master Plan Source:** `MASTER_EXECUTION_LOG.md` (Synchronized)
 
 ---
@@ -31,16 +31,17 @@
 
 - [x] Zero-mock architecture — All actions communicate directly with PostgreSQL backend via Axios client.
 - [x] Pure Redux store integration across 6 slices (`conductor`, `route`, `ticket`, `alerts`, `bus`, `updates`).
-- [x] Rugged thumb-friendly booking UI with `+ / −` steppers for Adult Male, Women (50% Mahila Sanman), Senior Citizens (Free), and Children (50%).
-- [x] Smart 3-chip "From" stop selector (`⏪ Prev` / `📍 GPS Current` / `⏩ Next`).
-- [x] Fare table lookup by stop ID / stop name with distance-based dynamic fallback.
+- [x] Compact mobile-first Ticket Booking UI with 2x2 vertical stepper grid (`Adult Male`, `Women 50% Off`, `Seniors 75+ Free`, `Children Half Fare`) and `SelectField` modal dropdowns across Ticket Booking, Emergency Alert, and Initializer screens.
+- [x] Smart 3-chip "From" stop selector (`Prev` / `GPS` / `Next`) using blending `MaterialCommunityIcons` instead of emojis.
+- [x] Fare table lookup by stop ID / stop name with distance-based dynamic fallback and hardened `currency`/`timeLabel` formatting.
 - [x] Emergency SOS broadcast integrated directly to backend `/api/v1/admin/incidents/` with offline storage fallback.
-- [x] Conductor end-of-shift reconciliation card with Cash vs UPI split in Ticket History connected to live PostgreSQL records.
+- [x] Conductor end-of-shift reconciliation card with Cash vs UPI split in Ticket History connected to live PostgreSQL records (with `state.route.route` fix & virtualized `FlatList`).
 - [x] Rugged "Slide to SOS" swipe gesture component preventing accidental panic triggers on rough roads.
 - [x] Automated Offline/Online state indicator with background batch queue ingestion.
 - [x] Other Bus Routes screen connected to live backend fleet directory.
 - [x] Updates screen connected to live backend road incidents and emergency warnings.
-- [x] Dynamic mid-shift bus swap detection on heartbeat.
+- [x] Dynamic mid-shift bus swap detection on heartbeat and accurate km/h GPS speed + timeline progress (`BusStatusScreen` / `LocationScreen`).
+- [x] Expo SDK 58 dependency alignment (`npx expo install --check` clean), `expo-location` plugin added in `app.json`, unused picker/tab packages removed, and web + Android bundles verified.
 
 ### 3. Admin-Dashboard (`Admin-Dashboard/`)
 
@@ -67,8 +68,10 @@
 
 ---
 
-## Active Immediate Tasks (Stage 3 & 4 Unification on `harsh` → `main`)
+## Completed & Next Strategic Goals
 
-1. **Swaym Yatri & ETM Hardening (`harsh` branch):** Unified `harsh` upgrades (`BackendConnectionBanner`, `getApiErrorMessage`, `InitializerScreen` inline feedback, `Screen.js` bottom tabs, `search → results → route` flow, recent searches, Android `BackHandler`) with `Jawwad`'s live backend integration (`route.fares` + active Admin discount badge, `Active buses right now` preview, Next.js PWA, lightweight `/api/v1/health/` probe, and standardized `API_BASE_URL` configured per-app via gitignored `.env` files without hardcoded deployment URLs in source).
-2. **Hygiene & Quality:** Fixed `.gitignore` so `.env.example` templates remain tracked while build/cache directories stay ignored; removed `Swaym-Yatri/document.md`, WebView HTML mockup bloat, and placeholder cards; retained Expo SDK 58 across both Expo clients.
-3. **Next Release Step:** Review & commit changes on `harsh`, merge `harsh` → `main` via GitHub PR, redeploy Render backend, and set production `CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS`.
+1. **Completed (`harsh` → `main` merged via PR #15; `Jawwad` ETM polish ready):** Unified `Swaym-Yatri` & `ETM-Interface` on Expo SDK 58, standardized `.env` (`API_BASE_URL`), finished ETM mobile layout/dropdown/dark-mode/dependency fixes, and verified web + Android exports.
+2. **Delegated Track (Stage 4 — `Swaym-Yatri`):** Remaining public commuter app features (live map tracking, Dynamic ETA, crowdedness indicator, QR boarding pass, Lost & Found) are left to the group mate.
+3. **Next Immediate Goal:**
+   - Commit & merge `Jawwad` → `main` and test the ETM APK/Expo build on a physical Android device against the live backend.
+   - Start **Stage 5 (AI & Predictive Optimization)** using PostgreSQL ticket/telemetry logs (Demand Forecasting, O/D Matrix Reconstruction, LSTM ETA, timetable bottleneck detection) and **Stage 6 (Cloud Production & Hardware Integration)** (cloud deployment + `CSRF_TRUSTED_ORIGINS`/`CORS_ALLOWED_ORIGINS`, Bluetooth ESC/POS thermal printing).
