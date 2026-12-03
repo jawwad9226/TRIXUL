@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View, Alert, Platform, useColorScheme } from "react-native";
+import { Pressable, StyleSheet, Text, View, Alert, Platform, useColorScheme } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 
@@ -12,6 +12,7 @@ import { colors, radii, spacing } from "../constants/theme";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { setBusStatus, setBusLoading, setBusError } from "../store/slices/busSlice";
 import { updateBusAssignment, setProfile } from "../store/slices/conductorSlice";
+import { hydrateHistory } from "../store/slices/ticketSlice";
 import { sendHeartbeat, batchSyncTickets } from "../services/api";
 import { storage } from "../services/storage";
 
@@ -152,7 +153,10 @@ export const DashboardScreen = ({ navigation }) => {
           const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
           lat = loc.coords.latitude;
           lng = loc.coords.longitude;
-          spd = loc.coords.speed || 38.5;
+          spd =
+            loc.coords.speed != null && loc.coords.speed >= 0
+              ? Math.round(loc.coords.speed * 3.6)
+              : 38.5;
         }
       } catch (locErr) {
         // Fallback to route station coordinates if GPS hardware is unavailable
@@ -178,7 +182,9 @@ export const DashboardScreen = ({ navigation }) => {
           Alert.alert("Shift Closed", msg);
         }
         dispatch(setProfile(null));
+        dispatch(hydrateHistory([]));
         await storage.clearConductorData();
+        await storage.clearTicketHistory();
         navigation.reset({
           index: 0,
           routes: [{ name: "Initializer" }],
@@ -231,8 +237,10 @@ export const DashboardScreen = ({ navigation }) => {
   const handleEndShift = () => {
     const doEnd = async () => {
       dispatch(setProfile(null));
+      dispatch(hydrateHistory([]));
       try {
         await storage.clearConductorData();
+        await storage.clearTicketHistory();
       } catch (e) {}
       navigation.reset({
         index: 0,
@@ -260,7 +268,10 @@ export const DashboardScreen = ({ navigation }) => {
     }
   };
 
-  const columns = 2;
+  const cardRows = [];
+  for (let i = 0; i < cards.length; i += 2) {
+    cardRows.push(cards.slice(i, i + 2));
+  }
 
   return (
     <Screen>
@@ -334,7 +345,7 @@ export const DashboardScreen = ({ navigation }) => {
               label="Live Speed"
               value={
                 status?.speed != null
-                  ? `${Math.round(status.speed > 10 ? status.speed : status.speed * 3.6)} km/h`
+                  ? `${Math.round(status.speed)} km/h`
                   : "38 km/h"
               }
               tone="info"
@@ -343,25 +354,23 @@ export const DashboardScreen = ({ navigation }) => {
 
           {/* Operations Section */}
           <SectionHeader title="Operations" />
-          <FlatList
-            data={cards}
-            key="dashboard-grid-4"
-            numColumns={columns}
-            scrollEnabled={false}
-            columnWrapperStyle={styles.cardRow}
-            contentContainerStyle={styles.cardGrid}
-            renderItem={({ item }) => (
-              <View style={styles.cardCell}>
-                <AppCard
-                  title={item.key}
-                  subtitle={item.subtitle}
-                  accent={item.accent}
-                  icon={item.icon}
-                  onPress={() => navigation.navigate(item.screen)}
-                />
+          <View style={styles.cardGrid}>
+            {cardRows.map((row, rowIndex) => (
+              <View key={rowIndex} style={styles.cardRow}>
+                {row.map((item) => (
+                  <View key={item.key} style={styles.cardCell}>
+                    <AppCard
+                      title={item.key}
+                      subtitle={item.subtitle}
+                      accent={item.accent}
+                      icon={item.icon}
+                      onPress={() => navigation.navigate(item.screen)}
+                    />
+                  </View>
+                ))}
               </View>
-            )}
-          />
+            ))}
+          </View>
 
           {/* Bottom Bar: Sync Telemetry & End Shift / Re-link */}
           <View style={styles.bottomBar}>
@@ -453,6 +462,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   cardRow: {
+    flexDirection: "row",
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },

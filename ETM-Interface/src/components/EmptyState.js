@@ -3,16 +3,21 @@
 // Imports: theme colors and spacing.
 // Behavior: Screens use it when there is nothing to render yet.
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useColorScheme } from "react-native";
 
 import { colors, spacing } from "../constants/theme";
 
-export const EmptyState = ({ title, subtitle }) => (
-  <View style={styles.wrap}>
-    <Text style={styles.title}>{title}</Text>
-    <Text style={styles.subtitle}>{subtitle}</Text>
-  </View>
-);
+export const EmptyState = ({ title, subtitle }) => {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const theme = colors[scheme];
+
+  return (
+    <View style={styles.wrap}>
+      <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+      <Text style={[styles.subtitle, { color: theme.textMuted }]}>{subtitle}</Text>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   wrap: {

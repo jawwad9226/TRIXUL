@@ -64,12 +64,26 @@ export const TicketBookingScreen = () => {
       .then((history) => dispatch(hydrateHistory(history)))
       .catch(() => null);
 
-    // Default boarding stop to first or second stop if not set
-    if (!draft.boardingStop && stops.length > 0) {
-      dispatch(updateDraft({ boardingStop: stops[0].stop_id || stops[0].id }));
-    }
-    if (!draft.destinationStop && stops.length > 1) {
-      dispatch(updateDraft({ destinationStop: stops[stops.length - 1].stop_id || stops[stops.length - 1].id }));
+    // Default boarding/destination stops when empty or when switching routes
+    if (stops.length > 0) {
+      const hasValidBoarding = stops.some(
+        (s) => (s.stop_id || s.id) === draft.boardingStop
+      );
+      if (!hasValidBoarding) {
+        dispatch(updateDraft({ boardingStop: stops[0].stop_id || stops[0].id }));
+      }
+      if (stops.length > 1) {
+        const hasValidDest = stops.some(
+          (s) => (s.stop_id || s.id) === draft.destinationStop
+        );
+        if (!draft.destinationStop && !hasValidDest) {
+          dispatch(
+            updateDraft({
+              destinationStop: stops[stops.length - 1].stop_id || stops[stops.length - 1].id,
+            })
+          );
+        }
+      }
     }
   }, [dispatch, stops]);
 

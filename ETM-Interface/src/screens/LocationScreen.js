@@ -62,9 +62,10 @@ export const LocationScreen = () => {
           shift_id: profile.shiftId || profile.shift || "shift-001",
           latitude: coords.latitude,
           longitude: coords.longitude,
-          speed: Number.isFinite(position.coords.speed)
-            ? Math.max(0, position.coords.speed)
-            : 0,
+          speed:
+            Number.isFinite(position.coords.speed) && position.coords.speed >= 0
+              ? Math.round(position.coords.speed * 3.6)
+              : 0,
           timestamp: new Date().toISOString(),
         };
 
@@ -139,7 +140,7 @@ export const LocationScreen = () => {
                   style={[
                     styles.dot,
                     { backgroundColor: theme.border },
-                    stop.stop_name === status?.current_stop && styles.dotActive,
+                    (stop.name || stop.stop_name) === status?.current_stop && styles.dotActive,
                   ]}
                 />
                 <View style={styles.stopInfo}>

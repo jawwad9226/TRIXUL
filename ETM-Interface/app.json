@@ -15,6 +15,7 @@
       "bundleIdentifier": "com.trixual.etm"
     },
     "plugins": [
+      "expo-location",
       "expo-secure-store",
       "expo-status-bar",
       "expo-font",
