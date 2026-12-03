@@ -3,6 +3,10 @@
 venv/
 .venv/
 env/
+.env
+.env.*
+.env.examples
+
 .env/
 cache/
 # Byte-compiled / optimized / DLL files
