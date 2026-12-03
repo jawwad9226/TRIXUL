@@ -87,9 +87,9 @@ Depot managers can push instantaneous off-peak midday discounts (e.g., 10% off) 
 
 | Stage | Focus Area | Status | Key Deliverables |
 | :---: | :--- | :---: | :--- |
-| **Stage 1 & 2** | **ETM Node & Central Brain** | ✅ **100% Complete** | Django/PostGIS schema, mobile-first ETM UI, 2x2 steppers, GPS heartbeat, ticket issue, offline batch ingestion, shift closure, SDK 58 hardened. |
+| **Stage 1 & 2** | **ETM Node & Central Brain** | 🔄 *Code Complete (Field Check Pending)* | Django/PostGIS schema, mobile-first ETM UI, 2x2 steppers, GPS heartbeat, ticket issue, offline batch ingestion, shift closure, SDK 58 hardened. |
 | **Stage 3** | **Admin Command Center** | ✅ **100% Complete** | React 18 HUD, live Leaflet radar, 45-pax route saturation alerts, 1-click surge deploy, mid-shift bus swap, incident state machine, dynamic fare control. |
-| **Stage 4** | **Public Passenger Platform** | 🤝 *In Progress (Group Mate)* | `Swaym-Yatri` scaffolded & wired to live backend; remaining commuter features (live map tracking, crowd badges, QR boarding passes, Lost & Found) handled by group mate. |
+| **Stage 4** | **Public Passenger Platform** | 🤝 *In Progress (Group Mate)* | `Swaym-Yatri/` (Next.js 15 + React 18 PWA & `Expo-App` SDK 58) wired to sanitized `/api/v1/public/*` endpoints; see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`. |
 | **Stage 5** | **AI & Predictive Optimization** | 🔄 *Next Goal* | XGBoost route volume forecasting 24-48h in advance, Origin-Destination (O/D) matrix reconstruction, traffic-aware LSTM arrival models. |
 | **Stage 6** | **Cloud & Hardware Integration** | 📋 *Backlog* | Production cloud migration, ESC/POS Bluetooth thermal receipt printers, NFC/RFID contactless tap-to-pay smart card scanners. |
 

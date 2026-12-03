@@ -424,27 +424,104 @@ results.append(("Admin: Update & Delete Route (PUT & DELETE /api/v1/admin/routes
 # ─────────────────────────────────────────────────────────────────────────────
 print_header("STAGE 4: SWAYM YATRI PUBLIC COMMUTER ENDPOINTS")
 
+SENSITIVE_PUBLIC_KEYS = {
+    "emp_id", "conductor", "conductor_id", "conductor_name",
+    "total_revenue", "cash_revenue", "upi_revenue", "cash", "upi",
+    "access", "refresh", "jwt", "password", "secret_key",
+}
+
+
+def has_sensitive_keys(obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in SENSITIVE_PUBLIC_KEYS or has_sensitive_keys(v):
+                return True
+    elif isinstance(obj, list):
+        return any(has_sensitive_keys(item) for item in obj)
+    return False
+
+
 def test_public_stops_and_routes():
+    all_stops_resp = client.get("/api/v1/public/stops/")
+    all_stops = all_stops_resp.data.get("stops", []) if all_stops_resp.status_code == 200 else []
+    all_stops_ok = (
+        all_stops_resp.status_code == 200
+        and len(all_stops) >= 1
+        and {"stop_id", "name", "stop_name", "code", "latitude", "longitude"}.issubset(all_stops[0].keys())
+        and not has_sensitive_keys(all_stops_resp.data)
+    )
+
     stops_resp = client.get("/api/v1/public/stops/?q=Akola")
-    stops_ok = stops_resp.status_code == 200 and stops_resp.data.get("data_source") == "live" and len(stops_resp.data.get("stops", [])) >= 1
-    routes_resp = client.get("/api/v1/public/routes/?origin_stop_id=STP-AKL&destination_stop_id=STP-SHG")
-    routes_ok = routes_resp.status_code == 200 and len(routes_resp.data.get("routes", [])) >= 1
+    stops_ok = (
+        stops_resp.status_code == 200
+        and stops_resp.data.get("data_source") == "live"
+        and len(stops_resp.data.get("stops", [])) >= 1
+        and not has_sensitive_keys(stops_resp.data)
+    )
+
+    all_routes_resp = client.get("/api/v1/public/routes/")
+    all_routes = all_routes_resp.data.get("routes", []) if all_routes_resp.status_code == 200 else []
+    all_routes_ok = (
+        all_routes_resp.status_code == 200
+        and len(all_routes) >= 1
+        and "stops" in all_routes[0]
+        and "fares" in all_routes[0]
+        and "concessions" in all_routes[0]
+        and not has_sensitive_keys(all_routes_resp.data)
+    )
+
+    routes_resp = client.get("/api/v1/public/routes/?origin=STP-AKL&destination=STP-SHG")
+    routes_ok = (
+        routes_resp.status_code == 200
+        and len(routes_resp.data.get("routes", [])) >= 1
+        and not has_sensitive_keys(routes_resp.data)
+    )
+
     detail_resp = client.get("/api/v1/public/routes/route-102/")
-    detail_ok = detail_resp.status_code == 200 and len(detail_resp.data.get("fares", [])) > 0
-    return {"passed": stops_ok and routes_ok and detail_ok, "status_code": detail_resp.status_code}
+    detail_ok = (
+        detail_resp.status_code == 200
+        and len(detail_resp.data.get("fares", [])) > 0
+        and "concessions" in detail_resp.data
+        and not has_sensitive_keys(detail_resp.data)
+    )
+    return {
+        "passed": all_stops_ok and stops_ok and all_routes_ok and routes_ok and detail_ok,
+        "status_code": detail_resp.status_code,
+    }
 
 results.append(("Public: Stops, Routes Search & Detail (/api/v1/public/routes/)", *run_test("Public Stops & Route Discovery", test_public_stops_and_routes)))
 
 def test_public_live_buses_and_eta():
+    all_buses_resp = client.get("/api/v1/public/buses/live/")
+    all_buses = all_buses_resp.data.get("buses", []) if all_buses_resp.status_code == 200 else []
+    all_buses_ok = (
+        all_buses_resp.status_code == 200
+        and len(all_buses) >= 1
+        and all_buses[0].get("crowd_status") in {"LOW", "MODERATE", "FULL", "OVERLOAD"}
+        and "next_stop_name" in all_buses[0]
+        and "eta_minutes" in all_buses[0]
+        and not has_sensitive_keys(all_buses_resp.data)
+    )
+
     buses_resp = client.get("/api/v1/public/buses/live/?route_id=route-102")
     buses = buses_resp.data.get("buses", []) if buses_resp.status_code == 200 else []
-    buses_ok = buses_resp.status_code == 200 and len(buses) >= 1 and "crowdedness_level" in buses[0]
+    buses_ok = (
+        buses_resp.status_code == 200
+        and len(buses) >= 1
+        and "crowdedness_level" in buses[0]
+        and buses[0].get("crowd_status") in {"LOW", "MODERATE", "FULL", "OVERLOAD"}
+        and not has_sensitive_keys(buses_resp.data)
+    )
     eta_ok = False
     if buses_ok:
         bus_id = buses[0]["bus_id"]
         eta_resp = client.get(f"/api/v1/public/buses/{bus_id}/eta/?stop_id=STP-SHG")
-        eta_ok = eta_resp.status_code == 200 and eta_resp.data.get("eta_minutes") is not None
-    return {"passed": buses_ok and eta_ok, "status_code": buses_resp.status_code}
+        eta_ok = (
+            eta_resp.status_code == 200
+            and eta_resp.data.get("eta_minutes") is not None
+            and not has_sensitive_keys(eta_resp.data)
+        )
+    return {"passed": all_buses_ok and buses_ok and eta_ok, "status_code": buses_resp.status_code}
 
 results.append(("Public: Live Buses, Crowdedness & PostGIS ETA (/api/v1/public/buses/)", *run_test("Public Live Buses & ETA", test_public_live_buses_and_eta)))
 

@@ -2,8 +2,8 @@
 
 ## Current Focus & Status
 
-- **Active Sprint:** Stages 1–3 Completed & ETM Mobile/Dependency Hardening Done (`Jawwad` branch)
-- **Target Component:** `Backend`, `ETM-Interface`, `Admin-Dashboard` (`Swaym-Yatri` completion handed off to group mate)
+- **Active Sprint:** Stage 1–2 Code & APIs Complete (Pending Physical Android Field Check & `Jawwad` → `main` Merge); Group-Mate Public Boundary Locked
+- **Target Component:** `Backend`, `ETM-Interface`, `Admin-Dashboard` (`Swaym-Yatri/` completion handed off to group mate via `Swaym-Yatri/GROUP_MATE_HANDOFF.md`)
 - **Master Plan Source:** `MASTER_EXECUTION_LOG.md` (Synchronized)
 
 ---
@@ -70,8 +70,12 @@
 
 ## Completed & Next Strategic Goals
 
-1. **Completed (`harsh` → `main` merged via PR #15; `Jawwad` ETM polish ready):** Unified `Swaym-Yatri` & `ETM-Interface` on Expo SDK 58, standardized `.env` (`API_BASE_URL`), finished ETM mobile layout/dropdown/dark-mode/dependency fixes, and verified web + Android exports.
-2. **Delegated Track (Stage 4 — `Swaym-Yatri`):** Remaining public commuter app features (live map tracking, Dynamic ETA, crowdedness indicator, QR boarding pass, Lost & Found) are left to the group mate.
+1. **Completed (`harsh` → `main` merged via PR #15; `Jawwad` Stage 1–2 Close-Out & Public Boundary):**
+   - Verified `ETM-Interface` `.env` (`API_BASE_URL` → `EXPO_PUBLIC_API_BASE_URL` + `extra.apiBaseUrl` in `app.config.js`), mobile UI/UX polish, and Expo SDK 58 alignment.
+   - Locked `Backend/core/` read-only `/api/v1/public/*` endpoints (`stops`, `routes` with `?origin=&destination=`, `buses/live` with 4-tier `crowd_status`, next stop & ETA, plus concession notes), configured `CORS_ALLOWED_ORIGINS` (`3000`, `5173`, `8081`), and verified zero sensitive field leakage via `Backend/scripts/test_all_endpoints.py`.
+2. **Delegated Track (Stage 4 — `Swaym-Yatri/`):**
+   - Verified actual stack: **Next.js 15 (`^15.5.29`) + React 18 (`^18.3.1`) PWA** at `Swaym-Yatri/`, plus **Expo SDK 58 (`~58.0.26`) + RN 0.88.1** mobile app at `Swaym-Yatri/Expo-App/`.
+   - Handoff contract, locked QR schema, and remaining checklist documented in `Swaym-Yatri/GROUP_MATE_HANDOFF.md`.
 3. **Next Immediate Goal:**
-   - Commit & merge `Jawwad` → `main` and test the ETM APK/Expo build on a physical Android device against the live backend.
-   - Start **Stage 5 (AI & Predictive Optimization)** using PostgreSQL ticket/telemetry logs (Demand Forecasting, O/D Matrix Reconstruction, LSTM ETA, timetable bottleneck detection) and **Stage 6 (Cloud Production & Hardware Integration)** (cloud deployment + `CSRF_TRUSTED_ORIGINS`/`CORS_ALLOWED_ORIGINS`, Bluetooth ESC/POS thermal printing).
+   - Commit & merge `Jawwad` → `main` and complete the physical Android device field check on `ETM-Interface`.
+   - Start **Stage 5 (AI & Predictive Optimization)** using PostgreSQL ticket/telemetry logs (Demand Forecasting, O/D Matrix Reconstruction, LSTM ETA, timetable bottleneck detection) and **Stage 6 (Cloud Production & Hardware Integration)**.
