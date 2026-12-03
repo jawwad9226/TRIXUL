@@ -1,12 +1,12 @@
 import React, { useState, useRef } from "react";
 import { Alert, StyleSheet, Text, TextInput, View, Animated, PanResponder, useColorScheme, Platform } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import * as Location from "expo-location";
 
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
+import { SelectField } from "../components/SelectField";
 import { StatusBadge } from "../components/StatusBadge";
 import { colors, radii, spacing } from "../constants/theme";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
@@ -52,7 +52,10 @@ function SlideToSOS({ onConfirm, disabled }) {
       style={styles.slideTrack}
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
     >
-      <Text style={styles.slideTrackText}>Slide to Dispatch SOS ➔</Text>
+      <View style={styles.slideTrackLabelRow}>
+        <Text style={styles.slideTrackText}>Slide to Dispatch SOS</Text>
+        <MaterialCommunityIcons name="chevron-double-right" size={16} color="#fecaca" />
+      </View>
       <Animated.View
         style={[
           styles.slideThumb,
@@ -132,7 +135,7 @@ export const EmergencyAlertScreen = () => {
           longitude: gpsLocation.longitude,
         });
         Alert.alert(
-          "🚨 Emergency Broadcasted",
+          "Emergency Broadcasted",
           "Alert dispatched live to Admin Command Center & Depot."
         );
       } catch (backendError) {
@@ -170,47 +173,26 @@ export const EmergencyAlertScreen = () => {
   return (
     <Screen showBack backTitle="Dashboard">
       <View style={styles.header}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: theme.text }]}>Emergency Alert</Text>
-          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Submit accident, breakdown, blockage or custom support requests in
-            real time.
-          </Text>
         </View>
         <StatusBadge label="REAL-TIME" tone="danger" />
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
         <Text style={[styles.label, { color: theme.text }]}>Alert Type</Text>
-        <View style={[styles.selectBox, { backgroundColor: scheme === "dark" ? "#1e293b" : "#f8fafc", borderColor: theme.border, borderWidth: 1 }]}>
-          <Picker
-            selectedValue={alertType}
-            onValueChange={(value) => setAlertType(String(value))}
-            style={{
-              color: scheme === "dark" ? "#f8fafc" : "#0f172a",
-              backgroundColor: scheme === "dark" ? "#1e293b" : "#f8fafc",
-            }}
-            dropdownIconColor={scheme === "dark" ? "#f8fafc" : "#0f172a"}
-          >
-            {[
-              "Accident",
-              "Breakdown",
-              "Road Blockage",
-              "Emergency Support",
-              "Custom",
-            ].map((type) => (
-              <Picker.Item
-                key={type}
-                label={type}
-                value={type}
-                style={{
-                  backgroundColor: scheme === "dark" ? "#1e293b" : "#ffffff",
-                  color: scheme === "dark" ? "#f8fafc" : "#0f172a",
-                }}
-              />
-            ))}
-          </Picker>
-        </View>
+        <SelectField
+          title="Alert Type"
+          value={alertType}
+          options={[
+            "Accident",
+            "Breakdown",
+            "Road Blockage",
+            "Emergency Support",
+            "Custom",
+          ].map((type) => ({ label: type, value: type }))}
+          onValueChange={(value) => setAlertType(String(value))}
+        />
 
         <Text style={[styles.label, { color: theme.text }]}>Message</Text>
         <TextInput
@@ -238,8 +220,8 @@ export const EmergencyAlertScreen = () => {
         {alertType === "Accident" || alertType === "Emergency Support" ? (
           <View style={{ marginTop: spacing.sm }}>
             <SlideToSOS onConfirm={submit} disabled={isSending || !message.trim()} />
-            <Text style={styles.sliderHelperText}>
-              Rugged Anti-Bumping Protection: Drag thumb completely to right to broadcast emergency.
+            <Text style={[styles.sliderHelperText, { color: theme.textMuted }]}>
+              Drag thumb right to send SOS
             </Text>
           </View>
         ) : (
@@ -259,26 +241,20 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: spacing.lg,
+    alignItems: "center",
+    marginBottom: spacing.md,
   },
-  title: { color: colors.light.text, fontSize: 24, fontWeight: "900" },
-  subtitle: { color: colors.light.textMuted, marginTop: 6, maxWidth: 700 },
+  title: { color: colors.light.text, fontSize: 22, fontWeight: "900" },
   card: {
     backgroundColor: colors.light.surface,
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
   },
   label: {
     color: colors.light.text,
     fontWeight: "700",
     marginBottom: 8,
     marginTop: spacing.md,
-  },
-  selectBox: {
-    backgroundColor: colors.light.surfaceAlt,
-    borderRadius: radii.md,
-    overflow: "hidden",
   },
   input: {
     minHeight: 120,
@@ -308,6 +284,12 @@ const styles = StyleSheet.create({
     borderColor: "#dc2626",
     overflow: "hidden",
     position: "relative",
+  },
+  slideTrackLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
   },
   slideTrackText: {
     color: "#fecaca",

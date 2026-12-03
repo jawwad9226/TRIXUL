@@ -54,9 +54,6 @@ export const UpdatesScreen = () => {
   return (
     <Screen showBack backTitle="Dashboard" scroll={false}>
       <Text style={[styles.title, { color: theme.text }]}>Updates</Text>
-      <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-        Announcements, route changes, admin replies and conductor tasks.
-      </Text>
 
       {items.length === 0 ? (
         <EmptyState
@@ -89,7 +86,7 @@ export const UpdatesScreen = () => {
                   }
                 />
                 <StatusBadge label={item.category} tone="info" />
-                <Text style={styles.time}>{timeLabel(item.timestamp)}</Text>
+                <Text style={[styles.time, { color: theme.textMuted }]}>{timeLabel(item.timestamp)}</Text>
               </View>
               <View
                 style={styles.taskButton}
@@ -115,12 +112,7 @@ export const UpdatesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { color: colors.light.text, fontSize: 24, fontWeight: "900" },
-  subtitle: {
-    color: colors.light.textMuted,
-    marginTop: 6,
-    marginBottom: spacing.lg,
-  },
+  title: { color: colors.light.text, fontSize: 22, fontWeight: "900", marginBottom: spacing.md },
   list: { flex: 1 },
   card: {
     backgroundColor: colors.light.surface,

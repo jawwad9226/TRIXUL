@@ -38,7 +38,10 @@ export const BusStatusScreen = () => {
           const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
           lat = loc.coords.latitude;
           lng = loc.coords.longitude;
-          spd = loc.coords.speed || 38.5;
+          spd =
+            loc.coords.speed != null && loc.coords.speed >= 0
+              ? Math.round(loc.coords.speed * 3.6)
+              : 38.5;
         }
       } catch (e) {}
 
@@ -85,9 +88,6 @@ export const BusStatusScreen = () => {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: theme.text }]}>Trip & GPS Status</Text>
-          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Live route movement, ETA calculations, and GPS heartbeat
-          </Text>
         </View>
         <StatusBadge
           label={status?.condition ?? "Moving"}
@@ -115,7 +115,7 @@ export const BusStatusScreen = () => {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <MaterialCommunityIcons name="speedometer" size={16} color="#7dd3fc" />
             <Text style={styles.bannerMeta}>
-              Speed: {status?.speed != null ? `${Math.round(status.speed > 10 ? status.speed : status.speed * 3.6)} km/h` : "38 km/h"}
+              Speed: {status?.speed != null ? `${Math.round(status.speed)} km/h` : "38 km/h"}
             </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -133,12 +133,16 @@ export const BusStatusScreen = () => {
         </View>
 
         <View style={styles.timelineContainer}>
-          {stops.map((stop, index) => {
-            const isPassed = index === 0;
-            const isCurrent = (stop.name === currentStopName) || (index === 0 && !status);
-            const isUpcoming = index > 0 && !isCurrent;
+          {(() => {
+            const currentIdx = Math.max(
+              0,
+              stops.findIndex((s) => s.name === currentStopName)
+            );
+            return stops.map((stop, index) => {
+              const isCurrent = index === currentIdx;
+              const isPassed = index < currentIdx;
 
-            return (
+              return (
               <View key={stop.stop_id || stop.id || index} style={styles.stopRow}>
                 <View style={styles.spineCol}>
                   <View
@@ -196,7 +200,8 @@ export const BusStatusScreen = () => {
                 </View>
               </View>
             );
-          })}
+            });
+          })()}
         </View>
       </View>
 

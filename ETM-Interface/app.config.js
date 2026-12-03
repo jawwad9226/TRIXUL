@@ -33,4 +33,10 @@ const apiBaseUrl = process.env.API_BASE_URL
 
 process.env.EXPO_PUBLIC_API_BASE_URL = apiBaseUrl;
 
-module.exports = ({ config }) => config;
+module.exports = ({ config }) => ({
+  ...config,
+  extra: {
+    ...(config.extra || {}),
+    apiBaseUrl,
+  },
+});

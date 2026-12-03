@@ -23,6 +23,7 @@ export const PrimaryButton = ({
   const palette = {
     primary: colors.light.primary,
     secondary: colors.light.secondary,
+    success: colors.light.success,
     danger: colors.light.danger,
   }[tone];
 

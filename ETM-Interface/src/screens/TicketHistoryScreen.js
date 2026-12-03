@@ -1,7 +1,7 @@
 // File: src/screens/TicketHistoryScreen.js
 // Purpose: Reads locally saved tickets and displays end-of-shift cash & UPI reconciliation.
 import React, { useEffect, useState } from "react";
-import { Alert, FlatList, StyleSheet, Text, View, Pressable, useColorScheme } from "react-native";
+import { FlatList, StyleSheet, Text, View, useColorScheme } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { EmptyState } from "../components/EmptyState";
@@ -20,7 +20,7 @@ export const TicketHistoryScreen = () => {
   const isDark = scheme === "dark";
   const dispatch = useAppDispatch();
   const profile = useAppSelector((state) => state.conductor.profile);
-  const route = useAppSelector((state) => state.route.currentRoute);
+  const route = useAppSelector((state) => state.route.route);
   const [history, setHistory] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const [reprintModalTicket, setReprintModalTicket] = useState(null);
@@ -87,13 +87,10 @@ export const TicketHistoryScreen = () => {
     });
   };
 
-  return (
-    <Screen showBack backTitle="Dashboard">
+  const headerContent = (
+    <>
       <View style={styles.header}>
         <Text style={[styles.title, { color: isDark ? "#f8fafc" : colors.light.text }]}>Shift Summary & History</Text>
-        <Text style={[styles.subtitle, { color: isDark ? "#94a3b8" : colors.light.textMuted }]}>
-          Cash and UPI reconciliation for depot checkout and ticket reprint
-        </Text>
       </View>
 
       {/* End-of-Shift Reconciliation Card */}
@@ -106,7 +103,6 @@ export const TicketHistoryScreen = () => {
         </View>
 
         <Text style={styles.totalRevenueVal}>{currency(totalRevenue)}</Text>
-        <Text style={styles.totalRevenueSub}>Total Net Collected on Current Shift</Text>
 
         <View style={styles.splitRow}>
           <View style={styles.splitCard}>
@@ -133,23 +129,27 @@ export const TicketHistoryScreen = () => {
 
       {/* Ticket Logs List */}
       <Text style={[styles.sectionHeader, { color: isDark ? "#f8fafc" : colors.light.text }]}>Issued Ticket Slips</Text>
+    </>
+  );
 
-      {history.length ? (
-        <FlatList
-          data={history}
-          keyExtractor={(item) => item.ticketId}
-          style={styles.list}
-          scrollEnabled={false}
-          renderItem={({ item }) => (
-            <TicketTile ticket={item} onReprint={handleReprint} />
-          )}
-        />
-      ) : (
-        <EmptyState
-          title="No tickets issued yet"
-          subtitle="Tickets booked on this shift will appear here with instant reprint and audit capability."
-        />
-      )}
+  return (
+    <Screen showBack backTitle="Dashboard" scroll={false}>
+      <FlatList
+        data={history}
+        keyExtractor={(item, idx) => item.ticketId || String(idx)}
+        style={styles.list}
+        contentContainerStyle={{ paddingBottom: spacing.lg }}
+        ListHeaderComponent={headerContent}
+        ListEmptyComponent={
+          <EmptyState
+            title="No tickets issued yet"
+            subtitle="Tickets booked on this shift will appear here with instant reprint and audit capability."
+          />
+        }
+        renderItem={({ item }) => (
+          <TicketTile ticket={item} onReprint={handleReprint} />
+        )}
+      />
 
       {/* Thermal Ticket Slip Modal (Item 4) */}
       <PrintedTicketModal

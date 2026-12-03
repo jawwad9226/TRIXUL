@@ -4,7 +4,7 @@ This is the high-level, master tracking document for the entire TRIXUL platform.
 
 ---
 
-## Stage 1 & 2: The ETM Node & Central Brain (Status: 100% Complete)
+## Stage 1 & 2: The ETM Node & Central Brain (Status: Code & APIs Complete — Pending Physical Android Device Field Check & `Jawwad` -> `main` Merge)
 The foundational data generator and database orchestrator.
 
 - [x] Lock in Django, PostgreSQL, and PostGIS 9-table schema.
@@ -16,6 +16,7 @@ The foundational data generator and database orchestrator.
 - [x] Build Depot Shift Closure endpoint (`POST /api/v1/admin/shifts/<id>/close/`) to calculate total shift collections automatically.
 - [x] Refine the ETM "Slide to SOS" gesture to prevent accidental panic triggers on bumpy roads.
 - [x] Wire automated connectivity detection to fully automate the ETM's Offline/Online UI badge.
+- [x] Complete ETM mobile UI/UX polish: compact 2x2 passenger stepper grid, icon-blended quick-stop chips, unified `SelectField` modal dropdowns, dark-mode contrast fixes, and Expo SDK 58 dependency/bundle hardening.
 
 ---
 
@@ -34,19 +35,16 @@ The web-based operational hub for fleet management.
 
 ---
 
-## Stage 4: Public Passenger Platform (Commuter App)
-The commuter-facing application for real-time tracking.
+## Stage 4: Public Passenger Platform — Swaym Yatri (Status: Delegated to Group Mate)
+The commuter-facing application (`Swaym-Yatri/`: **Next.js 15 + React 18 PWA** + companion **Expo SDK 58 / React Native 0.88.1** app in `Swaym-Yatri/Expo-App/`). Sanitized `/api/v1/public/*` backend boundary (`stops`, `routes`, `buses/live`, `eta`, `auth/*`) is locked and documented in `Swaym-Yatri/GROUP_MATE_HANDOFF.md`; remaining UI completion is owned by the group mate.
 
-- [ ] Scaffold React Native User App with Mapbox/Leaflet integration.
-- [ ] Build real-time map tracking to plot active bus locations based on ETM coordinates.
-- [ ] Implement Dynamic ETA calculations (starting with Distance/Speed math).
-- [ ] Build Real-Time Crowdedness Indicator (Green/Yellow/Red badge based on active ETM ticket counts versus the 56-seat limit).
-- [ ] Build Digital Boarding Pass system generating QR codes for passengers.
-- [ ] Add a Lost & Found reporting tab linked directly to specific ETM/Conductor IDs.
+- [x] Build sanitized read-only `/api/v1/public/*` endpoints (`stops`, `routes`, `buses/live`, `eta`) with 4-tier Crowd-Sense (`LOW`/`MODERATE`/`FULL`/`OVERLOAD`), PostGIS ETA, and concession metadata.
+- [x] Scaffold Next.js 15 + React 18 PWA (`Swaym-Yatri/`) and companion Expo SDK 58 client (`Swaym-Yatri/Expo-App/`) wired to `/api/v1/public/*`.
+- [ ] Remaining commuter features (live map tracking, Dynamic ETA UI, 4-tier Crowdedness badge, Digital Boarding Pass QR, Lost & Found) — *owned by group mate (see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`)*.
 
 ---
 
-## Stage 5: AI & Predictive Optimization (The Data Science Layer)
+## Stage 5: AI & Predictive Optimization (Next Goal — Primary Track)
 The intelligence layer training on PostgreSQL ticket and telemetry logs.
 
 - [ ] Train Demand Forecasting models (e.g., XGBoost, Pandas) to predict specific route overflows 24–48 hours in advance.

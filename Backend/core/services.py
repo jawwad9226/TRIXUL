@@ -71,6 +71,18 @@ def _crowdedness_summary(passenger_count, capacity_total):
         return "yellow", "Standing Only"
     return "green", "Seats Available"
 
+
+def _crowd_status_tier(passenger_count, capacity_total=56):
+    """Maps passenger count to 4-tier Crowd-Sense status against 56-seat limit."""
+    capacity = capacity_total or 56
+    if passenger_count > capacity:
+        return "OVERLOAD"
+    if passenger_count >= 46:
+        return "FULL"
+    if passenger_count >= 36:
+        return "MODERATE"
+    return "LOW"
+
 class RouteService:
     @staticmethod
     def get_route_initialization_data(route_id):
@@ -1306,8 +1318,9 @@ class PublicTransitService:
             speed_kmh = float(latest_loc.speed or 0.0)
             last_updated_at = latest_loc.timestamp
             is_stale = (now - latest_loc.timestamp) > timedelta(seconds=cls.STALE_THRESHOLD_SECONDS)
-            _, closest_rs = _closest_route_stop(shift.route, bus_point)
+            annotated_stops, closest_rs = _closest_route_stop(shift.route, bus_point)
         else:
+            annotated_stops = stops
             closest_rs = stops[0] if stops else None
             if not closest_rs or not closest_rs.stop.gps_location:
                 return None
@@ -1316,22 +1329,75 @@ class PublicTransitService:
             last_updated_at = now
             is_stale = True
 
+        next_rs = next(
+            (rs for rs in annotated_stops if closest_rs and rs.sequence > closest_rs.sequence),
+            None,
+        )
+        if next_rs and closest_rs:
+            dist_km = (
+                round(next_rs.dist.km, 3)
+                if getattr(next_rs, "dist", None) is not None
+                else abs(next_rs.distance_km - closest_rs.distance_km)
+            )
+            eff_speed = speed_kmh if speed_kmh > 5 else 35.0
+            eta_minutes = 0 if dist_km < 0.2 else math.ceil((dist_km / eff_speed) * 60)
+        else:
+            next_rs = closest_rs
+            eta_minutes = 0 if closest_rs else None
+
         pax = Ticket.objects.filter(shift=shift).aggregate(pax=Sum('passenger_count'))['pax'] or 0
         capacity = shift.bus.capacity_total or 56
         crowdedness_level, crowdedness_label = _crowdedness_summary(pax, capacity)
+        crowd_status = _crowd_status_tier(pax, capacity)
 
         return {
             "shift": shift,
             "bus_point": bus_point,
             "current_rs": closest_rs,
+            "next_rs": next_rs,
+            "eta_minutes": eta_minutes,
             "speed_kmh": speed_kmh,
             "last_updated_at": last_updated_at,
             "is_stale": is_stale,
             "passenger_count": pax,
             "capacity_total": capacity,
+            "crowd_status": crowd_status,
             "crowdedness_level": crowdedness_level,
             "crowdedness_label": crowdedness_label,
         }
+
+    @staticmethod
+    def _build_route_payload_parts(ordered_stops, fare_rule_obj):
+        fare_entries, base_fare, per_km_rate, discount_pct = _compute_fare_matrix(ordered_stops, fare_rule_obj)
+        route_stops_payload = [
+            {
+                "stop_id": rs.stop.stop_id,
+                "stop_name": rs.stop.stop_name,
+                "name": rs.stop.stop_name,
+                "code": rs.stop.stop_id,
+                "latitude": rs.stop.gps_location.y if rs.stop.gps_location else None,
+                "longitude": rs.stop.gps_location.x if rs.stop.gps_location else None,
+                "sequence": rs.sequence,
+                "distance_km": rs.distance_km,
+            }
+            for rs in ordered_stops
+        ]
+        fares_payload = [
+            {
+                "from_stop_id": e["from_stop_id"],
+                "to_stop_id": e["to_stop_id"],
+                "fare": e["fare"],
+            }
+            for e in fare_entries
+        ]
+        concessions_payload = {
+            "mahila_sanman_discount_pct": 50,
+            "senior_citizen_75_plus_free": True,
+            "child_discount_pct": 50,
+            "midday_discount_pct": discount_pct,
+            "notes": "Mahila Sanman Yojana 50% off; Senior Citizens (75+) free; Children (5-12) 50% off.",
+        }
+        return route_stops_payload, fares_payload, concessions_payload, base_fare, per_km_rate, discount_pct
 
     @staticmethod
     def _route_matches_stops(ordered_stops, origin_id, destination_id):
@@ -1359,7 +1425,7 @@ class PublicTransitService:
             active_shifts_by_route.setdefault(s.route_id, []).append(s)
 
         results = []
-        for route in Route.objects.prefetch_related('route_stops__stop').all().order_by('route_id'):
+        for route in Route.objects.prefetch_related('route_stops__stop', 'fare_rules').all().order_by('route_id'):
             if query and query not in route.route_id.casefold() and query not in route.route_name.casefold():
                 continue
             ordered_stops = sorted(route.route_stops.all(), key=lambda rs: rs.sequence)
@@ -1381,6 +1447,12 @@ class PublicTransitService:
             else:
                 active_bus_count = len(route_shifts)
 
+            fare_rules = list(route.fare_rules.all())
+            fare_rule_obj = fare_rules[0] if fare_rules else None
+            route_stops_payload, fares_payload, concessions_payload, _, _, _ = cls._build_route_payload_parts(
+                ordered_stops, fare_rule_obj
+            )
+
             results.append({
                 "route_id": route.route_id,
                 "route_name": route.route_name,
@@ -1388,6 +1460,9 @@ class PublicTransitService:
                 "destination_stop_id": ordered_stops[-1].stop.stop_id if ordered_stops else None,
                 "stop_count": len(ordered_stops),
                 "active_bus_count": active_bus_count,
+                "stops": route_stops_payload,
+                "fares": fares_payload,
+                "concessions": concessions_payload,
             })
         return {"data_source": "live", "routes": results}
 
@@ -1399,19 +1474,9 @@ class PublicTransitService:
 
         ordered_stops = cls._ordered_route_stops(route)
         fare_rule_obj = FareRule.objects.filter(route=route).first()
-        fare_entries, base_fare, per_km_rate, discount_pct = _compute_fare_matrix(ordered_stops, fare_rule_obj)
-
-        route_stops_payload = [
-            {
-                "stop_id": rs.stop.stop_id,
-                "stop_name": rs.stop.stop_name,
-                "latitude": rs.stop.gps_location.y if rs.stop.gps_location else None,
-                "longitude": rs.stop.gps_location.x if rs.stop.gps_location else None,
-                "sequence": rs.sequence,
-                "distance_km": rs.distance_km,
-            }
-            for rs in ordered_stops
-        ]
+        route_stops_payload, fares_payload, concessions_payload, base_fare, per_km_rate, discount_pct = (
+            cls._build_route_payload_parts(ordered_stops, fare_rule_obj)
+        )
         fare_rule_payload = (
             {
                 "base_fare": base_fare,
@@ -1420,14 +1485,6 @@ class PublicTransitService:
             }
             if fare_rule_obj else None
         )
-        fares_payload = [
-            {
-                "from_stop_id": e["from_stop_id"],
-                "to_stop_id": e["to_stop_id"],
-                "fare": e["fare"],
-            }
-            for e in fare_entries
-        ]
         return {
             "data_source": "live",
             "route_id": route.route_id,
@@ -1435,12 +1492,20 @@ class PublicTransitService:
             "route_stops": route_stops_payload,
             "fare_rule": fare_rule_payload,
             "fares": fares_payload,
+            "concessions": concessions_payload,
         }
 
     @staticmethod
     def list_stops(query=None):
         """Reuses AdminRouteManagementService.list_stops() with optional search filter."""
-        stops = AdminRouteManagementService.list_stops()
+        stops = [
+            {
+                **s,
+                "name": s["stop_name"],
+                "code": s["stop_id"],
+            }
+            for s in AdminRouteManagementService.list_stops()
+        ]
         normalized_query = (query or "").casefold()
         if normalized_query:
             stops = [s for s in stops if normalized_query in s["stop_name"].casefold()]
@@ -1462,6 +1527,7 @@ class PublicTransitService:
             if not state:
                 continue
             current_rs = state["current_rs"]
+            next_rs = state["next_rs"]
 
             if destination_stop_id:
                 positions = {rs.stop.stop_id: rs.sequence for rs in ordered_stops}
@@ -1475,6 +1541,9 @@ class PublicTransitService:
                 "route_id": shift.route.route_id,
                 "current_stop_id": current_rs.stop.stop_id if current_rs else None,
                 "current_stop_name": current_rs.stop.stop_name if current_rs else "In Transit",
+                "next_stop_id": next_rs.stop.stop_id if next_rs else None,
+                "next_stop_name": next_rs.stop.stop_name if next_rs else "Route End",
+                "eta_minutes": state["eta_minutes"],
                 "latitude": state["bus_point"].y,
                 "longitude": state["bus_point"].x,
                 "speed_kmh": state["speed_kmh"],
@@ -1483,6 +1552,7 @@ class PublicTransitService:
                 "data_source": "live",
                 "passenger_count": state["passenger_count"],
                 "capacity_total": state["capacity_total"],
+                "crowd_status": state["crowd_status"],
                 "crowdedness_level": state["crowdedness_level"],
                 "crowdedness_label": state["crowdedness_label"],
             })

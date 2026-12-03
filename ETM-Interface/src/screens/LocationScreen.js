@@ -62,9 +62,10 @@ export const LocationScreen = () => {
           shift_id: profile.shiftId || profile.shift || "shift-001",
           latitude: coords.latitude,
           longitude: coords.longitude,
-          speed: Number.isFinite(position.coords.speed)
-            ? Math.max(0, position.coords.speed)
-            : 0,
+          speed:
+            Number.isFinite(position.coords.speed) && position.coords.speed >= 0
+              ? Math.round(position.coords.speed * 3.6)
+              : 0,
           timestamp: new Date().toISOString(),
         };
 
@@ -118,9 +119,6 @@ export const LocationScreen = () => {
   return (
     <Screen showBack backTitle="Dashboard">
       <Text style={[styles.title, { color: theme.text }]}>Current Location</Text>
-      <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-        Live GPS reporting to the backend every 30 seconds.
-      </Text>
 
       {/* Route Stop Visualization */}
       <View style={[styles.mapCard, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
@@ -142,7 +140,7 @@ export const LocationScreen = () => {
                   style={[
                     styles.dot,
                     { backgroundColor: theme.border },
-                    stop.stop_name === status?.current_stop && styles.dotActive,
+                    (stop.name || stop.stop_name) === status?.current_stop && styles.dotActive,
                   ]}
                 />
                 <View style={styles.stopInfo}>
@@ -187,12 +185,7 @@ export const LocationScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { color: colors.light.text, fontSize: 24, fontWeight: "900" },
-  subtitle: {
-    color: colors.light.textMuted,
-    marginTop: 6,
-    marginBottom: spacing.lg,
-  },
+  title: { color: colors.light.text, fontSize: 22, fontWeight: "900", marginBottom: spacing.md },
   mapCard: {
     backgroundColor: colors.light.surface,
     borderRadius: radii.xl,

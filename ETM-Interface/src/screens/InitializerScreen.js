@@ -5,10 +5,10 @@ import React, { useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View, TextInput, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
+import { SelectField } from "../components/SelectField";
 import { StatusBadge } from "../components/StatusBadge";
 import { colors, radii, spacing } from "../constants/theme";
 import {
@@ -195,6 +195,9 @@ export const InitializerScreen = () => {
       dispatch(setRoute(routeData));
       await storage.saveRouteData(routeData);
 
+      dispatch(hydrateHistory([]));
+      await storage.clearTicketHistory();
+
       const notice = `Shift #${dispatchRes.shift_id} activated.\nBus: ${dispatchRes.bus_number}\nRoute: ${routeData.route_name}\nTrackable immediately on Admin Command Center.`;
       if (Platform.OS === "web") {
         window.alert(`Duty Shift Activated\n\n${notice}`);
@@ -215,9 +218,6 @@ export const InitializerScreen = () => {
     <Screen showBack backTitle="Dashboard" showNavigation={false}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.text }]}>Duty Shift Initialization</Text>
-        <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-          Verify conductor credentials and synchronize active duty with central depot dispatch.
-        </Text>
       </View>
 
       {loginFeedback && (
@@ -278,7 +278,6 @@ export const InitializerScreen = () => {
         <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.reviewHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.kicker, { color: theme.primary }]}>ASSIGNED DUTY DETAILS</Text>
               <Text style={[styles.reviewTitle, { color: theme.text }]}>
                 {dutyReview.employee.name}
               </Text>
@@ -349,7 +348,6 @@ export const InitializerScreen = () => {
         <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.reviewHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.kicker, { color: colors.light.warning }]}>NO DISPATCHED SHIFT</Text>
               <Text style={[styles.reviewTitle, { color: theme.text }]}>
                 {dutyReview.employee.name}
               </Text>
@@ -374,48 +372,34 @@ export const InitializerScreen = () => {
 
           {/* Bus Dropdown */}
           <Text style={[styles.label, { color: theme.text, marginTop: 12 }]}>Select Bus</Text>
-          <View style={[styles.selectBox, { backgroundColor: isDark ? "#1e293b" : "#f8fafc", borderColor: theme.border }]}>
-            <Picker
-              selectedValue={selectedBusId}
-              onValueChange={setSelectedBusId}
-              style={[styles.picker, { color: isDark ? "#f8fafc" : "#0f172a", backgroundColor: isDark ? "#1e293b" : "#f8fafc" }]}
-              dropdownIconColor={isDark ? "#f8fafc" : "#0f172a"}
-            >
-              {dutyReview.buses.map((b) => (
-                <Picker.Item
-                  key={b.bus_id}
-                  label={`${b.registration_number} (${b.bus_id}) • Capacity ${b.capacity_total || 56}`}
-                  value={b.bus_id}
-                  style={{ backgroundColor: isDark ? "#1e293b" : "#ffffff", color: isDark ? "#f8fafc" : "#0f172a" }}
-                />
-              ))}
-            </Picker>
-          </View>
+          <SelectField
+            title="Select Bus"
+            value={selectedBusId}
+            placeholder="Select bus..."
+            options={dutyReview.buses.map((b) => ({
+              label: `${b.registration_number} (${b.bus_id}) • Cap ${b.capacity_total || 56}`,
+              value: b.bus_id,
+            }))}
+            onValueChange={setSelectedBusId}
+          />
 
           {/* Route Dropdown */}
           <Text style={[styles.label, { color: theme.text, marginTop: 14 }]}>Select Route</Text>
-          <View style={[styles.selectBox, { backgroundColor: isDark ? "#1e293b" : "#f8fafc", borderColor: theme.border }]}>
-            <Picker
-              selectedValue={selectedRouteId}
-              onValueChange={setSelectedRouteId}
-              style={[styles.picker, { color: isDark ? "#f8fafc" : "#0f172a", backgroundColor: isDark ? "#1e293b" : "#f8fafc" }]}
-              dropdownIconColor={isDark ? "#f8fafc" : "#0f172a"}
-            >
-              {dutyReview.routes.map((r) => (
-                <Picker.Item
-                  key={r.route_id}
-                  label={`${r.route_name} (${r.route_id})`}
-                  value={r.route_id}
-                  style={{ backgroundColor: isDark ? "#1e293b" : "#ffffff", color: isDark ? "#f8fafc" : "#0f172a" }}
-                />
-              ))}
-            </Picker>
-          </View>
+          <SelectField
+            title="Select Route"
+            value={selectedRouteId}
+            placeholder="Select route..."
+            options={dutyReview.routes.map((r) => ({
+              label: `${r.route_name} (${r.route_id})`,
+              value: r.route_id,
+            }))}
+            onValueChange={setSelectedRouteId}
+          />
 
           {/* Actions */}
           <View style={{ marginTop: 24, gap: 12 }}>
             <PrimaryButton
-              title="🚀 Dispatch Shift & Begin Duty"
+              title="Dispatch Shift & Begin Duty"
               loading={loading}
               onPress={handleSelfDispatch}
             />
@@ -446,7 +430,7 @@ export const InitializerScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  header: { marginBottom: spacing.lg },
+  header: { marginBottom: spacing.md },
   feedback: {
     flexDirection: "row",
     alignItems: "center",
@@ -457,11 +441,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   feedbackText: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 19 },
-  title: { fontSize: 24, fontWeight: "900" },
-  subtitle: { marginTop: 6, maxWidth: 640, fontSize: 14 },
+  title: { fontSize: 22, fontWeight: "900" },
   panel: {
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
     borderWidth: 1,
   },
   label: { fontWeight: "700", marginBottom: 8, fontSize: 14 },
@@ -477,16 +460,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.md,
   },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.1,
-    textTransform: "uppercase",
-  },
   reviewTitle: {
     fontSize: 20,
     fontWeight: "900",
-    marginTop: 4,
   },
   reviewSub: {
     fontSize: 13,
@@ -554,15 +530,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     marginTop: spacing.sm,
-  },
-  selectBox: {
-    borderRadius: radii.md,
-    borderWidth: 1,
-    overflow: "hidden",
-  },
-  picker: {
-    height: 50,
-    width: "100%",
   },
   refreshBtn: {
     flexDirection: "row",

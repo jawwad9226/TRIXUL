@@ -118,12 +118,19 @@ class RouteSearchQuerySerializer(serializers.Serializer):
     q = serializers.CharField(required=False, allow_blank=False, max_length=100)
     origin_stop_id = serializers.CharField(required=False, max_length=50)
     destination_stop_id = serializers.CharField(required=False, max_length=50)
+    origin = serializers.CharField(required=False, max_length=50)
+    destination = serializers.CharField(required=False, max_length=50)
 
     def validate(self, attrs):
-        if bool(attrs.get("origin_stop_id")) != bool(attrs.get("destination_stop_id")):
+        origin_id = attrs.get("origin_stop_id") or attrs.get("origin")
+        dest_id = attrs.get("destination_stop_id") or attrs.get("destination")
+        if bool(origin_id) != bool(dest_id):
             raise serializers.ValidationError(
-                "origin_stop_id and destination_stop_id must be provided together."
+                "origin and destination (or origin_stop_id and destination_stop_id) must be provided together."
             )
+        if origin_id:
+            attrs["origin_stop_id"] = origin_id
+            attrs["destination_stop_id"] = dest_id
         return attrs
 
 
@@ -140,23 +147,11 @@ class EtaQuerySerializer(serializers.Serializer):
     stop_id = serializers.CharField(max_length=50)
 
 
-class RouteSummarySerializer(serializers.Serializer):
-    route_id = serializers.CharField()
-    route_name = serializers.CharField()
-    origin_stop_id = serializers.CharField(allow_null=True)
-    destination_stop_id = serializers.CharField(allow_null=True)
-    stop_count = serializers.IntegerField()
-    active_bus_count = serializers.IntegerField()
-
-
-class RouteListResponseSerializer(serializers.Serializer):
-    data_source = serializers.ChoiceField(choices=["demo", "live"])
-    routes = RouteSummarySerializer(many=True)
-
-
 class StopSerializer(serializers.Serializer):
     stop_id = serializers.CharField()
     stop_name = serializers.CharField()
+    name = serializers.CharField()
+    code = serializers.CharField()
     latitude = serializers.FloatField(allow_null=True)
     longitude = serializers.FloatField(allow_null=True)
 
@@ -183,6 +178,31 @@ class PublicFareSerializer(serializers.Serializer):
     fare = serializers.DecimalField(max_digits=10, decimal_places=2)
 
 
+class PublicConcessionSerializer(serializers.Serializer):
+    mahila_sanman_discount_pct = serializers.IntegerField()
+    senior_citizen_75_plus_free = serializers.BooleanField()
+    child_discount_pct = serializers.IntegerField()
+    midday_discount_pct = serializers.FloatField()
+    notes = serializers.CharField()
+
+
+class RouteSummarySerializer(serializers.Serializer):
+    route_id = serializers.CharField()
+    route_name = serializers.CharField()
+    origin_stop_id = serializers.CharField(allow_null=True)
+    destination_stop_id = serializers.CharField(allow_null=True)
+    stop_count = serializers.IntegerField()
+    active_bus_count = serializers.IntegerField()
+    stops = RouteStopSerializer(many=True)
+    fares = PublicFareSerializer(many=True)
+    concessions = PublicConcessionSerializer()
+
+
+class RouteListResponseSerializer(serializers.Serializer):
+    data_source = serializers.ChoiceField(choices=["demo", "live"])
+    routes = RouteSummarySerializer(many=True)
+
+
 class RouteDetailResponseSerializer(serializers.Serializer):
     data_source = serializers.ChoiceField(choices=["demo", "live"])
     route_id = serializers.CharField()
@@ -190,6 +210,7 @@ class RouteDetailResponseSerializer(serializers.Serializer):
     route_stops = RouteStopSerializer(many=True)
     fare_rule = PublicFareRuleSerializer(allow_null=True)
     fares = PublicFareSerializer(many=True)
+    concessions = PublicConcessionSerializer()
 
 
 class LiveBusSerializer(serializers.Serializer):
@@ -198,6 +219,9 @@ class LiveBusSerializer(serializers.Serializer):
     route_id = serializers.CharField()
     current_stop_id = serializers.CharField(allow_null=True)
     current_stop_name = serializers.CharField()
+    next_stop_id = serializers.CharField(allow_null=True)
+    next_stop_name = serializers.CharField()
+    eta_minutes = serializers.IntegerField(allow_null=True)
     latitude = serializers.FloatField()
     longitude = serializers.FloatField()
     speed_kmh = serializers.FloatField()
@@ -206,6 +230,7 @@ class LiveBusSerializer(serializers.Serializer):
     data_source = serializers.ChoiceField(choices=["demo", "live"])
     passenger_count = serializers.IntegerField(default=0)
     capacity_total = serializers.IntegerField(default=56)
+    crowd_status = serializers.ChoiceField(choices=["LOW", "MODERATE", "FULL", "OVERLOAD"], default="LOW")
     crowdedness_level = serializers.ChoiceField(choices=["green", "yellow", "red"], default="green")
     crowdedness_label = serializers.CharField(default="Seats Available")
 
