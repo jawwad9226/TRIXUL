@@ -51,7 +51,7 @@ export const BusAnimation = () => {
         <MaterialCommunityIcons
           name="wifi"
           size={18}
-          color={colors.light.primary}
+          color={colors.dark.primary}
         />
         <Text style={styles.signalText}>Signal stable</Text>
       </Animated.View>
@@ -73,7 +73,7 @@ export const BusAnimation = () => {
         <MaterialCommunityIcons
           name="bus-side"
           size={48}
-          color={colors.light.primary}
+          color={colors.dark.primary}
         />
       </Animated.View>
       <Text style={styles.label}>Smart ETM booting conductor profile</Text>
@@ -84,7 +84,7 @@ export const BusAnimation = () => {
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", justifyContent: "center", paddingVertical: 32 },
   signal: { flexDirection: "row", alignItems: "center", marginBottom: 18 },
-  signalText: { color: colors.light.text, marginLeft: 8, fontWeight: "700" },
+  signalText: { color: "#ffffff", marginLeft: 8, fontWeight: "700" },
   bus: { padding: 18, borderRadius: 28, backgroundColor: "#ffffff14" },
-  label: { color: colors.light.textMuted, marginTop: 18, textAlign: "center" },
+  label: { color: "#d9e4f5", marginTop: 18, textAlign: "center" },
 });

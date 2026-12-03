@@ -85,9 +85,6 @@ export const BusStatusScreen = () => {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: theme.text }]}>Trip & GPS Status</Text>
-          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Live route movement, ETA calculations, and GPS heartbeat
-          </Text>
         </View>
         <StatusBadge
           label={status?.condition ?? "Moving"}

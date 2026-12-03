@@ -289,7 +289,6 @@ export const DashboardScreen = ({ navigation }) => {
           {/* Header Card */}
           <View style={[styles.hero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={{ flex: 1, paddingRight: spacing.md }}>
-              <Text style={[styles.kicker, { color: theme.primary }]}>Smart ETM Command Center</Text>
               <Text style={[styles.title, { color: theme.text }]}>
                 {profile?.conductorName || "Active Conductor"}
               </Text>
@@ -414,12 +413,12 @@ export const DashboardScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   hero: {
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
     borderWidth: 1,
   },
   headerRight: {
@@ -431,16 +430,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     marginTop: 4,
   },
-  kicker: {
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
-    fontSize: 11,
-  },
   title: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: "900",
-    marginTop: 4,
   },
   subtitle: {
     fontWeight: "600",
@@ -455,23 +447,23 @@ const styles = StyleSheet.create({
   metricsRow: {
     flexDirection: "row",
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   cardGrid: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   cardRow: {
-    gap: spacing.md,
-    marginBottom: spacing.md,
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
   cardCell: {
     flex: 1,
   },
   bottomBar: {
     flexDirection: "row",
-    gap: spacing.md,
-    marginTop: spacing.xl,
-    paddingTop: spacing.md,
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
   },
   bottomBtn: {
     flex: 1,

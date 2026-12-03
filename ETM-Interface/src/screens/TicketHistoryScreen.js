@@ -91,9 +91,6 @@ export const TicketHistoryScreen = () => {
     <Screen showBack backTitle="Dashboard">
       <View style={styles.header}>
         <Text style={[styles.title, { color: isDark ? "#f8fafc" : colors.light.text }]}>Shift Summary & History</Text>
-        <Text style={[styles.subtitle, { color: isDark ? "#94a3b8" : colors.light.textMuted }]}>
-          Cash and UPI reconciliation for depot checkout and ticket reprint
-        </Text>
       </View>
 
       {/* End-of-Shift Reconciliation Card */}
@@ -106,7 +103,6 @@ export const TicketHistoryScreen = () => {
         </View>
 
         <Text style={styles.totalRevenueVal}>{currency(totalRevenue)}</Text>
-        <Text style={styles.totalRevenueSub}>Total Net Collected on Current Shift</Text>
 
         <View style={styles.splitRow}>
           <View style={styles.splitCard}>

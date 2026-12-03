@@ -4,6 +4,8 @@ venv/
 .venv/
 env/
 .env/
+.env
+.env.*
 cache/
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -48,7 +50,7 @@ yarn-error.log*
 .idea/
 *.sublime-project
 *.sublime-workspace
-
+    
 # --- Logs & Misc ---
 *.log
 *.sqlite3

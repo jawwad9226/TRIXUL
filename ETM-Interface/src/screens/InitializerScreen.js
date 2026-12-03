@@ -215,9 +215,6 @@ export const InitializerScreen = () => {
     <Screen showBack backTitle="Dashboard" showNavigation={false}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.text }]}>Duty Shift Initialization</Text>
-        <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-          Verify conductor credentials and synchronize active duty with central depot dispatch.
-        </Text>
       </View>
 
       {loginFeedback && (
@@ -278,7 +275,6 @@ export const InitializerScreen = () => {
         <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.reviewHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.kicker, { color: theme.primary }]}>ASSIGNED DUTY DETAILS</Text>
               <Text style={[styles.reviewTitle, { color: theme.text }]}>
                 {dutyReview.employee.name}
               </Text>
@@ -349,7 +345,6 @@ export const InitializerScreen = () => {
         <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.reviewHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.kicker, { color: colors.light.warning }]}>NO DISPATCHED SHIFT</Text>
               <Text style={[styles.reviewTitle, { color: theme.text }]}>
                 {dutyReview.employee.name}
               </Text>
@@ -415,7 +410,7 @@ export const InitializerScreen = () => {
           {/* Actions */}
           <View style={{ marginTop: 24, gap: 12 }}>
             <PrimaryButton
-              title="🚀 Dispatch Shift & Begin Duty"
+              title="Dispatch Shift & Begin Duty"
               loading={loading}
               onPress={handleSelfDispatch}
             />
@@ -446,7 +441,7 @@ export const InitializerScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  header: { marginBottom: spacing.lg },
+  header: { marginBottom: spacing.md },
   feedback: {
     flexDirection: "row",
     alignItems: "center",
@@ -457,11 +452,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   feedbackText: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 19 },
-  title: { fontSize: 24, fontWeight: "900" },
-  subtitle: { marginTop: 6, maxWidth: 640, fontSize: 14 },
+  title: { fontSize: 22, fontWeight: "900" },
   panel: {
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
     borderWidth: 1,
   },
   label: { fontWeight: "700", marginBottom: 8, fontSize: 14 },
@@ -477,16 +471,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.md,
   },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.1,
-    textTransform: "uppercase",
-  },
   reviewTitle: {
     fontSize: 20,
     fontWeight: "900",
-    marginTop: 4,
   },
   reviewSub: {
     fontSize: 13,

@@ -59,9 +59,6 @@ export const OtherBusRoutesScreen = () => {
   return (
     <Screen scroll={false}>
       <Text style={[styles.title, { color: theme.text }]}>Other Bus Routes</Text>
-      <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-        Track active fleet vehicles by bus number or route.
-      </Text>
 
       {buses.length > 0 && (
         <TextInput
@@ -115,17 +112,17 @@ export const OtherBusRoutesScreen = () => {
                   <MaterialCommunityIcons
                     name="seat-recline-normal"
                     size={18}
-                    color={colors.light.primary}
+                    color={theme.primary}
                   />
-                  <Text style={styles.metaText}>{item.occupancy}% occupancy</Text>
+                  <Text style={[styles.metaText, { color: theme.text }]}>{item.occupancy}% occupancy</Text>
                 </View>
                 <View style={styles.metaItem}>
                   <MaterialCommunityIcons
                     name="map-marker"
                     size={18}
-                    color={colors.light.primary}
+                    color={theme.primary}
                   />
-                  <Text style={styles.metaText}>{item.currentStop}</Text>
+                  <Text style={[styles.metaText, { color: theme.text }]}>{item.currentStop}</Text>
                 </View>
               </View>
             </View>
@@ -138,12 +135,7 @@ export const OtherBusRoutesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { color: colors.light.text, fontSize: 24, fontWeight: "900" },
-  subtitle: {
-    color: colors.light.textMuted,
-    marginTop: 6,
-    marginBottom: spacing.lg,
-  },
+  title: { color: colors.light.text, fontSize: 22, fontWeight: "900", marginBottom: spacing.md },
   list: { flex: 1 },
   search: {
     backgroundColor: colors.light.surface,
