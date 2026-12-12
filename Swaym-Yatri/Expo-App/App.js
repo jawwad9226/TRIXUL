@@ -487,7 +487,13 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
   );
 }
 
-function Button({ children, onPress, secondary = false, disabled = false }) {
+function Button({
+  children,
+  onPress,
+  secondary = false,
+  disabled = false,
+  compact = false,
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -495,6 +501,7 @@ function Button({ children, onPress, secondary = false, disabled = false }) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        compact && styles.buttonCompact,
         secondary && styles.buttonSecondary,
         disabled && styles.buttonDisabled,
         pressed && !disabled && styles.buttonPressed,
@@ -659,6 +666,7 @@ function StopSelector({
 function RouteProgress({
   stops,
   bus,
+  compact,
   sourceStopId,
   destinationStopId,
   boardingStopId,
@@ -675,12 +683,14 @@ function RouteProgress({
   );
 
   return (
-    <View style={styles.progressPanel}>
+    <View
+      style={[
+        styles.progressPanel,
+        compact && styles.progressPanelCompact,
+      ]}
+    >
       <View style={styles.progressHeading}>
         <Text style={styles.progressTitle}>Estimated stop arrivals</Text>
-        <Text style={styles.progressSubtitle}>
-          Tap a stop to board · times are estimates
-        </Text>
       </View>
       {stops.map((stop, index) => {
         const isCurrentStop = stop.stop_id === bus?.current_stop_id;
@@ -716,11 +726,22 @@ function RouteProgress({
             onPress={() => onSelectStop(stop.stop_id)}
             style={[
               styles.progressStop,
+              compact && styles.progressStopCompact,
               isBoardingStop && styles.progressStopSelected,
             ]}
           >
-            <View style={styles.progressStep}>
-              <Text style={styles.progressStepText}>
+            <View
+              style={[
+                styles.progressStep,
+                compact && styles.progressStepCompact,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.progressStepText,
+                  compact && styles.progressStepTextCompact,
+                ]}
+              >
                 {String(stop.sequence).padStart(2, "0")}
               </Text>
             </View>
@@ -740,19 +761,47 @@ function RouteProgress({
                 <Text style={styles.progressBus}>🚌</Text>
               ) : null}
             </View>
-            <View style={styles.progressCopy}>
-              <Text numberOfLines={1} style={styles.progressName}>
+            <View
+              style={[
+                styles.progressCopy,
+                compact && styles.progressCopyCompact,
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.progressName,
+                  compact && styles.progressNameCompact,
+                ]}
+              >
                 {stop.stop_name}
               </Text>
-              <Text style={styles.progressDistance}>
+              <Text
+                style={[
+                  styles.progressDistance,
+                  compact && styles.progressDistanceCompact,
+                ]}
+              >
                 {distanceLabel}
                 {isCurrentStop ? " · Bus here" : ""}
               </Text>
               {arrivalLabel ? (
-                <Text style={styles.progressArrival}>{arrivalLabel}</Text>
+                <Text
+                  style={[
+                    styles.progressArrival,
+                    compact && styles.progressArrivalCompact,
+                  ]}
+                >
+                  {arrivalLabel}
+                </Text>
               ) : null}
             </View>
-            <Text style={styles.progressStatus}>
+            <Text
+              style={[
+                styles.progressStatus,
+                compact && styles.progressStatusCompact,
+              ]}
+            >
               {isBoardingStop ? "BOARDING" : endpointLabel}
             </Text>
           </Pressable>
@@ -764,6 +813,7 @@ function RouteProgress({
 
 function AppContent() {
   const { width: windowWidth } = useWindowDimensions();
+  const isCompactScreen = windowWidth < 480;
   const systemColorScheme = useColorScheme();
   const contentRef = useRef(null);
   const drawerWidth = Math.min(windowWidth * 0.84, 340);
@@ -1324,6 +1374,7 @@ function AppContent() {
           ref={contentRef}
           contentContainerStyle={[
             styles.content,
+            isCompactScreen && styles.contentCompact,
             Platform.OS === "android" && styles.contentWithBottomNav,
           ]}
           keyboardShouldPersistTaps="handled"
@@ -1416,41 +1467,62 @@ function AppContent() {
 
           {screen === "search" && (
             <>
-              <View style={styles.intro}>
+              <View
+                style={[
+                  styles.intro,
+                  isCompactScreen && styles.introCompact,
+                ]}
+              >
                 <View style={styles.introCopy}>
                   <Text style={styles.eyebrow}>
                     <Text style={styles.eyebrowDot}>●</Text> YOUR EVERYDAY CITY
                     GUIDE
                   </Text>
-                  <Text style={styles.title}>Where are you headed today?</Text>
-                  <Text style={styles.muted}>
-                    Start with your bus. The rest of your city is just around
-                    the corner.
+                  <Text
+                    style={[
+                      styles.title,
+                      isCompactScreen && styles.titleCompact,
+                    ]}
+                  >
+                    Where are you headed today?
                   </Text>
                 </View>
-                <View style={styles.introStats}>
+                <View
+                  style={[
+                    styles.introStats,
+                    isCompactScreen && styles.introStatsCompact,
+                  ]}
+                >
                   <Text style={styles.introStatIcon}>↗</Text>
                   <View>
-                    <Text style={styles.introStatTitle}>10 sec</Text>
-                    <Text style={styles.introStatCaption}>
-                      Data check interval
-                    </Text>
+                    <Text style={styles.introStatTitle}>10 sec refresh</Text>
                   </View>
                 </View>
               </View>
 
               <View style={styles.hero}>
-                <View style={styles.trackerHeading}>
-                  <View style={styles.sectionIcon}>
+                <View
+                  style={[
+                    styles.trackerHeading,
+                    isCompactScreen && styles.trackerHeadingCompact,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.sectionIcon,
+                      isCompactScreen && styles.sectionIconCompact,
+                    ]}
+                  >
                     <Text style={styles.sectionIconText}>↗</Text>
                   </View>
                   <View style={styles.trackerHeadingCopy}>
-                    <Text style={styles.trackerTitle}>
+                    <Text
+                      style={[
+                        styles.trackerTitle,
+                        isCompactScreen && styles.trackerTitleCompact,
+                      ]}
+                    >
                       Find buses on your route
-                    </Text>
-                    <Text style={styles.trackerSubtitle}>
-                      Choose your stops to see available buses and where each
-                      one is.
                     </Text>
                   </View>
                 </View>
@@ -1482,7 +1554,12 @@ function AppContent() {
                   onRetry={loadStops}
                   containerStyle={styles.stopSelectorAfterSwap}
                 />
-                <View style={styles.searchRow}>
+                <View
+                  style={[
+                    styles.searchRow,
+                    isCompactScreen && styles.searchRowCompact,
+                  ]}
+                >
                   <TextInput
                     accessibilityLabel="Search bus routes"
                     onChangeText={setQuery}
@@ -1490,10 +1567,15 @@ function AppContent() {
                     placeholder="Search route number or name"
                     placeholderTextColor="#7b8c91"
                     returnKeyType="search"
-                    style={[styles.input, styles.searchInput]}
+                    style={[
+                      styles.input,
+                      styles.searchInput,
+                      isCompactScreen && styles.searchInputCompact,
+                    ]}
                     value={query}
                   />
                   <Button
+                    compact={isCompactScreen}
                     disabled={
                       loadingRoutes ||
                       Boolean(originStopId) !== Boolean(destinationStopId)
@@ -1509,9 +1591,6 @@ function AppContent() {
                 <View style={styles.recentSearchHeading}>
                   <View>
                     <Text style={styles.sectionTitle}>Recent searches</Text>
-                    <Text style={styles.muted}>
-                      Saved on this device until you remove them.
-                    </Text>
                   </View>
                   <Text style={styles.recentSearchCount}>
                     {recentSearches.length}
@@ -1623,11 +1702,28 @@ function AppContent() {
           )}
 
           {screen === "results" && (
-            <View style={styles.resultsScreen}>
-              <View style={styles.resultsHeader}>
+            <View
+              style={[
+                styles.resultsScreen,
+                isCompactScreen && styles.resultsScreenCompact,
+              ]}
+            >
+            <View
+              style={[
+                styles.resultsHeader,
+                isCompactScreen && styles.resultsHeaderCompact,
+              ]}
+            >
                 <View style={styles.introCopy}>
                   <Text style={styles.eyebrow}>YOUR TRIP</Text>
-                  <Text style={styles.resultsTitle}>Choose a bus</Text>
+                  <Text
+                    style={[
+                      styles.resultsTitle,
+                      isCompactScreen && styles.resultsTitleCompact,
+                    ]}
+                  >
+                    Choose a bus
+                  </Text>
                   <Text style={styles.muted}>
                     {stops.find((stop) => stop.stop_id === originStopId)
                       ?.stop_name || "Any starting stop"}{" "}
@@ -1639,7 +1735,10 @@ function AppContent() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setScreen("search")}
-                  style={styles.backButton}
+                  style={[
+                    styles.backButton,
+                    isCompactScreen && styles.backButtonCompact,
+                  ]}
                 >
                   <Text style={styles.backButtonText}>Edit stops</Text>
                 </Pressable>
@@ -1656,8 +1755,19 @@ function AppContent() {
               ) : null}
               {searchResults.map(
                 ({ route, buses: routeBuses, error: busError }) => (
-                  <View key={route.route_id} style={styles.resultRouteCard}>
-                    <View style={styles.resultRouteHeading}>
+                  <View
+                    key={route.route_id}
+                    style={[
+                      styles.resultRouteCard,
+                      isCompactScreen && styles.resultRouteCardCompact,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.resultRouteHeading,
+                        isCompactScreen && styles.resultRouteHeadingCompact,
+                      ]}
+                    >
                       <View style={styles.routeCopy}>
                         <Text style={styles.sectionTitle}>
                           {route.route_name}
@@ -1686,20 +1796,44 @@ function AppContent() {
                         onPress={() => selectBus(route, bus)}
                         style={({ pressed }) => [
                           styles.resultBusCard,
+                          isCompactScreen && styles.resultBusCardCompact,
                           pressed && styles.cardPressed,
                         ]}
                       >
                         <Text style={styles.activeBusIcon}>🚌</Text>
-                        <View style={styles.activeBusCopy}>
-                          <Text style={styles.activeBusRegistration}>
+                        <View
+                          style={[
+                            styles.activeBusCopy,
+                            isCompactScreen && styles.activeBusCopyCompact,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.activeBusRegistration,
+                              isCompactScreen &&
+                                styles.activeBusRegistrationCompact,
+                            ]}
+                          >
                             {bus.bus_registration}
                           </Text>
-                          <Text style={styles.activeBusStop}>
+                          <Text
+                            style={[
+                              styles.activeBusStop,
+                              isCompactScreen && styles.activeBusStopCompact,
+                            ]}
+                          >
                             At {bus.current_stop_name} · {bus.crowdedness_label}{" "}
                             ({bus.passenger_count}/{bus.capacity_total} seats)
                           </Text>
                         </View>
-                        <Text style={styles.resultBusAction}>View route →</Text>
+                        <Text
+                          style={[
+                            styles.resultBusAction,
+                            isCompactScreen && styles.resultBusActionCompact,
+                          ]}
+                        >
+                          View route →
+                        </Text>
                       </Pressable>
                     ))}
                     {busError ? (
@@ -1729,13 +1863,17 @@ function AppContent() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setScreen("results")}
-                style={styles.routeBackButton}
+                style={[
+                  styles.routeBackButton,
+                  isCompactScreen && styles.routeBackButtonCompact,
+                ]}
               >
                 <Text style={styles.backButtonText}>← Back to buses</Text>
               </Pressable>
               <View
                 style={[
                   styles.dashboardGrid,
+                  isCompactScreen && styles.dashboardGridCompact,
                   windowWidth >= 820 &&
                     selectedRoute &&
                     styles.dashboardGridWide,
@@ -1745,10 +1883,16 @@ function AppContent() {
                   <View
                     style={[
                       styles.routePanel,
+                      isCompactScreen && styles.routePanelCompact,
                       windowWidth >= 760 && styles.routePanelWide,
                     ]}
                   >
-                    <View style={styles.routeHeading}>
+                    <View
+                      style={[
+                        styles.routeHeading,
+                        isCompactScreen && styles.routeHeadingCompact,
+                      ]}
+                    >
                       <View style={styles.routeHeadingCopy}>
                         <Text style={styles.sectionTitle}>
                           {selectedRoute.route_name}
@@ -1798,23 +1942,60 @@ function AppContent() {
                           currentStopSequence={currentStopSequence}
                           stopEtas={stopEtas}
                           onSelectStop={setSelectedStopId}
+                          compact={isCompactScreen}
                         />
 
                         {selectedBus && (
-                          <View style={styles.busStatusCard}>
-                            <View style={styles.busStatusHeading}>
-                              <Text style={styles.busStatusIcon}>🚌</Text>
-                              <View style={styles.busStatusIdentity}>
-                                <Text style={styles.busStatusEyebrow}>
+                          <View
+                            style={[
+                              styles.busStatusCard,
+                              isCompactScreen && styles.busStatusCardCompact,
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.busStatusHeading,
+                                isCompactScreen && styles.busStatusHeadingCompact,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.busStatusIcon,
+                                  isCompactScreen && styles.busStatusIconCompact,
+                                ]}
+                              >
+                                🚌
+                              </Text>
+                              <View
+                                style={[
+                                  styles.busStatusIdentity,
+                                  isCompactScreen && styles.busStatusIdentityCompact,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.busStatusEyebrow,
+                                    isCompactScreen &&
+                                      styles.busStatusEyebrowCompact,
+                                  ]}
+                                >
                                   Active Vehicle · {selectedBus.bus_id}
                                 </Text>
-                                <Text style={styles.busStatusRegistration}>
+                                <Text
+                                  style={[
+                                    styles.busStatusRegistration,
+                                    isCompactScreen &&
+                                      styles.busStatusRegistrationCompact,
+                                  ]}
+                                >
                                   {selectedBus.bus_registration}
                                 </Text>
                               </View>
                               <View
                                 style={[
                                   styles.busStatusBadge,
+                                  isCompactScreen &&
+                                    styles.busStatusBadgeCompact,
                                   selectedBus.is_stale &&
                                     styles.busStatusBadgeStale,
                                 ]}
@@ -1822,6 +2003,8 @@ function AppContent() {
                                 <Text
                                   style={[
                                     styles.busStatusBadgeText,
+                                    isCompactScreen &&
+                                      styles.busStatusBadgeTextCompact,
                                     selectedBus.is_stale &&
                                       styles.busStatusBadgeTextStale,
                                   ]}
@@ -1832,28 +2015,70 @@ function AppContent() {
                                 </Text>
                               </View>
                             </View>
-                            <View style={styles.busStatusArrivalPanel}>
-                              <Text style={styles.busStatusArrivalLabel}>
+                            <View
+                              style={[
+                                styles.busStatusArrivalPanel,
+                                isCompactScreen &&
+                                  styles.busStatusArrivalPanelCompact,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.busStatusArrivalLabel,
+                                  isCompactScreen &&
+                                    styles.busStatusArrivalLabelCompact,
+                                ]}
+                              >
                                 {selectedJourney.label}
                               </Text>
-                              <Text style={styles.busStatusArrival}>
+                              <Text
+                                style={[
+                                  styles.busStatusArrival,
+                                  isCompactScreen &&
+                                    styles.busStatusArrivalCompact,
+                                ]}
+                              >
                                 {arrivalLabel}
                               </Text>
                               {arrivalDetail ? (
-                                <Text style={styles.busStatusArrivalDetail}>
+                                <Text
+                                  style={[
+                                    styles.busStatusArrivalDetail,
+                                    isCompactScreen &&
+                                      styles.busStatusArrivalDetailCompact,
+                                  ]}
+                                >
                                   {arrivalDetail}
                                 </Text>
                               ) : null}
                             </View>
-                            <View style={styles.busStatusLocationRow}>
+                            <View
+                              style={[
+                                styles.busStatusLocationRow,
+                                isCompactScreen &&
+                                  styles.busStatusLocationRowCompact,
+                              ]}
+                            >
                               <Text style={styles.busStatusLocationMarker}>
                                 ●
                               </Text>
                               <View>
-                                <Text style={styles.busStatusLocationLabel}>
+                                <Text
+                                  style={[
+                                    styles.busStatusLocationLabel,
+                                    isCompactScreen &&
+                                      styles.busStatusLocationLabelCompact,
+                                  ]}
+                                >
                                   Current nearest stop
                                 </Text>
-                                <Text style={styles.busStatusLocation}>
+                                <Text
+                                  style={[
+                                    styles.busStatusLocation,
+                                    isCompactScreen &&
+                                      styles.busStatusLocationCompact,
+                                  ]}
+                                >
                                   {selectedBus.current_stop_name}
                                 </Text>
                               </View>
@@ -1883,15 +2108,33 @@ function AppContent() {
                                 </Text>
                               </View>
                             ) : null}
-                            <View style={styles.busStatusFooter}>
-                              <Text style={styles.busStatusFooterText}>
+                            <View
+                              style={[
+                                styles.busStatusFooter,
+                                isCompactScreen &&
+                                  styles.busStatusFooterCompact,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.busStatusFooterText,
+                                  isCompactScreen &&
+                                    styles.busStatusFooterTextCompact,
+                                ]}
+                              >
                                 Speed{" "}
                                 <Text style={styles.busStatusFooterStrong}>
                                   {selectedBus.speed_kmh} km/h
                                 </Text>
                               </Text>
                               {lastRefresh && (
-                                <Text style={styles.busStatusFooterText}>
+                                <Text
+                                  style={[
+                                    styles.busStatusFooterText,
+                                    isCompactScreen &&
+                                      styles.busStatusFooterTextCompact,
+                                  ]}
+                                >
                                   Synced {formatUpdated(lastRefresh)}
                                 </Text>
                               )}
@@ -1911,14 +2154,17 @@ function AppContent() {
                           </View>
                         )}
                         {buses.length > 0 && (
-                          <View style={styles.activeBusHeading}>
+                          <View
+                            style={[
+                              styles.activeBusHeading,
+                              isCompactScreen &&
+                                styles.activeBusHeadingCompact,
+                            ]}
+                          >
                             <Text style={styles.fieldLabel}>
                               {buses.length > 1
                                 ? "All active buses on this route"
                                 : "Active bus on this route"}
-                            </Text>
-                            <Text style={styles.muted}>
-                              Tap a bus to inspect live telemetry
                             </Text>
                           </View>
                         )}
@@ -1933,24 +2179,59 @@ function AppContent() {
                               onPress={() => setSelectedBusId(bus.bus_id)}
                               style={[
                                 styles.activeBusCard,
+                                isCompactScreen &&
+                                  styles.activeBusCardCompact,
                                 bus.bus_id === selectedBusId &&
                                   styles.activeBusCardSelected,
                               ]}
                             >
-                              <Text style={styles.activeBusIcon}>🚌</Text>
-                              <View style={styles.activeBusCopy}>
-                                <Text style={styles.activeBusRegistration}>
+                              <Text
+                                style={[
+                                  styles.activeBusIcon,
+                                  isCompactScreen &&
+                                    styles.activeBusIconCompact,
+                                ]}
+                              >
+                                🚌
+                              </Text>
+                              <View
+                                style={[
+                                  styles.activeBusCopy,
+                                  isCompactScreen &&
+                                    styles.activeBusCopyCompact,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.activeBusRegistration,
+                                    isCompactScreen &&
+                                      styles.activeBusRegistrationCompact,
+                                  ]}
+                                  >
                                   {bus.bus_registration}
                                 </Text>
-                                <Text style={styles.activeBusStop}>
+                                <Text
+                                  style={[
+                                    styles.activeBusStop,
+                                    isCompactScreen && styles.activeBusStopCompact,
+                                  ]}
+                                  >
                                   At {bus.current_stop_name} ·{" "}
                                   {bus.crowdedness_label}
                                 </Text>
                               </View>
-                              <View style={styles.busSelectorMeta}>
+                              <View
+                                style={[
+                                  styles.busSelectorMeta,
+                                  isCompactScreen &&
+                                    styles.busSelectorMetaCompact,
+                                ]}
+                              >
                                 <Text
                                   style={[
                                     styles.busSelectionLabel,
+                                    isCompactScreen &&
+                                      styles.busSelectionLabelCompact,
                                     bus.bus_id === selectedBusId &&
                                       styles.busSelectionLabelSelected,
                                   ]}
@@ -1969,21 +2250,58 @@ function AppContent() {
                           />
                         ) : null}
 
-                        <View style={styles.bottomInfo}>
-                          <View style={styles.infoCard}>
-                            <Text style={styles.infoIcon}>₹</Text>
-                            <View style={styles.infoCopy}>
-                              <Text style={styles.infoLabel}>
+                        <View
+                          style={[
+                            styles.bottomInfo,
+                            isCompactScreen && styles.bottomInfoCompact,
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.infoCard,
+                              isCompactScreen && styles.infoCardCompact,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.infoIcon,
+                                isCompactScreen && styles.infoIconCompact,
+                              ]}
+                            >
+                              ₹
+                            </Text>
+                            <View
+                              style={[
+                                styles.infoCopy,
+                                isCompactScreen && styles.infoCopyCompact,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.infoLabel,
+                                  isCompactScreen && styles.infoLabelCompact,
+                                ]}
+                              >
                                 STANDARD TRIP FARE
                               </Text>
-                              <Text style={styles.infoValue}>
+                              <Text
+                                style={[
+                                  styles.infoValue,
+                                  isCompactScreen && styles.infoValueCompact,
+                                ]}
+                              >
                                 {segmentFare
                                   ? `₹${Number(segmentFare.fare).toFixed(2)}`
                                   : routeDetail.fare_rule
                                     ? `From ₹${routeDetail.fare_rule.base_fare}`
                                     : "Fare unavailable"}
                               </Text>
-                              <Text style={styles.infoCaption}>
+                              <Text
+                                style={[
+                                  styles.infoCaption,
+                                  isCompactScreen && styles.infoCaptionCompact,
+                                ]}
+                              >
                                 {boardingStop && targetEndStop
                                   ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${segmentDistanceKm != null ? ` · ${segmentDistanceKm.toFixed(1)} km` : ""}${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount active` : ""}`
                                   : "Choose a starting stop and destination"}
@@ -1997,34 +2315,76 @@ function AppContent() {
                 )}
               </View>
 
-              <View style={styles.discoverSection}>
+              <View
+                style={[
+                  styles.discoverSection,
+                  isCompactScreen && styles.discoverSectionCompact,
+                ]}
+              >
                 <Text style={styles.eyebrow}>LIVE NETWORK TELEMETRY</Text>
-                <Text style={styles.discoverTitle}>Trip & fleet overview</Text>
-                <View style={styles.discoverCard}>
+                <Text
+                  style={[
+                    styles.discoverTitle,
+                    isCompactScreen && styles.discoverTitleCompact,
+                  ]}
+                >
+                  Trip & fleet overview
+                </Text>
+                <View
+                  style={[
+                    styles.discoverCard,
+                    isCompactScreen && styles.discoverCardCompact,
+                  ]}
+                >
                   <Text style={styles.discoverIcon}>₹</Text>
                   <View style={styles.discoverCopy}>
-                    <Text style={styles.discoverName}>
+                    <Text
+                      style={[
+                        styles.discoverName,
+                        isCompactScreen && styles.discoverNameCompact,
+                      ]}
+                    >
                       {segmentFare
                         ? `Standard trip fare: ₹${Number(segmentFare.fare).toFixed(2)}`
                         : routeDetail?.fare_rule
                           ? `Base fare ₹${routeDetail.fare_rule.base_fare} + ₹${routeDetail.fare_rule.per_km_rate}/km`
                           : "Select origin & destination for exact fare"}
                     </Text>
-                    <Text style={styles.discoverCaption}>
+                    <Text
+                      style={[
+                        styles.discoverCaption,
+                        isCompactScreen && styles.discoverCaptionCompact,
+                      ]}
+                    >
                       {boardingStop && targetEndStop
                         ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount applied` : ""}`
                         : "Live PostGIS fare rule"}
                     </Text>
                   </View>
                 </View>
-                <View style={styles.discoverCard}>
+                <View
+                  style={[
+                    styles.discoverCard,
+                    isCompactScreen && styles.discoverCardCompact,
+                  ]}
+                >
                   <Text style={styles.discoverIcon}>↗</Text>
                   <View style={styles.discoverCopy}>
-                    <Text style={styles.discoverName}>
+                    <Text
+                      style={[
+                        styles.discoverName,
+                        isCompactScreen && styles.discoverNameCompact,
+                      ]}
+                    >
                       {totalActiveNetworkBuses} active buses across{" "}
                       {routes.length} routes
                     </Text>
-                    <Text style={styles.discoverCaption}>
+                    <Text
+                      style={[
+                        styles.discoverCaption,
+                        isCompactScreen && styles.discoverCaptionCompact,
+                      ]}
+                    >
                       {lastRefresh
                         ? `Last synced ${formatUpdated(lastRefresh)} · 10 sec refresh`
                         : "Connected to TRIXUL PostGIS backend"}
@@ -2038,14 +2398,22 @@ function AppContent() {
           {screen === "search" && Platform.OS !== "android" && (
             <View style={styles.bottomTools}>
               <Text style={styles.sectionTitle}>More ways we can help</Text>
-              <View style={styles.toolGrid}>
+              <View
+                style={[
+                  styles.toolGrid,
+                  isCompactScreen && styles.toolGridCompact,
+                ]}
+              >
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
                     setScreen("search");
                     contentRef.current?.scrollTo({ y: 0, animated: true });
                   }}
-                  style={styles.toolCard}
+                  style={[
+                    styles.toolCard,
+                    isCompactScreen && styles.toolCardCompact,
+                  ]}
                 >
                   <Text style={styles.toolIcon}>↗</Text>
                   <Text style={styles.toolTitle}>
@@ -2055,13 +2423,6 @@ function AppContent() {
                         ? "मार्ग ट्रॅक करा"
                         : "Track a route"}
                   </Text>
-                  <Text style={styles.toolCopy}>
-                    {language === "Hindi"
-                      ? "बसें खोजें और उनका लाइव रूट देखें।"
-                      : language === "Marathi"
-                        ? "बस शोधा आणि त्यांचा थेट मार्ग पहा."
-                        : "Find buses and follow their live stops."}
-                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -2070,7 +2431,10 @@ function AppContent() {
                     setFeedbackSent(false);
                     setActiveTool("feedback");
                   }}
-                  style={styles.toolCard}
+                  style={[
+                    styles.toolCard,
+                    isCompactScreen && styles.toolCardCompact,
+                  ]}
                 >
                   <Text style={styles.toolIcon}>✎</Text>
                   <Text style={styles.toolTitle}>
@@ -2080,18 +2444,14 @@ function AppContent() {
                         ? "अभिप्राय"
                         : "Feedback"}
                   </Text>
-                  <Text style={styles.toolCopy}>
-                    {language === "Hindi"
-                      ? "बताएं कि क्या बेहतर हो सकता है।"
-                      : language === "Marathi"
-                        ? "काय सुधारता येईल ते सांगा."
-                        : "Tell us what could work better."}
-                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setActiveTool("help")}
-                  style={styles.toolCard}
+                  style={[
+                    styles.toolCard,
+                    isCompactScreen && styles.toolCardCompact,
+                  ]}
                 >
                   <Text style={styles.toolIcon}>?</Text>
                   <Text style={styles.toolTitle}>
@@ -2100,13 +2460,6 @@ function AppContent() {
                       : language === "Marathi"
                         ? "मदत आणि मार्गदर्शक"
                         : "Help & guide"}
-                  </Text>
-                  <Text style={styles.toolCopy}>
-                    {language === "Hindi"
-                      ? "यात्रा की योजना के आसान चरण देखें।"
-                      : language === "Marathi"
-                        ? "प्रवासाचे सोपे टप्पे पहा."
-                        : "See simple steps to plan a trip."}
                   </Text>
                 </Pressable>
               </View>
@@ -2643,6 +2996,7 @@ const baseStyles = StyleSheet.create({
     paddingBottom: 24,
     gap: 16,
   },
+  contentCompact: { paddingHorizontal: 12, paddingTop: 6, gap: 12 },
   contentWithBottomNav: { paddingBottom: 92 },
   header: {
     minHeight: 58,
@@ -2717,6 +3071,13 @@ const baseStyles = StyleSheet.create({
     gap: 12,
     paddingVertical: 9,
   },
+  introCompact: {
+    minHeight: 0,
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 10,
+    paddingVertical: 6,
+  },
   introCopy: { flex: 1, minWidth: 0 },
   eyebrow: {
     color: "#357764",
@@ -2733,6 +3094,12 @@ const baseStyles = StyleSheet.create({
     lineHeight: 34,
     marginTop: 9,
   },
+  titleCompact: {
+    fontSize: 25,
+    lineHeight: 30,
+    letterSpacing: -0.8,
+    marginTop: 6,
+  },
   muted: { color: "#788780", fontSize: 12, lineHeight: 18, marginTop: 4 },
   introStats: {
     flexDirection: "row",
@@ -2743,6 +3110,10 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 10,
     backgroundColor: "#fff",
+  },
+  introStatsCompact: {
+    alignSelf: "flex-start",
+    padding: 7,
   },
   introStatIcon: {
     width: 30,
@@ -2756,7 +3127,6 @@ const baseStyles = StyleSheet.create({
     textAlign: "center",
   },
   introStatTitle: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  introStatCaption: { color: "#788780", fontSize: 9, marginTop: 3 },
   hero: {
     overflow: "hidden",
     borderColor: "#e6ece7",
@@ -2773,6 +3143,12 @@ const baseStyles = StyleSheet.create({
     paddingTop: 15,
     paddingBottom: 12,
   },
+  trackerHeadingCompact: {
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 10,
+  },
   sectionIcon: {
     width: 37,
     height: 37,
@@ -2781,6 +3157,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: "#eaf3ed",
   },
+  sectionIconCompact: { width: 33, height: 33, borderRadius: 9 },
   sectionIconText: { color: "#357764", fontSize: 19 },
   trackerHeadingCopy: { flex: 1 },
   trackerTitle: {
@@ -2789,18 +3166,19 @@ const baseStyles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.25,
   },
-  trackerSubtitle: {
-    color: "#788780",
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 4,
-  },
+  trackerTitleCompact: { fontSize: 15 },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     marginTop: 12,
     paddingHorizontal: 15,
+  },
+  searchRowCompact: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 0,
+    marginTop: 10,
   },
   input: {
     backgroundColor: "#fff",
@@ -2813,6 +3191,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 11,
   },
   searchInput: { flex: 1 },
+  searchInputCompact: { flex: 0, width: "100%" },
   stopSelector: { marginTop: 7, paddingHorizontal: 15 },
   stopSelectorAfterSwap: { marginTop: 0 },
   stopSelectButton: {
@@ -2910,6 +3289,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 14,
     marginTop: 8,
   },
+  buttonCompact: { minHeight: 46, width: "100%" },
   buttonText: { color: "#fff", fontSize: 14, fontWeight: "800" },
   buttonSecondary: { backgroundColor: "#e8f1ec" },
   buttonSecondaryText: { color: "#285d4f" },
@@ -2918,6 +3298,7 @@ const baseStyles = StyleSheet.create({
   section: { gap: 8 },
   sectionTitle: { color: "#20342f", fontSize: 15, fontWeight: "800" },
   dashboardGrid: { gap: 12 },
+  dashboardGridCompact: { gap: 10 },
   dashboardGridWide: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -2931,6 +3312,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#fff",
     padding: 14,
   },
+  routePanelCompact: { gap: 8, padding: 11 },
   routePanelWide: { flex: 1.55 },
   routeListSide: { flex: 0.8, minWidth: 250 },
   routeListHeading: {
@@ -2971,6 +3353,11 @@ const baseStyles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
+  routeHeadingCompact: {
+    alignItems: "flex-start",
+    flexWrap: "wrap",
+    gap: 6,
+  },
   routeHeadingCopy: { flex: 1, minWidth: 0 },
   routeMeta: { alignItems: "flex-end", gap: 5 },
   dataBadge: {
@@ -3001,6 +3388,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 9,
   },
+  progressPanelCompact: { paddingHorizontal: 5, paddingVertical: 7 },
   progressHeading: {
     alignItems: "baseline",
     flexDirection: "row",
@@ -3011,7 +3399,6 @@ const baseStyles = StyleSheet.create({
     paddingBottom: 5,
   },
   progressTitle: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  progressSubtitle: { color: "#788780", fontSize: 9 },
   progressStop: {
     alignItems: "stretch",
     borderColor: "transparent",
@@ -3022,18 +3409,21 @@ const baseStyles = StyleSheet.create({
     minHeight: 59,
     paddingHorizontal: 5,
   },
+  progressStopCompact: { gap: 5, minHeight: 56, paddingHorizontal: 3 },
   progressStopSelected: { backgroundColor: "#fff", borderColor: "#d7e7dc" },
   progressStep: {
     alignItems: "flex-start",
     justifyContent: "center",
     width: 28,
   },
+  progressStepCompact: { width: 24 },
   progressStepText: {
     color: "#73827a",
     fontSize: 9,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
+  progressStepTextCompact: { fontSize: 10 },
   progressRail: {
     alignItems: "center",
     justifyContent: "center",
@@ -3081,14 +3471,18 @@ const baseStyles = StyleSheet.create({
     zIndex: 2,
   },
   progressCopy: { flex: 1, justifyContent: "center", minWidth: 0 },
+  progressCopyCompact: { paddingVertical: 4 },
   progressName: { color: "#20342f", fontSize: 11, fontWeight: "800" },
+  progressNameCompact: { fontSize: 12 },
   progressDistance: { color: "#788780", fontSize: 9, marginTop: 3 },
+  progressDistanceCompact: { fontSize: 10 },
   progressArrival: {
     color: "#26755e",
     fontSize: 9,
     fontWeight: "800",
     marginTop: 3,
   },
+  progressArrivalCompact: { fontSize: 10 },
   progressStatus: {
     alignSelf: "center",
     color: "#357764",
@@ -3097,6 +3491,7 @@ const baseStyles = StyleSheet.create({
     textAlign: "right",
     width: 52,
   },
+  progressStatusCompact: { fontSize: 8, width: 46 },
   emptyState: {
     backgroundColor: "#fff7f4",
     borderColor: "#f1d8d1",
@@ -3112,6 +3507,7 @@ const baseStyles = StyleSheet.create({
     padding: 12,
   },
   activeBusHeading: { gap: 1 },
+  activeBusHeadingCompact: { marginTop: 2 },
   activeBusCard: {
     width: "100%",
     minHeight: 52,
@@ -3125,6 +3521,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 7,
   },
+  activeBusCardCompact: { gap: 7, minHeight: 50, paddingHorizontal: 7 },
   activeBusCardSelected: { borderColor: "#9fbea9", backgroundColor: "#f0f7f1" },
   activeBusIcon: {
     width: 29,
@@ -3136,11 +3533,17 @@ const baseStyles = StyleSheet.create({
     lineHeight: 29,
     textAlign: "center",
   },
-  activeBusCopy: { flex: 1 },
+  activeBusIconCompact: { width: 27, height: 27, lineHeight: 27, fontSize: 15 },
+  activeBusCopy: { flex: 1, minWidth: 0 },
+  activeBusCopyCompact: { paddingVertical: 2 },
   activeBusRegistration: { color: "#20342f", fontSize: 11, fontWeight: "800" },
+  activeBusRegistrationCompact: { fontSize: 12 },
   activeBusStop: { color: "#788780", fontSize: 9, marginTop: 3 },
+  activeBusStopCompact: { fontSize: 10 },
   busSelectorMeta: { alignItems: "flex-end" },
+  busSelectorMetaCompact: { minWidth: 44 },
   busSelectionLabel: { color: "#788780", fontSize: 9, fontWeight: "700" },
+  busSelectionLabelCompact: { fontSize: 10 },
   busSelectionLabelSelected: { color: "#357764" },
   busStatusCard: {
     borderColor: "#dce8df",
@@ -3149,8 +3552,10 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#f5faf6",
     padding: 12,
   },
+  busStatusCardCompact: { padding: 10 },
   busStatusDemo: { borderColor: "#efdfc8", backgroundColor: "#fff8ef" },
   busStatusHeading: { alignItems: "center", flexDirection: "row", gap: 9 },
+  busStatusHeadingCompact: { gap: 6 },
   busStatusIcon: {
     width: 38,
     height: 38,
@@ -3161,25 +3566,35 @@ const baseStyles = StyleSheet.create({
     lineHeight: 38,
     textAlign: "center",
   },
+  busStatusIconCompact: {
+    width: 34,
+    height: 34,
+    lineHeight: 34,
+    fontSize: 18,
+  },
   busStatusIdentity: { flex: 1, minWidth: 0 },
+  busStatusIdentityCompact: { flexShrink: 1 },
   busStatusEyebrow: {
     color: "#788780",
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
+  busStatusEyebrowCompact: { fontSize: 9 },
   busStatusRegistration: {
     color: "#20342f",
     fontSize: 13,
     fontWeight: "900",
     marginTop: 3,
   },
+  busStatusRegistrationCompact: { fontSize: 12 },
   busStatusBadge: {
     backgroundColor: "#eaf3ec",
     borderRadius: 20,
     paddingHorizontal: 8,
     paddingVertical: 6,
   },
+  busStatusBadgeCompact: { paddingHorizontal: 6, paddingVertical: 5 },
   busStatusBadgeDemo: { backgroundColor: "#fff0dc" },
   busStatusBadgeStale: { backgroundColor: "#fff0dc" },
   busStatusBadgeText: {
@@ -3188,6 +3603,7 @@ const baseStyles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.35,
   },
+  busStatusBadgeTextCompact: { fontSize: 8 },
   busStatusBadgeTextDemo: { color: "#95622f" },
   busStatusBadgeTextStale: { color: "#95622f" },
   busStatusArrivalPanel: {
@@ -3198,7 +3614,9 @@ const baseStyles = StyleSheet.create({
     marginTop: 11,
     padding: 12,
   },
+  busStatusArrivalPanelCompact: { marginTop: 9, padding: 10 },
   busStatusArrivalLabel: { color: "#788780", fontSize: 10, fontWeight: "700" },
+  busStatusArrivalLabelCompact: { fontSize: 11 },
   busStatusArrival: {
     color: "#285d4f",
     fontSize: 23,
@@ -3206,6 +3624,7 @@ const baseStyles = StyleSheet.create({
     lineHeight: 28,
     marginTop: 3,
   },
+  busStatusArrivalCompact: { fontSize: 21, lineHeight: 26 },
   busStatusArrivalDemo: { color: "#95622f" },
   busStatusArrivalDetail: {
     color: "#788780",
@@ -3213,14 +3632,17 @@ const baseStyles = StyleSheet.create({
     fontWeight: "700",
     marginTop: 4,
   },
+  busStatusArrivalDetailCompact: { fontSize: 10 },
   busStatusLocationRow: {
     alignItems: "center",
     flexDirection: "row",
     gap: 8,
     marginTop: 10,
   },
+  busStatusLocationRowCompact: { gap: 6, marginTop: 8 },
   busStatusLocationMarker: { color: "#357764", fontSize: 12 },
   busStatusLocationLabel: { color: "#788780", fontSize: 9, fontWeight: "700" },
+  busStatusLocationLabelCompact: { fontSize: 10 },
   busStatusLocation: {
     color: "#20342f",
     fontSize: 11,
@@ -3228,6 +3650,7 @@ const baseStyles = StyleSheet.create({
     lineHeight: 15,
     marginTop: 2,
   },
+  busStatusLocationCompact: { fontSize: 12 },
   busStatusFooter: {
     alignItems: "center",
     flexDirection: "row",
@@ -3236,7 +3659,9 @@ const baseStyles = StyleSheet.create({
     gap: 4,
     marginTop: 9,
   },
+  busStatusFooterCompact: { marginTop: 8, gap: 5 },
   busStatusFooterText: { color: "#788780", fontSize: 8 },
+  busStatusFooterTextCompact: { fontSize: 9 },
   busStatusFooterStrong: { color: "#20342f", fontWeight: "900" },
   busStatusNote: {
     color: "#95622f",
@@ -3245,6 +3670,7 @@ const baseStyles = StyleSheet.create({
     marginTop: 7,
   },
   bottomInfo: { gap: 8, marginTop: 2 },
+  bottomInfoCompact: { gap: 7 },
   infoCard: {
     minHeight: 64,
     flexDirection: "row",
@@ -3256,6 +3682,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#fff",
     padding: 10,
   },
+  infoCardCompact: { gap: 8, padding: 8 },
   infoIcon: {
     width: 32,
     height: 32,
@@ -3269,19 +3696,23 @@ const baseStyles = StyleSheet.create({
     textAlign: "center",
   },
   infoCopy: { flex: 1 },
+  infoCopyCompact: { minWidth: 0 },
   infoLabel: {
     color: "#788780",
     fontSize: 8,
     fontWeight: "800",
     letterSpacing: 0.6,
   },
+  infoLabelCompact: { fontSize: 9 },
   infoValue: {
     color: "#20342f",
     fontSize: 11,
     fontWeight: "800",
     marginTop: 3,
   },
+  infoValueCompact: { fontSize: 12 },
   infoCaption: { color: "#788780", fontSize: 9, marginTop: 3 },
+  infoCaptionCompact: { fontSize: 10 },
   panel: {
     backgroundColor: "#fff",
     borderColor: "#dce6e2",
@@ -3369,6 +3800,7 @@ const baseStyles = StyleSheet.create({
   successText: { color: "#087e75", fontSize: 12, lineHeight: 17 },
   loader: { marginVertical: 5 },
   discoverSection: { gap: 9, paddingVertical: 4 },
+  discoverSectionCompact: { gap: 7 },
   discoverTitle: {
     color: "#20342f",
     fontSize: 20,
@@ -3376,6 +3808,7 @@ const baseStyles = StyleSheet.create({
     letterSpacing: -0.5,
     marginBottom: 2,
   },
+  discoverTitleCompact: { fontSize: 18, marginBottom: 0 },
   discoverCard: {
     minHeight: 60,
     flexDirection: "row",
@@ -3388,6 +3821,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 9,
   },
+  discoverCardCompact: { gap: 8, paddingHorizontal: 8, paddingVertical: 8 },
   discoverIcon: {
     width: 32,
     height: 32,
@@ -3399,9 +3833,11 @@ const baseStyles = StyleSheet.create({
     lineHeight: 32,
     textAlign: "center",
   },
-  discoverCopy: { flex: 1 },
+  discoverCopy: { flex: 1, minWidth: 0 },
   discoverName: { color: "#20342f", fontSize: 11, fontWeight: "800" },
   discoverCaption: { color: "#788780", fontSize: 9, marginTop: 3 },
+  discoverNameCompact: { fontSize: 12 },
+  discoverCaptionCompact: { fontSize: 10 },
   comingSoon: {
     maxWidth: 75,
     color: "#a56a2c",
@@ -3518,6 +3954,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: "#fff",
   },
+  resultsScreenCompact: { gap: 10, padding: 10 },
   resultsHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -3525,12 +3962,18 @@ const baseStyles = StyleSheet.create({
     gap: 10,
     marginBottom: 2,
   },
+  resultsHeaderCompact: {
+    alignItems: "stretch",
+    flexDirection: "column",
+    gap: 8,
+  },
   resultsTitle: {
     color: "#20342f",
     fontSize: 22,
     fontWeight: "800",
     marginTop: 4,
   },
+  resultsTitleCompact: { fontSize: 20 },
   backButton: {
     minHeight: 42,
     alignItems: "center",
@@ -3541,6 +3984,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "#fff",
   },
+  backButtonCompact: { alignSelf: "stretch", minHeight: 44 },
   backButtonText: { color: "#285d4f", fontSize: 12, fontWeight: "800" },
   resultRouteCard: {
     gap: 8,
@@ -3550,12 +3994,14 @@ const baseStyles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: "#fbfdfb",
   },
+  resultRouteCardCompact: { gap: 7, padding: 9 },
   resultRouteHeading: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
+  resultRouteHeadingCompact: { alignItems: "flex-start", gap: 6 },
   resultBusCount: {
     color: "#285d4f",
     backgroundColor: "#e8f1ec",
@@ -3578,7 +4024,9 @@ const baseStyles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "#fff",
   },
+  resultBusCardCompact: { gap: 7, minHeight: 56, paddingHorizontal: 7 },
   resultBusAction: { color: "#285d4f", fontSize: 10, fontWeight: "800" },
+  resultBusActionCompact: { fontSize: 11 },
   routeBackButton: {
     alignSelf: "flex-start",
     minHeight: 42,
@@ -3589,6 +4037,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "#fff",
   },
+  routeBackButtonCompact: { minHeight: 44, paddingHorizontal: 10 },
   recentSearchSection: {
     gap: 8,
     padding: 14,
@@ -3638,16 +4087,18 @@ const baseStyles = StyleSheet.create({
   recentSearchDeleteText: { color: "#9a5144", fontSize: 11, fontWeight: "800" },
   bottomTools: { gap: 10, paddingTop: 4 },
   toolGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  toolGridCompact: { flexDirection: "column", gap: 8 },
   toolCard: {
     flexGrow: 1,
     flexBasis: 145,
-    minHeight: 120,
+    minHeight: 96,
     borderRadius: 13,
     borderColor: "#e6ece7",
     borderWidth: 1,
     backgroundColor: "#fff",
     padding: 13,
   },
+  toolCardCompact: { flexBasis: "auto", minHeight: 72, padding: 11 },
   toolIcon: {
     width: 29,
     height: 29,

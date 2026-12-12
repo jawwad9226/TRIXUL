@@ -17,7 +17,7 @@
    ```env
    API_BASE_URL=http://localhost:8000
    ```
-   *(For live deployment testing, set `API_BASE_URL=https://trixul.onrender.com`.)*
+   *(For live deployment testing, set `API_BASE_URL=https://your-app-name.onrender.com`.)*
 3. **Run the Commuter App:**
    ```bash
    cd Swaym-Yatri
@@ -119,7 +119,20 @@ Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id`
 
 ---
 
-## 3. Locked QR Boarding Pass Payload Schema
+## 3. Commuter Search and Live Tracking Flow
+
+The public dashboard search is implemented in `components/TransitDashboard.jsx`, with its responsive layout in `app/globals.css`.
+
+1. The **From** and **To** stop selectors are stacked vertically on desktop and mobile. The swap control sits between them.
+2. Submitting a search displays a flat list of active buses for matching routes, with each bus as a separate selectable row.
+3. Bus rows are displayed as soon as route and live-bus data arrive. Stop-specific ETA requests run in the background so they do not delay the initial list. With a selected origin, rows are sorted by estimated arrival at that stop; buses without an ETA appear after buses with an ETA. The list re-sorts as ETA responses arrive. When no origin is selected, the available live-bus ETA is used.
+4. Selecting a bus opens its route detail view. It shows the stop timeline and bus position, arrival information, GPS freshness (live or last known), and occupancy/capacity. Use **Back to buses** to return to the results.
+
+The companion Expo app (`Expo-App/App.js`) applies compact sizing below 480px to its search row, results, route timeline, and live-bus details while retaining trip and capacity information.
+
+---
+
+## 4. Locked QR Boarding Pass Payload Schema
 
 Keep digital boarding pass QR payloads in this exact structure so offline ETM verification remains compatible:
 
@@ -144,7 +157,7 @@ Keep digital boarding pass QR payloads in this exact structure so offline ETM ve
 
 ---
 
-## 4. Remaining Stage 4 Feature Checklist
+## 5. Remaining Stage 4 Feature Checklist
 
 - [ ] **Live Map Tracking:** Plot active buses from `/api/v1/public/buses/live/` on an interactive map alongside route stop markers.
 - [ ] **Dynamic ETA Display:** Show `eta_minutes` / `next_stop_name` and stop-specific `/eta/` updates on 10s polling.

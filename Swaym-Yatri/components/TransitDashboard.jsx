@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
 import RouteProgress from "@/components/RouteProgress"
 
@@ -65,6 +65,14 @@ function formatArrivalTime(eta) {
   }).format(new Date(updatedAt + eta.eta_minutes * 60_000))
 }
 
+function getArrivalTimestamp(eta) {
+  if (eta?.eta_minutes == null) return Number.POSITIVE_INFINITY
+  const updatedAt = eta.last_updated_at ? new Date(eta.last_updated_at).getTime() : Date.now()
+  return Number.isFinite(updatedAt)
+    ? updatedAt + eta.eta_minutes * 60_000
+    : Number.POSITIVE_INFINITY
+}
+
 function formatEtaDuration(minutes) {
   if (minutes <= 0) return "arriving now"
   const totalMinutes = Math.ceil(minutes)
@@ -95,6 +103,7 @@ export default function TransitDashboard() {
   const [screen, setScreen] = useState("search")
   const [searchResults, setSearchResults] = useState([])
   const [recentSearches, setRecentSearches] = useState([])
+  const searchRequestRef = useRef(0)
 
   const refreshLiveBuses = useCallback(async (routeId, activeBoardingId, destinationId, routeStops) => {
     const liveResult = await apiGet("/api/v1/public/buses/live/", {
@@ -252,6 +261,20 @@ export default function TransitDashboard() {
     () => routes.filter((item) => item.active_bus_count > 0),
     [routes],
   )
+  const sortedSearchBuses = useMemo(
+    () => searchResults
+      .flatMap(({ route: item, buses: routeBuses }) => (
+        routeBuses.map(({ bus, eta, etaLoading }) => ({
+          route: item,
+          bus,
+          eta,
+          etaLoading,
+          arrivalTime: formatArrivalTime(eta),
+        }))
+      ))
+      .sort((left, right) => getArrivalTimestamp(left.eta) - getArrivalTimestamp(right.eta)),
+    [searchResults],
+  )
   const totalActiveNetworkBuses = useMemo(
     () => routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0),
     [routes],
@@ -321,11 +344,43 @@ export default function TransitDashboard() {
     persistRecentSearches(recentSearches.filter((item) => item.searchId !== searchId))
   }
 
+  function updateSearchRoute(routeId, requestId, updates) {
+    if (searchRequestRef.current !== requestId) return
+    setSearchResults((current) => current.map((item) => (
+      item.route.route_id === routeId ? { ...item, ...updates } : item
+    )))
+  }
+
+  async function loadSearchBusEta(routeId, busId, originId, requestId) {
+    let update
+    try {
+      const eta = await apiGet(`/api/v1/public/buses/${encodeURIComponent(busId)}/eta/`, {
+        stop_id: originId,
+      })
+      update = { eta, etaError: "", etaLoading: false }
+    } catch (requestError) {
+      update = { eta: null, etaError: requestError.message, etaLoading: false }
+    }
+
+    if (searchRequestRef.current !== requestId) return
+    setSearchResults((current) => current.map((item) => (
+      item.route.route_id === routeId
+        ? {
+            ...item,
+            buses: item.buses.map((entry) => (
+              entry.bus.bus_id === busId ? { ...entry, ...update } : entry
+            )),
+          }
+        : item
+    )))
+  }
+
   async function executeSearch(originId, destinationId) {
     if (Boolean(originId) !== Boolean(destinationId)) {
       setError("Choose both a starting stop and destination, or clear both.")
       return
     }
+    const requestId = ++searchRequestRef.current
     setOrigin(originId)
     setDestination(destinationId)
     setSearching(true)
@@ -341,30 +396,55 @@ export default function TransitDashboard() {
         destination_stop_id: destinationId,
       })
       const matches = result.routes || []
-      const withBuses = await Promise.all(matches.map(async (item) => {
-        if (!item.active_bus_count) return { route: item, buses: [] }
+      setSearchResults(matches.map((item) => ({
+        route: item,
+        buses: [],
+        loading: Boolean(item.active_bus_count),
+      })))
+      let foundBuses = false
+      await Promise.all(matches.map(async (item) => {
+        if (!item.active_bus_count) return
         try {
           const live = await apiGet("/api/v1/public/buses/live/", {
             route_id: item.route_id,
             destination_stop_id: destinationId,
           })
-          return { route: item, buses: live.buses || [] }
+          const buses = (live.buses || []).map((bus) => ({
+            bus,
+            eta: originId ? null : bus,
+            etaError: "",
+            etaLoading: Boolean(originId),
+          }))
+          if (buses.length) foundBuses = true
+          updateSearchRoute(item.route_id, requestId, {
+            buses,
+            loading: false,
+          })
+          if (originId) {
+            buses.forEach(({ bus }) => {
+              void loadSearchBusEta(item.route_id, bus.bus_id, originId, requestId)
+            })
+          }
         } catch (requestError) {
-          return { route: item, buses: [], error: requestError.message }
+          updateSearchRoute(item.route_id, requestId, {
+            buses: [],
+            loading: false,
+            error: requestError.message,
+          })
         }
       }))
-      setSearchResults(withBuses)
-      if (withBuses.some((entry) => entry.buses.length > 0)) {
+      if (searchRequestRef.current === requestId && foundBuses) {
         saveRecentSearch(originId, destinationId)
       }
     } catch (requestError) {
-      setError(requestError.message)
+      if (searchRequestRef.current === requestId) setError(requestError.message)
     } finally {
-      setSearching(false)
+      if (searchRequestRef.current === requestId) setSearching(false)
     }
   }
 
   async function openActiveRoute(routeItem) {
+    const requestId = ++searchRequestRef.current
     setOrigin("")
     setDestination("")
     setSearching(true)
@@ -376,17 +456,21 @@ export default function TransitDashboard() {
     setSearchResults([])
     try {
       const live = await apiGet("/api/v1/public/buses/live/", { route_id: routeItem.route_id })
-      setSearchResults([{ route: routeItem, buses: live.buses || [] }])
+      if (searchRequestRef.current !== requestId) return
+      setSearchResults([{
+        route: routeItem,
+        buses: (live.buses || []).map((bus) => ({ bus, eta: bus })),
+      }])
     } catch (requestError) {
-      setError(requestError.message)
+      if (searchRequestRef.current === requestId) setError(requestError.message)
     } finally {
-      setSearching(false)
+      if (searchRequestRef.current === requestId) setSearching(false)
     }
   }
 
-  async function searchRoutes(event) {
+  function searchRoutes(event) {
     event.preventDefault()
-    await executeSearch(origin, destination)
+    void executeSearch(origin, destination)
   }
 
   async function selectBus(routeItem, bus) {
@@ -456,7 +540,6 @@ export default function TransitDashboard() {
         <div>
           <span className="eyebrow"><span className="eyebrow-dot" /> LIVE PUBLIC TRANSIT</span>
           <h1>Where are you<br className="mobile-break" /> headed today?</h1>
-          <p>Search stops to see active buses on your route, live seat occupancy, and PostGIS arrival estimates.</p>
         </div>
         <div className="intro-stats">
           <span className="intro-stat-icon">↗</span>
@@ -473,7 +556,6 @@ export default function TransitDashboard() {
             <span className="section-icon">↗</span>
             <div>
               <h2>Find buses on your route</h2>
-              <p>Select your origin and destination stops to view active buses and live fares.</p>
             </div>
           </div>
           {screen === "route" && route && <LiveBadge staleCount={staleBusCount} totalBuses={buses.length} />}
@@ -584,7 +666,7 @@ export default function TransitDashboard() {
             <div className="search-results-heading">
               <div>
                 <span className="eyebrow">YOUR TRIP</span>
-                <h2 id="search-results-title">Choose a bus</h2>
+                <h2 id="search-results-title">Buses for your trip</h2>
                 <p>
                   {stops.find((stop) => stop.stop_id === origin)?.stop_name || "Any starting stop"}{" "}
                   <span aria-hidden="true">→</span>{" "}
@@ -598,35 +680,34 @@ export default function TransitDashboard() {
               <p className="search-results-message">No routes match these stops. Try changing or swapping them.</p>
             ) : null}
             <div className="search-results-list">
-              {searchResults.map(({ route: item, buses: routeBuses, error: busError }) => (
-                <article className="search-route-card" key={item.route_id}>
-                  <div className="search-route-heading">
-                    <div>
-                      <h3>{item.route_name}</h3>
-                      <p>
-                        {stops.find((stop) => stop.stop_id === item.origin_stop_id)?.stop_name || "Route start"}{" "}
-                        <span aria-hidden="true">→</span>{" "}
-                        {stops.find((stop) => stop.stop_id === item.destination_stop_id)?.stop_name || "Route end"}
-                      </p>
-                    </div>
-                    <span className="search-route-count">{routeBuses.length} {routeBuses.length === 1 ? "bus" : "buses"}</span>
-                  </div>
-                  {busError ? (
-                    <p className="search-results-message" role="alert">Could not load buses: {busError}</p>
-                  ) : routeBuses.length ? routeBuses.map((bus) => (
-                    <button className="search-bus-option" key={bus.bus_id} onClick={() => selectBus(item, bus)} type="button">
-                      <span className="search-bus-icon" aria-hidden="true">🚌</span>
-                      <span className="search-bus-copy">
-                        <b>{bus.bus_registration}</b>
-                        <small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total} seats)</small>
-                      </span>
-                      <span className="search-bus-action">View route <span aria-hidden="true">→</span></span>
-                    </button>
-                  )) : (
-                    <p className="search-results-message">No active buses are available for this trip right now.</p>
-                  )}
-                </article>
+              {searchResults.filter((item) => item.error).map(({ route: item, error: busError }) => (
+                <p className="search-results-message" key={item.route_id} role="alert">
+                  Could not load buses for {item.route_name}: {busError}
+                </p>
               ))}
+              {sortedSearchBuses.map(({ route: item, bus, arrivalTime, etaLoading }) => (
+                <button
+                  aria-label={`Track bus ${bus.bus_registration} on ${item.route_name}, ${arrivalTime ? `arriving at ${arrivalTime}` : etaLoading ? "checking arrival time" : "arrival time unavailable"}, ${bus.passenger_count ?? 0} of ${bus.capacity_total ?? 56} seats occupied`}
+                  className="search-bus-option"
+                  key={bus.bus_id}
+                  onClick={() => selectBus(item, bus)}
+                  type="button"
+                >
+                  <span className="search-bus-icon" aria-hidden="true">🚌</span>
+                  <span className="search-bus-copy">
+                    <b>{bus.bus_registration}</b>
+                    <small>{item.route_name} · {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} seats</small>
+                  </span>
+                  <span className="search-bus-arrival">
+                    {arrivalTime
+                      ? <><b>{arrivalTime}</b><small>Arrival</small></>
+                      : <small>{etaLoading ? "Checking ETA…" : "ETA unavailable"}</small>}
+                  </span>
+                </button>
+              ))}
+              {!searching && searchResults.length > 0 && sortedSearchBuses.length === 0 && !searchResults.some((item) => item.error) ? (
+                <p className="search-results-message">No active buses are available for this trip right now.</p>
+              ) : null}
             </div>
           </section>
         )}
