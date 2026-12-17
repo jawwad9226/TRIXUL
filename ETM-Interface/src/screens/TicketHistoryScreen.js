@@ -45,7 +45,7 @@ export const TicketHistoryScreen = () => {
             }
           });
           const merged = Array.from(ticketMap.values()).sort(
-            (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
+            (a, b) => new Date(b.timestamp) - new Date(a.timestamp),
           );
           setHistory(merged);
           dispatch(hydrateHistory(merged));
@@ -63,10 +63,12 @@ export const TicketHistoryScreen = () => {
     loadReconciliationData();
   }, [profile?.shiftId]);
 
-
   // Compute shift reconciliation metrics
   const totalTickets = history.length;
-  const totalRevenue = history.reduce((sum, t) => sum + (Number(t.fare) || 0), 0);
+  const totalRevenue = history.reduce(
+    (sum, t) => sum + (Number(t.fare) || 0),
+    0,
+  );
   const cashRevenue = history
     .filter((t) => (t.paymentMode || "").toLowerCase() === "cash")
     .reduce((sum, t) => sum + (Number(t.fare) || 0), 0);
@@ -90,7 +92,14 @@ export const TicketHistoryScreen = () => {
   const headerContent = (
     <>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: isDark ? "#f8fafc" : colors.light.text }]}>Shift Summary & History</Text>
+        <Text
+          style={[
+            styles.title,
+            { color: isDark ? "#f8fafc" : colors.light.text },
+          ]}
+        >
+          Shift Summary & History
+        </Text>
       </View>
 
       {/* End-of-Shift Reconciliation Card */}
@@ -106,7 +115,9 @@ export const TicketHistoryScreen = () => {
 
         <View style={styles.splitRow}>
           <View style={styles.splitCard}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+            >
               <MaterialCommunityIcons name="cash" size={16} color="#15803d" />
               <Text style={styles.splitLabel}>Cash in Hand</Text>
             </View>
@@ -116,7 +127,9 @@ export const TicketHistoryScreen = () => {
           </View>
 
           <View style={styles.splitCard}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+            >
               <MaterialCommunityIcons name="qrcode" size={16} color="#0369a1" />
               <Text style={styles.splitLabel}>UPI / Online</Text>
             </View>
@@ -128,7 +141,14 @@ export const TicketHistoryScreen = () => {
       </View>
 
       {/* Ticket Logs List */}
-      <Text style={[styles.sectionHeader, { color: isDark ? "#f8fafc" : colors.light.text }]}>Issued Ticket Slips</Text>
+      <Text
+        style={[
+          styles.sectionHeader,
+          { color: isDark ? "#f8fafc" : colors.light.text },
+        ]}
+      >
+        Issued Ticket Slips
+      </Text>
     </>
   );
 

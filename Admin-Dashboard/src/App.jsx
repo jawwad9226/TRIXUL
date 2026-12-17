@@ -1,15 +1,15 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import Layout from './components/Layout'
-import LiveDashboard from './pages/LiveDashboard'
-import FleetHUD from './pages/FleetHUD'
-import ShiftDispatcher from './pages/ShiftDispatcher'
-import RevenueDashboard from './pages/RevenueDashboard'
-import IncidentCenter from './pages/IncidentCenter'
-import RouteManager from './pages/RouteManager'
-import { useIncidents } from './hooks/useIncidents'
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Layout from "./components/Layout";
+import LiveDashboard from "./pages/LiveDashboard";
+import FleetHUD from "./pages/FleetHUD";
+import ShiftDispatcher from "./pages/ShiftDispatcher";
+import RevenueDashboard from "./pages/RevenueDashboard";
+import IncidentCenter from "./pages/IncidentCenter";
+import RouteManager from "./pages/RouteManager";
+import { useIncidents } from "./hooks/useIncidents";
 
 function AppRoutes() {
-  const { hasOpenSOS } = useIncidents()
+  const { hasOpenSOS } = useIncidents();
 
   return (
     <Layout hasOpenSOS={hasOpenSOS}>
@@ -23,7 +23,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
-  )
+  );
 }
 
 export default function App() {
@@ -31,5 +31,5 @@ export default function App() {
     <BrowserRouter>
       <AppRoutes />
     </BrowserRouter>
-  )
+  );
 }

@@ -1,5 +1,15 @@
 import React, { useState, useRef } from "react";
-import { Alert, StyleSheet, Text, TextInput, View, Animated, PanResponder, useColorScheme, Platform } from "react-native";
+import {
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  Animated,
+  PanResponder,
+  useColorScheme,
+  Platform,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 
@@ -37,14 +47,17 @@ function SlideToSOS({ onConfirm, disabled }) {
           }).start(() => {
             onConfirm();
             setTimeout(() => {
-              Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
+              Animated.spring(pan, {
+                toValue: 0,
+                useNativeDriver: false,
+              }).start();
             }, 1000);
           });
         } else {
           Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
         }
       },
-    })
+    }),
   ).current;
 
   return (
@@ -54,7 +67,11 @@ function SlideToSOS({ onConfirm, disabled }) {
     >
       <View style={styles.slideTrackLabelRow}>
         <Text style={styles.slideTrackText}>Slide to Dispatch SOS</Text>
-        <MaterialCommunityIcons name="chevron-double-right" size={16} color="#fecaca" />
+        <MaterialCommunityIcons
+          name="chevron-double-right"
+          size={16}
+          color="#fecaca"
+        />
       </View>
       <Animated.View
         style={[
@@ -70,7 +87,6 @@ function SlideToSOS({ onConfirm, disabled }) {
   );
 }
 
-
 export const EmergencyAlertScreen = () => {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const theme = colors[scheme];
@@ -84,7 +100,10 @@ export const EmergencyAlertScreen = () => {
 
   const submit = async () => {
     if (!conductorProfile) {
-      Alert.alert("Not initialized", "Please complete the initialization flow first.");
+      Alert.alert(
+        "Not initialized",
+        "Please complete the initialization flow first.",
+      );
       return;
     }
 
@@ -136,13 +155,13 @@ export const EmergencyAlertScreen = () => {
         });
         Alert.alert(
           "Emergency Broadcasted",
-          "Alert dispatched live to Admin Command Center & Depot."
+          "Alert dispatched live to Admin Command Center & Depot.",
         );
       } catch (backendError) {
         // Fallback for dead zones
         Alert.alert(
           "Alert Recorded Locally",
-          "Backend unreachable or offline. Emergency saved to device and will sync on reconnection."
+          "Backend unreachable or offline. Emergency saved to device and will sync on reconnection.",
         );
       }
 
@@ -152,7 +171,7 @@ export const EmergencyAlertScreen = () => {
     } catch (error) {
       Alert.alert(
         "Submission failed",
-        error instanceof Error ? error.message : "Unknown error"
+        error instanceof Error ? error.message : "Unknown error",
       );
     } finally {
       setIsSending(false);
@@ -174,12 +193,23 @@ export const EmergencyAlertScreen = () => {
     <Screen showBack backTitle="Dashboard">
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: theme.text }]}>Emergency Alert</Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            Emergency Alert
+          </Text>
         </View>
         <StatusBadge label="REAL-TIME" tone="danger" />
       </View>
 
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderWidth: 1,
+          },
+        ]}
+      >
         <Text style={[styles.label, { color: theme.text }]}>Alert Type</Text>
         <SelectField
           title="Alert Type"
@@ -201,10 +231,22 @@ export const EmergencyAlertScreen = () => {
           placeholder="Describe the emergency or request"
           placeholderTextColor={theme.textMuted}
           multiline
-          style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
+          style={[
+            styles.input,
+            {
+              color: theme.text,
+              borderColor: theme.border,
+              backgroundColor: theme.surfaceAlt,
+            },
+          ]}
         />
 
-        <View style={[styles.infoCard, { backgroundColor: scheme === "dark" ? "#10233b" : "#eef4ff" }]}>
+        <View
+          style={[
+            styles.infoCard,
+            { backgroundColor: scheme === "dark" ? "#10233b" : "#eef4ff" },
+          ]}
+        >
           <MaterialCommunityIcons
             name="map-marker-radius"
             size={20}
@@ -219,7 +261,10 @@ export const EmergencyAlertScreen = () => {
         {/* Stage 1 & 2: Slide to SOS for Accidents / Critical Emergencies to prevent bumpy road triggers */}
         {alertType === "Accident" || alertType === "Emergency Support" ? (
           <View style={{ marginTop: spacing.sm }}>
-            <SlideToSOS onConfirm={submit} disabled={isSending || !message.trim()} />
+            <SlideToSOS
+              onConfirm={submit}
+              disabled={isSending || !message.trim()}
+            />
             <Text style={[styles.sliderHelperText, { color: theme.textMuted }]}>
               Drag thumb right to send SOS
             </Text>
@@ -309,7 +354,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...Platform.select({
       web: { boxShadow: "0 2px 8px rgba(0, 0, 0, 0.35)" },
-      default: { shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 5 },
+      default: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.35,
+        shadowRadius: 4,
+        elevation: 5,
+      },
     }),
   },
   sliderHelperText: {

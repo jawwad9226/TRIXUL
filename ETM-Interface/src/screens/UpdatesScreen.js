@@ -1,5 +1,12 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { FlatList, StyleSheet, Text, View, Pressable, useColorScheme } from "react-native";
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+  useColorScheme,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { EmptyState } from "../components/EmptyState";
@@ -29,8 +36,14 @@ export const UpdatesScreen = () => {
         id: inc.incident_id,
         title: `[${inc.severity}] Bus ${inc.bus_number || "Grid Alert"} • ${inc.route_name || "Operational Sector"}`,
         body: inc.message,
-        priority: inc.severity === "SOS" ? "High" : inc.severity === "WARNING" ? "Medium" : "Low",
-        category: inc.status === "OPEN" ? "Active Dispatch" : "Acknowledged Log",
+        priority:
+          inc.severity === "SOS"
+            ? "High"
+            : inc.severity === "WARNING"
+              ? "Medium"
+              : "Low",
+        category:
+          inc.status === "OPEN" ? "Active Dispatch" : "Acknowledged Log",
         timestamp: inc.timestamp,
         unread: inc.status === "OPEN",
         completed: inc.status !== "OPEN",
@@ -50,7 +63,6 @@ export const UpdatesScreen = () => {
     return () => clearInterval(interval);
   }, [loadIncidents]);
 
-
   return (
     <Screen showBack backTitle="Dashboard" scroll={false}>
       <Text style={[styles.title, { color: theme.text }]}>Updates</Text>
@@ -66,11 +78,20 @@ export const UpdatesScreen = () => {
           keyExtractor={(item) => item.id}
           style={styles.list}
           renderItem={({ item }) => (
-            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
               <View style={styles.cardTop}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.cardTitle, { color: theme.text }]}>{item.title}</Text>
-                  <Text style={[styles.cardBody, { color: theme.textMuted }]}>{item.body}</Text>
+                  <Text style={[styles.cardTitle, { color: theme.text }]}>
+                    {item.title}
+                  </Text>
+                  <Text style={[styles.cardBody, { color: theme.textMuted }]}>
+                    {item.body}
+                  </Text>
                 </View>
                 {item.unread ? <View style={styles.unreadDot} /> : null}
               </View>
@@ -86,7 +107,9 @@ export const UpdatesScreen = () => {
                   }
                 />
                 <StatusBadge label={item.category} tone="info" />
-                <Text style={[styles.time, { color: theme.textMuted }]}>{timeLabel(item.timestamp)}</Text>
+                <Text style={[styles.time, { color: theme.textMuted }]}>
+                  {timeLabel(item.timestamp)}
+                </Text>
               </View>
               <View
                 style={styles.taskButton}
@@ -94,7 +117,9 @@ export const UpdatesScreen = () => {
                 onResponderRelease={() => dispatch(markUpdateComplete(item.id))}
               >
                 <MaterialCommunityIcons
-                  name={item.completed ? "check-circle" : "check-circle-outline"}
+                  name={
+                    item.completed ? "check-circle" : "check-circle-outline"
+                  }
                   size={18}
                   color="#fff"
                 />
@@ -112,7 +137,12 @@ export const UpdatesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { color: colors.light.text, fontSize: 22, fontWeight: "900", marginBottom: spacing.md },
+  title: {
+    color: colors.light.text,
+    fontSize: 22,
+    fontWeight: "900",
+    marginBottom: spacing.md,
+  },
   list: { flex: 1 },
   card: {
     backgroundColor: colors.light.surface,

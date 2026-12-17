@@ -11,5 +11,5 @@ export default function PageHeader({ title, subtitle, right }) {
       </div>
       {right && <div className="flex items-center gap-3">{right}</div>}
     </div>
-  )
+  );
 }

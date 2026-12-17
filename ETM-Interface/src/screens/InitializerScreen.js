@@ -2,7 +2,17 @@
 // Purpose: Lets the conductor authenticate, review their assigned duty shift & route, or self-dispatch ad-hoc duty.
 // Behavior: Guarantees every active duty has an authentic PostgreSQL shift, 100% trackable on Admin Dashboard.
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View, TextInput, useColorScheme } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  useColorScheme,
+} from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
@@ -45,12 +55,18 @@ export const InitializerScreen = () => {
   // Step 1: Verify Conductor credentials and check PostgreSQL for assigned shift
   const checkShiftAssignment = async () => {
     if (!empId.trim()) {
-      setLoginFeedback({ type: "error", message: "Enter your conductor employee ID to continue." });
+      setLoginFeedback({
+        type: "error",
+        message: "Enter your conductor employee ID to continue.",
+      });
       return;
     }
 
     setLoading(true);
-    setLoginFeedback({ type: "loading", message: "Checking your ID and fetching duty details…" });
+    setLoginFeedback({
+      type: "loading",
+      message: "Checking your ID and fetching duty details…",
+    });
     let credentialsVerified = false;
     try {
       // 1. Authenticate Conductor
@@ -67,7 +83,8 @@ export const InitializerScreen = () => {
         const routeData = await fetchRouteData(activeShift.route_id);
         const profileData = {
           conductorName: loginRes.employee.name,
-          conductorId: loginRes.employee.id || loginRes.employee.emp_id || empId.trim(),
+          conductorId:
+            loginRes.employee.id || loginRes.employee.emp_id || empId.trim(),
           role: loginRes.employee.role,
           shift: `${activeShift.shift_id} (${activeShift.route_name})`,
           shiftId: activeShift.shift_id,
@@ -99,7 +116,10 @@ export const InitializerScreen = () => {
           routes,
         });
       }
-      setLoginFeedback({ type: "success", message: "Conductor ID verified. Review the duty details below." });
+      setLoginFeedback({
+        type: "success",
+        message: "Conductor ID verified. Review the duty details below.",
+      });
     } catch (error) {
       const msg = getApiErrorMessage(error);
       setLoginFeedback({
@@ -144,7 +164,10 @@ export const InitializerScreen = () => {
 
       navigation.reset({ index: 0, routes: [{ name: "Splash" }] });
     } catch (error) {
-      Alert.alert("Duty Start Failed", error.message || "Failed to initialize duty session");
+      Alert.alert(
+        "Duty Start Failed",
+        error.message || "Failed to initialize duty session",
+      );
     } finally {
       setLoading(false);
     }
@@ -153,7 +176,10 @@ export const InitializerScreen = () => {
   // Step 2B: Self-Dispatch Shift on ETM (Creates REAL active Shift in PostgreSQL)
   const handleSelfDispatch = async () => {
     if (!selectedBusId || !selectedRouteId) {
-      Alert.alert("Incomplete Selection", "Please select a Bus and Route to dispatch.");
+      Alert.alert(
+        "Incomplete Selection",
+        "Please select a Bus and Route to dispatch.",
+      );
       return;
     }
 
@@ -171,7 +197,9 @@ export const InitializerScreen = () => {
       });
 
       if (!dispatchRes?.shift_id) {
-        throw new Error(dispatchRes?.message || "Failed to create active shift in database.");
+        throw new Error(
+          dispatchRes?.message || "Failed to create active shift in database.",
+        );
       }
 
       // 2. Fetch full Route Data & Stops
@@ -179,7 +207,8 @@ export const InitializerScreen = () => {
 
       const profileData = {
         conductorName: dutyReview.employee.name,
-        conductorId: dutyReview.employee.id || dutyReview.employee.emp_id || empId.trim(),
+        conductorId:
+          dutyReview.employee.id || dutyReview.employee.emp_id || empId.trim(),
         role: dutyReview.employee.role,
         shift: `${dispatchRes.shift_id} (${dispatchRes.route || routeData.route_name})`,
         shiftId: dispatchRes.shift_id,
@@ -207,7 +236,11 @@ export const InitializerScreen = () => {
 
       navigation.reset({ index: 0, routes: [{ name: "Splash" }] });
     } catch (error) {
-      const msg = error.response?.data?.message || error.response?.data?.error || error.message || "Self-dispatch failed";
+      const msg =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.message ||
+        "Self-dispatch failed";
       Alert.alert("Dispatch Error", msg);
     } finally {
       setLoading(false);
@@ -217,38 +250,63 @@ export const InitializerScreen = () => {
   return (
     <Screen showBack backTitle="Dashboard" showNavigation={false}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]}>Duty Shift Initialization</Text>
+        <Text style={[styles.title, { color: theme.text }]}>
+          Duty Shift Initialization
+        </Text>
       </View>
 
       {loginFeedback && (
         <View
-          accessibilityRole={loginFeedback.type === "error" ? "alert" : undefined}
-          accessibilityLiveRegion={loginFeedback.type === "error" ? "assertive" : "polite"}
+          accessibilityRole={
+            loginFeedback.type === "error" ? "alert" : undefined
+          }
+          accessibilityLiveRegion={
+            loginFeedback.type === "error" ? "assertive" : "polite"
+          }
           style={[
             styles.feedback,
             {
-              backgroundColor: loginFeedback.type === "error"
-                ? (isDark ? "#3a191c" : "#fff0f0")
-                : loginFeedback.type === "success"
-                  ? (isDark ? "#123323" : "#eaf8ef")
-                  : (isDark ? "#14253d" : "#edf4ff"),
-              borderColor: loginFeedback.type === "error"
-                ? theme.danger
-                : loginFeedback.type === "success"
-                  ? theme.success
-                  : theme.primary,
+              backgroundColor:
+                loginFeedback.type === "error"
+                  ? isDark
+                    ? "#3a191c"
+                    : "#fff0f0"
+                  : loginFeedback.type === "success"
+                    ? isDark
+                      ? "#123323"
+                      : "#eaf8ef"
+                    : isDark
+                      ? "#14253d"
+                      : "#edf4ff",
+              borderColor:
+                loginFeedback.type === "error"
+                  ? theme.danger
+                  : loginFeedback.type === "success"
+                    ? theme.success
+                    : theme.primary,
             },
           ]}
         >
-          {loginFeedback.type === "loading" && <ActivityIndicator size="small" color={theme.primary} />}
-          <Text style={[styles.feedbackText, { color: theme.text }]}>{loginFeedback.message}</Text>
+          {loginFeedback.type === "loading" && (
+            <ActivityIndicator size="small" color={theme.primary} />
+          )}
+          <Text style={[styles.feedbackText, { color: theme.text }]}>
+            {loginFeedback.message}
+          </Text>
         </View>
       )}
 
       {!dutyReview ? (
         /* Step 1: Conductor Login */
-        <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.label, { color: theme.text }]}>Conductor Employee ID</Text>
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.label, { color: theme.text }]}>
+            Conductor Employee ID
+          </Text>
           <TextInput
             value={empId}
             onChangeText={setEmpId}
@@ -275,29 +333,49 @@ export const InitializerScreen = () => {
         </View>
       ) : dutyReview.type === "assigned" ? (
         /* Step 2A: Review & Accept Already-Dispatched Shift */
-        <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           <View style={styles.reviewHeader}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.reviewTitle, { color: theme.text }]}>
                 {dutyReview.employee.name}
               </Text>
               <Text style={[styles.reviewSub, { color: theme.textMuted }]}>
-                Employee ID: {dutyReview.employee.id || dutyReview.employee.emp_id} • Role: {dutyReview.employee.role}
+                Employee ID:{" "}
+                {dutyReview.employee.id || dutyReview.employee.emp_id} • Role:{" "}
+                {dutyReview.employee.role}
               </Text>
             </View>
             <StatusBadge label="ASSIGNED SHIFT" tone="success" />
           </View>
 
           {/* Metadata Card */}
-          <View style={[styles.metaBox, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+          <View
+            style={[
+              styles.metaBox,
+              { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+            ]}
+          >
             <View style={styles.metaRow}>
               <View style={styles.metaCol}>
-                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>SHIFT ID</Text>
-                <Text style={[styles.metaVal, { color: theme.text }]}>{dutyReview.shift.shift_id}</Text>
+                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>
+                  SHIFT ID
+                </Text>
+                <Text style={[styles.metaVal, { color: theme.text }]}>
+                  {dutyReview.shift.shift_id}
+                </Text>
               </View>
               <View style={styles.metaCol}>
-                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>ASSIGNED BUS</Text>
-                <Text style={[styles.metaVal, { color: theme.text }]}>{dutyReview.shift.bus_number}</Text>
+                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>
+                  ASSIGNED BUS
+                </Text>
+                <Text style={[styles.metaVal, { color: theme.text }]}>
+                  {dutyReview.shift.bus_number}
+                </Text>
               </View>
             </View>
 
@@ -305,13 +383,18 @@ export const InitializerScreen = () => {
 
             <View style={styles.metaRow}>
               <View style={styles.metaCol}>
-                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>ROUTE NAME</Text>
+                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>
+                  ROUTE NAME
+                </Text>
                 <Text style={[styles.metaVal, { color: theme.text }]}>
-                  {dutyReview.routeData?.route_name || dutyReview.shift.route_name}
+                  {dutyReview.routeData?.route_name ||
+                    dutyReview.shift.route_name}
                 </Text>
               </View>
               <View style={styles.metaCol}>
-                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>TOTAL STOPS</Text>
+                <Text style={[styles.metaLabel, { color: theme.textMuted }]}>
+                  TOTAL STOPS
+                </Text>
                 <Text style={[styles.metaVal, { color: theme.text }]}>
                   {dutyReview.routeData?.stops?.length || 0} Stations
                 </Text>
@@ -319,10 +402,23 @@ export const InitializerScreen = () => {
             </View>
           </View>
 
-          <View style={[styles.infoBanner, { backgroundColor: isDark ? "#10233b" : "#e8f0fe", borderColor: theme.primary }]}>
-            <MaterialCommunityIcons name="broadcast" size={20} color={theme.primary} />
+          <View
+            style={[
+              styles.infoBanner,
+              {
+                backgroundColor: isDark ? "#10233b" : "#e8f0fe",
+                borderColor: theme.primary,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="broadcast"
+              size={20}
+              color={theme.primary}
+            />
             <Text style={[styles.infoBannerText, { color: theme.text }]}>
-              Accepting this duty automatically begins live GPS telemetry broadcasting to depot dispatch every 10 seconds.
+              Accepting this duty automatically begins live GPS telemetry
+              broadcasting to depot dispatch every 10 seconds.
             </Text>
           </View>
 
@@ -334,8 +430,17 @@ export const InitializerScreen = () => {
             />
 
             <Pressable
-              onPress={() => { setDutyReview(null); setLoginFeedback(null); }}
-              style={[styles.cancelBtn, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
+              onPress={() => {
+                setDutyReview(null);
+                setLoginFeedback(null);
+              }}
+              style={[
+                styles.cancelBtn,
+                {
+                  borderColor: theme.border,
+                  backgroundColor: theme.surfaceAlt,
+                },
+              ]}
             >
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>
                 Change Conductor / Re-enter ID
@@ -345,23 +450,49 @@ export const InitializerScreen = () => {
         </View>
       ) : (
         /* Step 2B: No Shift Dispatched — Depot Refresh OR Real Self-Dispatch */
-        <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           <View style={styles.reviewHeader}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.reviewTitle, { color: theme.text }]}>
                 {dutyReview.employee.name}
               </Text>
               <Text style={[styles.reviewSub, { color: theme.textMuted }]}>
-                Employee ID: {dutyReview.employee.id || dutyReview.employee.emp_id} • Conductor
+                Employee ID:{" "}
+                {dutyReview.employee.id || dutyReview.employee.emp_id} •
+                Conductor
               </Text>
             </View>
             <StatusBadge label="NO SHIFT" tone="warning" />
           </View>
 
-          <View style={[styles.warningBox, { backgroundColor: isDark ? "#2a1c0d" : "#fef3c7", borderColor: "#d97706" }]}>
-            <MaterialCommunityIcons name="alert-circle-outline" size={22} color="#d97706" />
-            <Text style={[styles.warningText, { color: isDark ? "#fde68a" : "#92400e" }]}>
-              No active shift has been assigned by the depot dispatcher for this conductor. You can check for a newly dispatched shift or activate an ad-hoc shift below.
+          <View
+            style={[
+              styles.warningBox,
+              {
+                backgroundColor: isDark ? "#2a1c0d" : "#fef3c7",
+                borderColor: "#d97706",
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="alert-circle-outline"
+              size={22}
+              color="#d97706"
+            />
+            <Text
+              style={[
+                styles.warningText,
+                { color: isDark ? "#fde68a" : "#92400e" },
+              ]}
+            >
+              No active shift has been assigned by the depot dispatcher for this
+              conductor. You can check for a newly dispatched shift or activate
+              an ad-hoc shift below.
             </Text>
           </View>
 
@@ -371,7 +502,9 @@ export const InitializerScreen = () => {
           </Text>
 
           {/* Bus Dropdown */}
-          <Text style={[styles.label, { color: theme.text, marginTop: 12 }]}>Select Bus</Text>
+          <Text style={[styles.label, { color: theme.text, marginTop: 12 }]}>
+            Select Bus
+          </Text>
           <SelectField
             title="Select Bus"
             value={selectedBusId}
@@ -384,7 +517,9 @@ export const InitializerScreen = () => {
           />
 
           {/* Route Dropdown */}
-          <Text style={[styles.label, { color: theme.text, marginTop: 14 }]}>Select Route</Text>
+          <Text style={[styles.label, { color: theme.text, marginTop: 14 }]}>
+            Select Route
+          </Text>
           <SelectField
             title="Select Route"
             value={selectedRouteId}
@@ -406,17 +541,36 @@ export const InitializerScreen = () => {
 
             <Pressable
               onPress={checkShiftAssignment}
-              style={[styles.refreshBtn, { borderColor: theme.primary, backgroundColor: isDark ? "#14253d" : "#eff6ff" }]}
+              style={[
+                styles.refreshBtn,
+                {
+                  borderColor: theme.primary,
+                  backgroundColor: isDark ? "#14253d" : "#eff6ff",
+                },
+              ]}
             >
-              <MaterialCommunityIcons name="refresh" size={18} color={theme.primary} />
+              <MaterialCommunityIcons
+                name="refresh"
+                size={18}
+                color={theme.primary}
+              />
               <Text style={[styles.refreshBtnText, { color: theme.primary }]}>
                 Check Depot Dispatch (Refresh)
               </Text>
             </Pressable>
 
             <Pressable
-              onPress={() => { setDutyReview(null); setLoginFeedback(null); }}
-              style={[styles.cancelBtn, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
+              onPress={() => {
+                setDutyReview(null);
+                setLoginFeedback(null);
+              }}
+              style={[
+                styles.cancelBtn,
+                {
+                  borderColor: theme.border,
+                  backgroundColor: theme.surfaceAlt,
+                },
+              ]}
             >
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>
                 Change Conductor / Re-enter ID

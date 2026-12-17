@@ -15,8 +15,8 @@ const alertSlice = createSlice({
     },
     submitEmergencyLocally(state, action) {
       state.recentAlerts = [action.payload, ...state.recentAlerts];
-    }
-  }
+    },
+  },
 });
 
 export const { hydrateAlerts, submitEmergencyLocally } = alertSlice.actions;

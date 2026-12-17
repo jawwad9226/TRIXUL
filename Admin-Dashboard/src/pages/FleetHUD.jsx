@@ -5,35 +5,41 @@
  * Markers pulse blue (moving) or red (SOS/Overloaded).
  * Clicking opens a popup with Bus Registration, Conductor, Speed, Occupancy, and Revenue.
  */
-import { Satellite, RefreshCw, Bus, AlertTriangle, Layers } from 'lucide-react'
-import { useFleetData } from '../hooks/useFleetData'
-import FleetMap from '../components/fleet/FleetMap'
+import { Satellite, RefreshCw, Bus, AlertTriangle, Layers } from "lucide-react";
+import { useFleetData } from "../hooks/useFleetData";
+import FleetMap from "../components/fleet/FleetMap";
 
 export default function FleetHUD() {
-  const { fleet, summary, loading, error, lastUpdated, refresh } = useFleetData()
+  const { fleet, summary, loading, error, lastUpdated, refresh } =
+    useFleetData();
 
-  const overloadedCount = fleet.filter((b) => b.is_critical).length
-  const movingCount = fleet.filter((b) => (b.last_seen?.speed || 0) > 0).length
+  const overloadedCount = fleet.filter((b) => b.is_critical).length;
+  const movingCount = fleet.filter((b) => (b.last_seen?.speed || 0) > 0).length;
 
   return (
     <div className="h-[calc(100vh-7.5rem)] flex flex-col relative rounded-xl overflow-hidden border border-slate-700 shadow-2xl">
-      
       {/* Floating Control HUD Overlay */}
       <div className="absolute top-4 left-4 z-[500] flex flex-wrap items-center gap-3 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-4 py-2.5 rounded-xl shadow-2xl">
         <div className="flex items-center gap-2 pr-3 border-r border-slate-700">
           <Satellite className="w-4 h-4 text-trixul-accent animate-pulse" />
-          <span className="text-xs font-bold text-white tracking-wide">FLEET RADAR</span>
+          <span className="text-xs font-bold text-white tracking-wide">
+            FLEET RADAR
+          </span>
         </div>
 
         <div className="flex items-center gap-4 text-xs">
           <span className="flex items-center gap-1.5 text-slate-300">
             <Bus className="w-3.5 h-3.5 text-blue-400" />
-            <span>Active: <strong className="text-white">{fleet.length}</strong></span>
+            <span>
+              Active: <strong className="text-white">{fleet.length}</strong>
+            </span>
           </span>
 
           <span className="flex items-center gap-1.5 text-blue-400">
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
-            <span>Moving: <strong>{movingCount}</strong></span>
+            <span>
+              Moving: <strong>{movingCount}</strong>
+            </span>
           </span>
 
           {overloadedCount > 0 && (
@@ -46,7 +52,10 @@ export default function FleetHUD() {
 
         <div className="flex items-center gap-2 pl-3 border-l border-slate-700">
           <span className="text-[11px] font-mono text-slate-400">
-            {lastUpdated ? lastUpdated.toLocaleTimeString('en-IN') : 'Syncing...'} (10s poll)
+            {lastUpdated
+              ? lastUpdated.toLocaleTimeString("en-IN")
+              : "Syncing..."}{" "}
+            (10s poll)
           </span>
           <button
             onClick={refresh}
@@ -84,7 +93,9 @@ export default function FleetHUD() {
         <div className="absolute inset-0 z-[600] bg-slate-950/90 flex items-center justify-center p-4">
           <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl p-6 text-center max-w-md">
             <AlertTriangle className="w-8 h-8 text-red-400 mx-auto mb-2" />
-            <h4 className="text-base font-bold text-white mb-1">Telemetry Signal Lost</h4>
+            <h4 className="text-base font-bold text-white mb-1">
+              Telemetry Signal Lost
+            </h4>
             <p className="text-xs mb-4">{error}</p>
             <button
               onClick={refresh}
@@ -100,7 +111,6 @@ export default function FleetHUD() {
       <div className="flex-1 w-full h-full">
         <FleetMap fleet={fleet} interactive={true} />
       </div>
-
     </div>
-  )
+  );
 }

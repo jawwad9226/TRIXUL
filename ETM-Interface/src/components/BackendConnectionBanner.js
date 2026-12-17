@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
@@ -21,7 +27,8 @@ export const BackendConnectionBanner = () => {
     requestInProgress.current = true;
     try {
       await checkBackendConnection();
-      const nextStatus = previousStatus.current === "offline" ? "restored" : "online";
+      const nextStatus =
+        previousStatus.current === "offline" ? "restored" : "online";
       previousStatus.current = "online";
       setStatus(nextStatus);
       if (nextStatus === "restored") {
@@ -49,13 +56,25 @@ export const BackendConnectionBanner = () => {
   if (status === "online") return null;
   const isOffline = status === "offline";
   const isRestored = status === "restored";
-  const foreground = isOffline ? (scheme === "dark" ? "#ffe0e0" : "#7b1717") : palette.text;
+  const foreground = isOffline
+    ? scheme === "dark"
+      ? "#ffe0e0"
+      : "#7b1717"
+    : palette.text;
   const background = isOffline
-    ? (scheme === "dark" ? "#3a191c" : "#fff0f0")
+    ? scheme === "dark"
+      ? "#3a191c"
+      : "#fff0f0"
     : isRestored
-      ? (scheme === "dark" ? "#123323" : "#eaf8ef")
+      ? scheme === "dark"
+        ? "#123323"
+        : "#eaf8ef"
       : palette.surfaceAlt;
-  const border = isOffline ? palette.danger : isRestored ? palette.success : palette.border;
+  const border = isOffline
+    ? palette.danger
+    : isRestored
+      ? palette.success
+      : palette.border;
   const message = isOffline
     ? "Can’t reach TRIXUL. Check your internet connection; changes may not sync."
     : isRestored
@@ -65,18 +84,32 @@ export const BackendConnectionBanner = () => {
   return (
     <SafeAreaView edges={["top"]}>
       <View
-        style={[styles.wrapper, { backgroundColor: background, borderColor: border }]}
+        style={[
+          styles.wrapper,
+          { backgroundColor: background, borderColor: border },
+        ]}
         accessibilityRole={isOffline ? "alert" : undefined}
         accessibilityLiveRegion={isOffline ? "assertive" : "polite"}
       >
         <MaterialCommunityIcons
-          name={isOffline ? "wifi-off" : isRestored ? "wifi-check" : "cloud-sync-outline"}
+          name={
+            isOffline
+              ? "wifi-off"
+              : isRestored
+                ? "wifi-check"
+                : "cloud-sync-outline"
+          }
           size={19}
           color={foreground}
         />
         <Text style={[styles.message, { color: foreground }]}>{message}</Text>
         {isOffline && (
-          <Pressable onPress={checkConnection} accessibilityRole="button" accessibilityLabel="Retry backend connection" hitSlop={8}>
+          <Pressable
+            onPress={checkConnection}
+            accessibilityRole="button"
+            accessibilityLabel="Retry backend connection"
+            hitSlop={8}
+          >
             <Text style={[styles.retry, { color: foreground }]}>Retry</Text>
           </Pressable>
         )}

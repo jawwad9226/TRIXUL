@@ -5,7 +5,7 @@
  * register stops via POST /api/v1/admin/stops/, visually link stops with real-time polyline,
  * and deploy new routes with attached fare rules.
  */
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -14,8 +14,8 @@ import {
   Polyline,
   useMapEvents,
   useMap,
-} from 'react-leaflet'
-import L from 'leaflet'
+} from "react-leaflet";
+import L from "leaflet";
 import {
   MapPin,
   Route as RouteIcon,
@@ -32,7 +32,7 @@ import {
   Pencil,
   Edit2,
   X,
-} from 'lucide-react'
+} from "lucide-react";
 import {
   fetchRoutes,
   createRoute,
@@ -41,13 +41,13 @@ import {
   fetchStops,
   createStop,
   updateStop,
-} from '../api/admin'
-import PageHeader from '../components/PageHeader'
-import Card from '../components/Card'
+} from "../api/admin";
+import PageHeader from "../components/PageHeader";
+import Card from "../components/Card";
 
 // Stop Pin Icons
 const stopPinIcon = new L.DivIcon({
-  className: '',
+  className: "",
   html: `<div style="
     background: #3b82f6;
     border: 2px solid #ffffff;
@@ -58,10 +58,10 @@ const stopPinIcon = new L.DivIcon({
   "></div>`,
   iconSize: [14, 14],
   iconAnchor: [7, 7],
-})
+});
 
 const selectedPinIcon = new L.DivIcon({
-  className: '',
+  className: "",
   html: `<div style="
     background: #10b981;
     border: 2px solid #ffffff;
@@ -75,10 +75,10 @@ const selectedPinIcon = new L.DivIcon({
   "><div style="width: 6px; height: 6px; background: white; border-radius: 50%;"></div></div>`,
   iconSize: [18, 18],
   iconAnchor: [9, 9],
-})
+});
 
 const newDraftPinIcon = new L.DivIcon({
-  className: '',
+  className: "",
   html: `<div style="
     background: #f59e0b;
     border: 2px solid #ffffff;
@@ -90,88 +90,91 @@ const newDraftPinIcon = new L.DivIcon({
   "></div>`,
   iconSize: [16, 16],
   iconAnchor: [8, 8],
-})
+});
 
 // Calculate distance in km between two lat/lng coordinates (Haversine formula)
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
-  const R = 6371 // Earth radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const R = 6371; // Earth radius in km
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos((lat1 * Math.PI) / 180) *
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) *
-      Math.sin(dLon / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return parseFloat((R * c).toFixed(1))
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return parseFloat((R * c).toFixed(1));
 }
 
 // Map Click Listener to capture coordinates
 function MapClickCapture({ onMapClick }) {
   useMapEvents({
     click(e) {
-      onMapClick(e.latlng.lat, e.latlng.lng)
+      onMapClick(e.latlng.lat, e.latlng.lng);
     },
-  })
-  return null
+  });
+  return null;
 }
 
 export default function RouteManager() {
-  const [activeTab, setActiveTab] = useState('builder') // 'builder' | 'routes'
-  const [stops, setStops] = useState([])
-  const [routes, setRoutes] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [feedback, setFeedback] = useState(null)
-  const [expandedRoute, setExpandedRoute] = useState(null)
+  const [activeTab, setActiveTab] = useState("builder"); // 'builder' | 'routes'
+  const [stops, setStops] = useState([]);
+  const [routes, setRoutes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const [expandedRoute, setExpandedRoute] = useState(null);
 
   // Pin Click Draft State
-  const [draftPin, setDraftPin] = useState(null) // { latitude, longitude, stop_name: '', stop_id: '' }
-  const [savingStop, setSavingStop] = useState(false)
+  const [draftPin, setDraftPin] = useState(null); // { latitude, longitude, stop_name: '', stop_id: '' }
+  const [savingStop, setSavingStop] = useState(false);
 
   // Route Builder Sequence State
   const [routeForm, setRouteForm] = useState({
-    route_id: '',
-    route_name: '',
-    base_fare: '10.00',
-    per_km_rate: '1.50',
-  })
-  const [selectedRouteStops, setSelectedRouteStops] = useState([]) // Array of stop objects in order
-  const [creatingRoute, setCreatingRoute] = useState(false)
-  const [editingRouteId, setEditingRouteId] = useState(null)
+    route_id: "",
+    route_name: "",
+    base_fare: "10.00",
+    per_km_rate: "1.50",
+  });
+  const [selectedRouteStops, setSelectedRouteStops] = useState([]); // Array of stop objects in order
+  const [creatingRoute, setCreatingRoute] = useState(false);
+  const [editingRouteId, setEditingRouteId] = useState(null);
 
   // Initial Data Load
   const loadData = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const [stopsRes, routesRes] = await Promise.all([fetchStops(), fetchRoutes()])
-      setStops(stopsRes.data)
-      setRoutes(routesRes.data)
-      setError(null)
+      const [stopsRes, routesRes] = await Promise.all([
+        fetchStops(),
+        fetchRoutes(),
+      ]);
+      setStops(stopsRes.data);
+      setRoutes(routesRes.data);
+      setError(null);
     } catch (err) {
-      setError(err.message || 'Failed to connect to backend')
+      setError(err.message || "Failed to connect to backend");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    loadData();
+  }, [loadData]);
 
   // Handle Map Click: Extract exact lat/long
   const handleMapClick = (lat, lng) => {
-    const latRounded = parseFloat(lat.toFixed(6))
-    const lngRounded = parseFloat(lng.toFixed(6))
+    const latRounded = parseFloat(lat.toFixed(6));
+    const lngRounded = parseFloat(lng.toFixed(6));
     setDraftPin({
       latitude: latRounded,
       longitude: lngRounded,
-      stop_name: '',
-      stop_id: '',
+      stop_name: "",
+      stop_id: "",
       isEditing: false,
-    })
-  }
+    });
+  };
 
   // Load existing stop for editing (Item 5)
   const handleEditStop = (stop) => {
@@ -181,68 +184,78 @@ export default function RouteManager() {
       latitude: stop.latitude,
       longitude: stop.longitude,
       isEditing: true,
-    })
-    setActiveTab('builder')
-  }
+    });
+    setActiveTab("builder");
+  };
 
   // Save Clicked or Edited Pin to Backend (POST /api/v1/admin/stops/)
   const handleSaveDraftStop = async (e) => {
-    e.preventDefault()
-    if (!draftPin || !draftPin.stop_name.trim()) return
-    setSavingStop(true)
+    e.preventDefault();
+    if (!draftPin || !draftPin.stop_name.trim()) return;
+    setSavingStop(true);
     try {
       const payload = {
         stop_name: draftPin.stop_name.trim(),
         stop_id: draftPin.stop_id.trim() || undefined,
         latitude: parseFloat(draftPin.latitude),
         longitude: parseFloat(draftPin.longitude),
-      }
-      const res = await createStop(payload)
+      };
+      const res = await createStop(payload);
       const newStop = {
         stop_id: res.data.stop_id,
         stop_name: res.data.stop_name,
         latitude: res.data.latitude,
         longitude: res.data.longitude,
-      }
-      setStops((prev) => [...prev.filter((s) => s.stop_id !== newStop.stop_id), newStop])
-      
+      };
+      setStops((prev) => [
+        ...prev.filter((s) => s.stop_id !== newStop.stop_id),
+        newStop,
+      ]);
+
       // Update stop details in active route chain if present
       setSelectedRouteStops((prev) =>
-        prev.map((s) => (s.stop_id === newStop.stop_id ? { ...s, ...newStop } : s))
-      )
+        prev.map((s) =>
+          s.stop_id === newStop.stop_id ? { ...s, ...newStop } : s,
+        ),
+      );
 
       if (!draftPin.isEditing) {
-        appendStopToRoute(newStop)
+        appendStopToRoute(newStop);
       }
 
-      const isEdit = draftPin.isEditing
-      setDraftPin(null)
+      const isEdit = draftPin.isEditing;
+      setDraftPin(null);
       setFeedback({
-        type: 'success',
+        type: "success",
         text: isEdit
           ? `Stop "${newStop.stop_name}" details updated successfully.`
           : `Stop "${newStop.stop_name}" pinned and saved to PostGIS. Added to active route!`,
-      })
-      setTimeout(() => setFeedback(null), 5000)
+      });
+      setTimeout(() => setFeedback(null), 5000);
     } catch (err) {
       setFeedback({
-        type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to save stop',
-      })
+        type: "error",
+        text:
+          err.response?.data?.message || err.message || "Failed to save stop",
+      });
     } finally {
-      setSavingStop(false)
+      setSavingStop(false);
     }
-  }
+  };
 
   // Edit Route Handler (Item 6)
   const handleEditRoute = (route) => {
-    setEditingRouteId(route.route_id)
+    setEditingRouteId(route.route_id);
     setRouteForm({
       route_id: route.route_id,
       route_name: route.route_name,
-      base_fare: route.fare_rule?.base_fare ? String(route.fare_rule.base_fare) : '10.00',
-      per_km_rate: route.fare_rule?.per_km_rate ? String(route.fare_rule.per_km_rate) : '1.50',
-    })
+      base_fare: route.fare_rule?.base_fare
+        ? String(route.fare_rule.base_fare)
+        : "10.00",
+      per_km_rate: route.fare_rule?.per_km_rate
+        ? String(route.fare_rule.per_km_rate)
+        : "1.50",
+    });
     setSelectedRouteStops(
       route.stops.map((s) => ({
         stop_id: s.stop_id,
@@ -250,102 +263,118 @@ export default function RouteManager() {
         latitude: s.latitude,
         longitude: s.longitude,
         distance_km: s.distance_km,
-      }))
-    )
-    setActiveTab('builder')
+      })),
+    );
+    setActiveTab("builder");
     setFeedback({
-      type: 'success',
+      type: "success",
       text: `Route "${route.route_name}" (${route.route_id}) loaded into Visual Builder. Modify stops or fare rules and click "Update Route".`,
-    })
-    setTimeout(() => setFeedback(null), 6000)
-  }
+    });
+    setTimeout(() => setFeedback(null), 6000);
+  };
 
   // Delete Route Handler (Item 6)
   const handleDeleteRoute = async (e, route) => {
-    e.stopPropagation()
-    if (!window.confirm(`Are you sure you want to permanently delete route "${route.route_name}" (${route.route_id})?`)) {
-      return
+    e.stopPropagation();
+    if (
+      !window.confirm(
+        `Are you sure you want to permanently delete route "${route.route_name}" (${route.route_id})?`,
+      )
+    ) {
+      return;
     }
     try {
-      const res = await deleteRoute(route.route_id)
+      const res = await deleteRoute(route.route_id);
       setFeedback({
-        type: 'success',
-        text: res.data?.message || `Route "${route.route_name}" deleted successfully.`,
-      })
-      await loadData()
-      setTimeout(() => setFeedback(null), 5000)
+        type: "success",
+        text:
+          res.data?.message ||
+          `Route "${route.route_name}" deleted successfully.`,
+      });
+      await loadData();
+      setTimeout(() => setFeedback(null), 5000);
     } catch (err) {
       setFeedback({
-        type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to delete route',
-      })
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to delete route",
+      });
     }
-  }
+  };
 
   // Add an existing stop to the route builder sequence
   const appendStopToRoute = (stop) => {
     setSelectedRouteStops((prev) => {
       // Allow adding stop if not immediate duplicate
       if (prev.length > 0 && prev[prev.length - 1].stop_id === stop.stop_id) {
-        return prev
+        return prev;
       }
-      return [...prev, stop]
-    })
-  }
+      return [...prev, stop];
+    });
+  };
 
   // Remove stop from sequence
   const removeStopFromSequence = (index) => {
-    setSelectedRouteStops((prev) => prev.filter((_, i) => i !== index))
-  }
+    setSelectedRouteStops((prev) => prev.filter((_, i) => i !== index));
+  };
 
   // Computed distances and polyline path
   const routeSequenceWithDistance = useMemo(() => {
-    let cumulative = 0
+    let cumulative = 0;
     return selectedRouteStops.map((stop, i) => {
       if (i > 0) {
-        const prev = selectedRouteStops[i - 1]
+        const prev = selectedRouteStops[i - 1];
         const leg = calculateDistanceKm(
           prev.latitude,
           prev.longitude,
           stop.latitude,
-          stop.longitude
-        )
-        cumulative += leg
+          stop.longitude,
+        );
+        cumulative += leg;
       }
       return {
         ...stop,
         sequence: i + 1,
         distance_km: parseFloat(cumulative.toFixed(1)),
-      }
-    })
-  }, [selectedRouteStops])
+      };
+    });
+  }, [selectedRouteStops]);
 
   const polylinePositions = useMemo(() => {
     return selectedRouteStops
       .filter((s) => s.latitude && s.longitude)
-      .map((s) => [s.latitude, s.longitude])
-  }, [selectedRouteStops])
+      .map((s) => [s.latitude, s.longitude]);
+  }, [selectedRouteStops]);
 
   // Total route distance
   const totalRouteKm =
     routeSequenceWithDistance.length > 0
-      ? routeSequenceWithDistance[routeSequenceWithDistance.length - 1].distance_km
-      : 0
+      ? routeSequenceWithDistance[routeSequenceWithDistance.length - 1]
+          .distance_km
+      : 0;
 
   // Deploy Complete Route to Backend (POST /api/v1/admin/routes/create/)
   const handleDeployRoute = async (e) => {
-    e.preventDefault()
+    e.preventDefault();
     if (!routeForm.route_id.trim() || !routeForm.route_name.trim()) {
-      setFeedback({ type: 'error', text: 'Route ID and Route Name are required.' })
-      return
+      setFeedback({
+        type: "error",
+        text: "Route ID and Route Name are required.",
+      });
+      return;
     }
     if (selectedRouteStops.length < 2) {
-      setFeedback({ type: 'error', text: 'A route requires at least 2 connected stops.' })
-      return
+      setFeedback({
+        type: "error",
+        text: "A route requires at least 2 connected stops.",
+      });
+      return;
     }
 
-    setCreatingRoute(true)
-    setFeedback(null)
+    setCreatingRoute(true);
+    setFeedback(null);
     try {
       const payload = {
         route_id: routeForm.route_id.trim(),
@@ -360,42 +389,43 @@ export default function RouteManager() {
           latitude: s.latitude,
           longitude: s.longitude,
         })),
-      }
+      };
 
       if (editingRouteId) {
-        await updateRoute(editingRouteId, payload)
+        await updateRoute(editingRouteId, payload);
         setFeedback({
-          type: 'success',
+          type: "success",
           text: `Route "${routeForm.route_name}" (${editingRouteId}) successfully updated with ${selectedRouteStops.length} stops!`,
-        })
+        });
       } else {
-        await createRoute(payload)
+        await createRoute(payload);
         setFeedback({
-          type: 'success',
+          type: "success",
           text: `Route "${routeForm.route_name}" successfully deployed with ${selectedRouteStops.length} stops!`,
-        })
+        });
       }
 
       // Reset form
-      setEditingRouteId(null)
+      setEditingRouteId(null);
       setRouteForm({
-        route_id: '',
-        route_name: '',
-        base_fare: '10.00',
-        per_km_rate: '1.50',
-      })
-      setSelectedRouteStops([])
-      await loadData()
-      setTimeout(() => setFeedback(null), 5000)
+        route_id: "",
+        route_name: "",
+        base_fare: "10.00",
+        per_km_rate: "1.50",
+      });
+      setSelectedRouteStops([]);
+      await loadData();
+      setTimeout(() => setFeedback(null), 5000);
     } catch (err) {
       setFeedback({
-        type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to save route',
-      })
+        type: "error",
+        text:
+          err.response?.data?.message || err.message || "Failed to save route",
+      });
     } finally {
-      setCreatingRoute(false)
+      setCreatingRoute(false);
     }
-  }
+  };
 
   return (
     <div className="space-y-5">
@@ -406,21 +436,21 @@ export default function RouteManager() {
           <div className="flex items-center gap-2">
             <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
               <button
-                onClick={() => setActiveTab('builder')}
+                onClick={() => setActiveTab("builder")}
                 className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
-                  activeTab === 'builder'
-                    ? 'bg-trixul-accent text-white shadow'
-                    : 'text-slate-400 hover:text-white'
+                  activeTab === "builder"
+                    ? "bg-trixul-accent text-white shadow"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
                 Visual Map Builder
               </button>
               <button
-                onClick={() => setActiveTab('routes')}
+                onClick={() => setActiveTab("routes")}
                 className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
-                  activeTab === 'routes'
-                    ? 'bg-trixul-accent text-white shadow'
-                    : 'text-slate-400 hover:text-white'
+                  activeTab === "routes"
+                    ? "bg-trixul-accent text-white shadow"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
                 Route Directory ({routes.length})
@@ -441,12 +471,12 @@ export default function RouteManager() {
       {feedback && (
         <div
           className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs font-medium transition ${
-            feedback.type === 'error'
-              ? 'bg-red-500/10 border-red-500/30 text-red-300'
-              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+            feedback.type === "error"
+              ? "bg-red-500/10 border-red-500/30 text-red-300"
+              : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
           }`}
         >
-          {feedback.type === 'error' ? (
+          {feedback.type === "error" ? (
             <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
           ) : (
             <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
@@ -456,12 +486,10 @@ export default function RouteManager() {
       )}
 
       {/* ── TAB 1: VISUAL ROUTE BUILDER ────────────────────────────────────── */}
-      {activeTab === 'builder' && (
+      {activeTab === "builder" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-[calc(100vh-14rem)] min-h-[580px]">
-          
           {/* Interactive Map (7 Cols) */}
           <div className="lg:col-span-7 bg-trixul-panel rounded-xl border border-slate-700 shadow-xl flex flex-col overflow-hidden relative">
-            
             {/* Map Instruction Overlay */}
             <div className="absolute top-3 left-3 z-[500] bg-slate-900/90 backdrop-blur-md border border-slate-700 px-3.5 py-2 rounded-lg text-xs space-y-0.5 shadow-lg pointer-events-none">
               <p className="text-white font-bold flex items-center gap-1.5">
@@ -469,20 +497,24 @@ export default function RouteManager() {
                 <span>Map Click Mode Active</span>
               </p>
               <p className="text-[11px] text-slate-400">
-                Click anywhere on the map to pin a new stop. Click existing pins to add to route.
+                Click anywhere on the map to pin a new stop. Click existing pins
+                to add to route.
               </p>
             </div>
 
             {/* Map Legend */}
             <div className="absolute bottom-3 left-3 z-[500] bg-slate-900/90 backdrop-blur-md border border-slate-700 px-3 py-1.5 rounded-lg text-[10px] flex items-center gap-3 text-slate-300 pointer-events-none">
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Registered Stop
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>{" "}
+                Registered Stop
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> In Current Route
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>{" "}
+                In Current Route
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Clicked Target
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>{" "}
+                Clicked Target
               </span>
             </div>
 
@@ -490,7 +522,11 @@ export default function RouteManager() {
               <MapContainer
                 center={[20.7002, 77.0022]}
                 zoom={8}
-                style={{ height: '100%', width: '100%', backgroundColor: '#0b1120' }}
+                style={{
+                  height: "100%",
+                  width: "100%",
+                  backgroundColor: "#0b1120",
+                }}
               >
                 {/* OpenStreetMap Basemap — Free, Open, No API Key or Watermark Required */}
                 <TileLayer
@@ -514,8 +550,10 @@ export default function RouteManager() {
 
                 {/* Registered Stops Markers */}
                 {stops.map((stop) => {
-                  const isSelected = selectedRouteStops.some((s) => s.stop_id === stop.stop_id)
-                  const icon = isSelected ? selectedPinIcon : stopPinIcon
+                  const isSelected = selectedRouteStops.some(
+                    (s) => s.stop_id === stop.stop_id,
+                  );
+                  const icon = isSelected ? selectedPinIcon : stopPinIcon;
                   return (
                     <Marker
                       key={stop.stop_id}
@@ -524,10 +562,15 @@ export default function RouteManager() {
                     >
                       <Popup>
                         <div className="text-slate-100 text-xs space-y-1.5 p-1 min-w-[190px]">
-                          <p className="font-bold text-white text-sm">{stop.stop_name}</p>
-                          <p className="font-mono text-[10px] text-slate-400">{stop.stop_id}</p>
+                          <p className="font-bold text-white text-sm">
+                            {stop.stop_name}
+                          </p>
+                          <p className="font-mono text-[10px] text-slate-400">
+                            {stop.stop_id}
+                          </p>
                           <p className="text-[10px] text-slate-400">
-                            GPS: {stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)}
+                            GPS: {stop.latitude.toFixed(4)},{" "}
+                            {stop.longitude.toFixed(4)}
                           </p>
                           <div className="flex items-center gap-1.5 mt-2">
                             <button
@@ -549,7 +592,7 @@ export default function RouteManager() {
                         </div>
                       </Popup>
                     </Marker>
-                  )
+                  );
                 })}
 
                 {/* Draft Click Pin Marker */}
@@ -560,7 +603,9 @@ export default function RouteManager() {
                   >
                     <Popup autoPan={true}>
                       <div className="text-slate-100 text-xs p-1">
-                        <p className="font-bold text-amber-400">Target Coordinates</p>
+                        <p className="font-bold text-amber-400">
+                          Target Coordinates
+                        </p>
                         <p className="font-mono text-[11px] text-slate-300">
                           {draftPin.latitude}, {draftPin.longitude}
                         </p>
@@ -577,21 +622,26 @@ export default function RouteManager() {
 
           {/* Builder Sidebar: Pin Register + Route Linker (5 Cols) */}
           <div className="lg:col-span-5 flex flex-col gap-4 overflow-y-auto pr-1">
-            
             {/* 1. Pin Registration Box (Active when user clicks map or enters coords) */}
             <Card className="border-amber-500/40 bg-slate-900/80">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-semibold text-white text-xs flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{draftPin?.isEditing ? `Edit Stop: ${draftPin.stop_id}` : 'Pin to Stop Registration'}</span>
+                  <span>
+                    {draftPin?.isEditing
+                      ? `Edit Stop: ${draftPin.stop_id}`
+                      : "Pin to Stop Registration"}
+                  </span>
                 </h3>
                 {draftPin && (
-                  <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                    draftPin.isEditing
-                      ? 'text-blue-400 bg-blue-400/10 border-blue-400/20'
-                      : 'text-amber-400 bg-amber-400/10 border-amber-400/20'
-                  }`}>
-                    {draftPin.isEditing ? 'Editing Mode' : 'GPS Fix Acquired'}
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                      draftPin.isEditing
+                        ? "text-blue-400 bg-blue-400/10 border-blue-400/20"
+                        : "text-amber-400 bg-amber-400/10 border-amber-400/20"
+                    }`}
+                  >
+                    {draftPin.isEditing ? "Editing Mode" : "GPS Fix Acquired"}
                   </span>
                 )}
               </div>
@@ -609,7 +659,9 @@ export default function RouteManager() {
                         step="any"
                         required
                         value={draftPin.latitude}
-                        onChange={(e) => setDraftPin({ ...draftPin, latitude: e.target.value })}
+                        onChange={(e) =>
+                          setDraftPin({ ...draftPin, latitude: e.target.value })
+                        }
                         className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-amber-400"
                       />
                     </div>
@@ -622,7 +674,12 @@ export default function RouteManager() {
                         step="any"
                         required
                         value={draftPin.longitude}
-                        onChange={(e) => setDraftPin({ ...draftPin, longitude: e.target.value })}
+                        onChange={(e) =>
+                          setDraftPin({
+                            ...draftPin,
+                            longitude: e.target.value,
+                          })
+                        }
                         className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-amber-400"
                       />
                     </div>
@@ -637,21 +694,26 @@ export default function RouteManager() {
                       required
                       placeholder="e.g. Malkapur Bus Stand"
                       value={draftPin.stop_name}
-                      onChange={(e) => setDraftPin({ ...draftPin, stop_name: e.target.value })}
+                      onChange={(e) =>
+                        setDraftPin({ ...draftPin, stop_name: e.target.value })
+                      }
                       className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400 placeholder-slate-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                      Stop ID {draftPin.isEditing ? '(Read-only)' : '(Optional)'}
+                      Stop ID{" "}
+                      {draftPin.isEditing ? "(Read-only)" : "(Optional)"}
                     </label>
                     <input
                       type="text"
                       readOnly={draftPin.isEditing}
                       placeholder="e.g. STP-MLK (Auto-generated if empty)"
                       value={draftPin.stop_id}
-                      onChange={(e) => setDraftPin({ ...draftPin, stop_id: e.target.value })}
+                      onChange={(e) =>
+                        setDraftPin({ ...draftPin, stop_id: e.target.value })
+                      }
                       className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400 placeholder-slate-600 font-mono disabled:opacity-60"
                     />
                   </div>
@@ -669,14 +731,19 @@ export default function RouteManager() {
                       disabled={savingStop}
                       className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs py-1.5 rounded-lg transition shadow disabled:opacity-50"
                     >
-                      {savingStop ? 'Saving...' : draftPin.isEditing ? 'Update Stop' : 'Register Stop (POST)'}
+                      {savingStop
+                        ? "Saving..."
+                        : draftPin.isEditing
+                          ? "Update Stop"
+                          : "Register Stop (POST)"}
                     </button>
                   </div>
                 </form>
               ) : (
                 <div className="py-2 space-y-2">
                   <p className="text-xs text-slate-400 italic">
-                    👉 Click any location on the map to automatically extract coordinates and register a new stop.
+                    👉 Click any location on the map to automatically extract
+                    coordinates and register a new stop.
                   </p>
                   <button
                     type="button"
@@ -684,8 +751,8 @@ export default function RouteManager() {
                       setDraftPin({
                         latitude: 20.7002,
                         longitude: 77.0022,
-                        stop_name: '',
-                        stop_id: '',
+                        stop_name: "",
+                        stop_id: "",
                         isEditing: false,
                       })
                     }
@@ -704,7 +771,9 @@ export default function RouteManager() {
                 <div className="flex items-center justify-between mb-3 border-b border-slate-700 pb-2">
                   <h3 className="font-semibold text-white text-xs flex items-center gap-1.5">
                     <RouteIcon className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Active Route Linker ({selectedRouteStops.length} Stops)</span>
+                    <span>
+                      Active Route Linker ({selectedRouteStops.length} Stops)
+                    </span>
                   </h3>
                   {selectedRouteStops.length > 0 && (
                     <button
@@ -719,7 +788,8 @@ export default function RouteManager() {
                 {/* Selected Sequence Pills */}
                 {selectedRouteStops.length === 0 ? (
                   <div className="bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-4 text-center text-xs text-slate-400 mb-4">
-                    No stops linked yet. Click stops on the map to connect them into a route chain.
+                    No stops linked yet. Click stops on the map to connect them
+                    into a route chain.
                   </div>
                 ) : (
                   <div className="space-y-1.5 max-h-48 overflow-y-auto mb-4 pr-1">
@@ -732,7 +802,9 @@ export default function RouteManager() {
                           <span className="font-mono text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
                             #{s.sequence}
                           </span>
-                          <span className="text-white font-medium truncate">{s.stop_name}</span>
+                          <span className="text-white font-medium truncate">
+                            {s.stop_name}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <span className="text-[11px] font-mono text-slate-400">
@@ -750,7 +822,10 @@ export default function RouteManager() {
                     ))}
 
                     <div className="text-right text-[11px] text-slate-400 font-medium pt-1">
-                      Total Calculated Distance: <strong className="text-emerald-400">{totalRouteKm} km</strong>
+                      Total Calculated Distance:{" "}
+                      <strong className="text-emerald-400">
+                        {totalRouteKm} km
+                      </strong>
                     </div>
                   </div>
                 )}
@@ -760,14 +835,22 @@ export default function RouteManager() {
                   {editingRouteId && (
                     <div className="flex items-center justify-between bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-xs text-amber-300">
                       <span className="font-semibold">
-                        Editing Route: <strong className="font-mono text-white">{editingRouteId}</strong>
+                        Editing Route:{" "}
+                        <strong className="font-mono text-white">
+                          {editingRouteId}
+                        </strong>
                       </span>
                       <button
                         type="button"
                         onClick={() => {
-                          setEditingRouteId(null)
-                          setRouteForm({ route_id: '', route_name: '', base_fare: '10.00', per_km_rate: '1.50' })
-                          setSelectedRouteStops([])
+                          setEditingRouteId(null);
+                          setRouteForm({
+                            route_id: "",
+                            route_name: "",
+                            base_fare: "10.00",
+                            per_km_rate: "1.50",
+                          });
+                          setSelectedRouteStops([]);
                         }}
                         className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1"
                       >
@@ -780,7 +863,12 @@ export default function RouteManager() {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                        Route ID {editingRouteId ? '(Read-only)' : <span className="text-red-400">*</span>}
+                        Route ID{" "}
+                        {editingRouteId ? (
+                          "(Read-only)"
+                        ) : (
+                          <span className="text-red-400">*</span>
+                        )}
                       </label>
                       <input
                         type="text"
@@ -788,7 +876,12 @@ export default function RouteManager() {
                         readOnly={!!editingRouteId}
                         placeholder="e.g. route-106"
                         value={routeForm.route_id}
-                        onChange={(e) => setRouteForm({ ...routeForm, route_id: e.target.value })}
+                        onChange={(e) =>
+                          setRouteForm({
+                            ...routeForm,
+                            route_id: e.target.value,
+                          })
+                        }
                         className="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400 font-mono placeholder-slate-600 disabled:opacity-60"
                       />
                     </div>
@@ -801,7 +894,12 @@ export default function RouteManager() {
                         required
                         placeholder="e.g. Akola - Malkapur Direct"
                         value={routeForm.route_name}
-                        onChange={(e) => setRouteForm({ ...routeForm, route_name: e.target.value })}
+                        onChange={(e) =>
+                          setRouteForm({
+                            ...routeForm,
+                            route_name: e.target.value,
+                          })
+                        }
                         className="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400 placeholder-slate-600"
                       />
                     </div>
@@ -816,7 +914,12 @@ export default function RouteManager() {
                         type="number"
                         step="0.01"
                         value={routeForm.base_fare}
-                        onChange={(e) => setRouteForm({ ...routeForm, base_fare: e.target.value })}
+                        onChange={(e) =>
+                          setRouteForm({
+                            ...routeForm,
+                            base_fare: e.target.value,
+                          })
+                        }
                         className="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400"
                       />
                     </div>
@@ -828,7 +931,12 @@ export default function RouteManager() {
                         type="number"
                         step="0.01"
                         value={routeForm.per_km_rate}
-                        onChange={(e) => setRouteForm({ ...routeForm, per_km_rate: e.target.value })}
+                        onChange={(e) =>
+                          setRouteForm({
+                            ...routeForm,
+                            per_km_rate: e.target.value,
+                          })
+                        }
                         className="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400"
                       />
                     </div>
@@ -842,36 +950,38 @@ export default function RouteManager() {
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>
                       {creatingRoute
-                        ? 'Saving Network Route...'
+                        ? "Saving Network Route..."
                         : editingRouteId
-                        ? `Update Route (${selectedRouteStops.length} Connected Stops)`
-                        : `Deploy Route (${selectedRouteStops.length} Connected Stops)`}
+                          ? `Update Route (${selectedRouteStops.length} Connected Stops)`
+                          : `Deploy Route (${selectedRouteStops.length} Connected Stops)`}
                     </span>
                   </button>
                 </form>
               </div>
             </Card>
-
           </div>
-
         </div>
       )}
 
       {/* ── TAB 2: ROUTE DIRECTORY ─────────────────────────────────────────── */}
-      {activeTab === 'routes' && (
+      {activeTab === "routes" && (
         <div className="space-y-3">
           {routes.length === 0 ? (
             <Card className="text-center py-10">
               <RouteIcon className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-              <p className="text-slate-400 text-sm">No routes currently deployed.</p>
+              <p className="text-slate-400 text-sm">
+                No routes currently deployed.
+              </p>
             </Card>
           ) : (
             routes.map((route) => {
-              const isExpanded = expandedRoute === route.route_id
+              const isExpanded = expandedRoute === route.route_id;
               return (
                 <Card key={route.route_id}>
                   <button
-                    onClick={() => setExpandedRoute(isExpanded ? null : route.route_id)}
+                    onClick={() =>
+                      setExpandedRoute(isExpanded ? null : route.route_id)
+                    }
                     className="w-full flex items-center justify-between gap-4 text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -884,10 +994,13 @@ export default function RouteManager() {
                     </div>
 
                     <div className="flex items-center gap-2.5 flex-shrink-0 text-xs">
-                      <span className="text-slate-400 hidden md:inline">{route.stops.length} stops</span>
+                      <span className="text-slate-400 hidden md:inline">
+                        {route.stops.length} stops
+                      </span>
                       {route.fare_rule?.base_fare && (
                         <span className="text-emerald-400 font-mono font-medium hidden sm:block">
-                          ₹{route.fare_rule.base_fare} base + ₹{route.fare_rule.per_km_rate}/km
+                          ₹{route.fare_rule.base_fare} base + ₹
+                          {route.fare_rule.per_km_rate}/km
                         </span>
                       )}
 
@@ -895,8 +1008,8 @@ export default function RouteManager() {
                       <button
                         type="button"
                         onClick={(e) => {
-                          e.stopPropagation()
-                          handleEditRoute(route)
+                          e.stopPropagation();
+                          handleEditRoute(route);
                         }}
                         title="Edit route stops and fare rules in Visual Builder"
                         className="flex items-center gap-1 text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-2.5 py-1 rounded transition"
@@ -909,8 +1022,8 @@ export default function RouteManager() {
                       <button
                         type="button"
                         onClick={(e) => {
-                          e.stopPropagation()
-                          handleDeleteRoute(e, route)
+                          e.stopPropagation();
+                          handleDeleteRoute(e, route);
                         }}
                         title="Permanently delete route from database"
                         className="flex items-center gap-1 text-[11px] font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-2.5 py-1 rounded transition"
@@ -942,9 +1055,13 @@ export default function RouteManager() {
                           key={s.stop_id}
                           className="grid grid-cols-5 items-center text-xs py-1.5 hover:bg-slate-800/60 rounded px-1 transition"
                         >
-                          <span className="text-slate-500 font-mono">#{s.sequence}</span>
+                          <span className="text-slate-500 font-mono">
+                            #{s.sequence}
+                          </span>
                           <div className="col-span-2">
-                            <span className="text-white font-medium">{s.stop_name}</span>
+                            <span className="text-white font-medium">
+                              {s.stop_name}
+                            </span>
                             <span className="text-slate-500 text-[10px] ml-1.5 font-mono">
                               ({s.stop_id})
                             </span>
@@ -960,12 +1077,11 @@ export default function RouteManager() {
                     </div>
                   )}
                 </Card>
-              )
+              );
             })
           )}
         </div>
       )}
-
     </div>
-  )
+  );
 }

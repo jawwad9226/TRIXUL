@@ -106,7 +106,9 @@ apiClient.interceptors.request.use(
   async (config) => {
     if (!API_URL) {
       return Promise.reject(
-        new Error("Missing API_BASE_URL. Set API_BASE_URL (or EXPO_PUBLIC_API_BASE_URL) in ETM-Interface/.env.")
+        new Error(
+          "Missing API_BASE_URL. Set API_BASE_URL (or EXPO_PUBLIC_API_BASE_URL) in ETM-Interface/.env.",
+        ),
       );
     }
     try {

@@ -1,7 +1,14 @@
 // File: src/components/TicketTile.js
 // Purpose: Formats one saved ticket into a readable history card with reprint capabilities.
 import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { colors, radii, spacing } from "../constants/theme";
@@ -18,7 +25,7 @@ export const TicketTile = ({ ticket, onReprint }) => {
     } else {
       Alert.alert(
         "Reprint Slip",
-        `Reprinting Ticket #${ticket.ticketId} for ${currency(ticket.fare)}...`
+        `Reprinting Ticket #${ticket.ticketId} for ${currency(ticket.fare)}...`,
       );
     }
   };
@@ -26,14 +33,30 @@ export const TicketTile = ({ ticket, onReprint }) => {
   const isCash = (ticket.paymentMode || "").toLowerCase() === "cash";
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+      ]}
+    >
       <View style={styles.topRow}>
         <View>
-          <Text style={[styles.id, { color: theme.text }]}>#{ticket.ticketId}</Text>
-          <Text style={[styles.time, { color: theme.textMuted }]}>{timeLabel(ticket.timestamp)}</Text>
+          <Text style={[styles.id, { color: theme.text }]}>
+            #{ticket.ticketId}
+          </Text>
+          <Text style={[styles.time, { color: theme.textMuted }]}>
+            {timeLabel(ticket.timestamp)}
+          </Text>
         </View>
-        <View style={[styles.payBadge, isCash ? styles.cashBadge : styles.upiBadge]}>
-          <Text style={[styles.payBadgeText, isCash ? styles.cashBadgeText : styles.upiBadgeText]}>
+        <View
+          style={[styles.payBadge, isCash ? styles.cashBadge : styles.upiBadge]}
+        >
+          <Text
+            style={[
+              styles.payBadgeText,
+              isCash ? styles.cashBadgeText : styles.upiBadgeText,
+            ]}
+          >
             {isCash ? "CASH" : "UPI"}
           </Text>
         </View>
@@ -43,15 +66,22 @@ export const TicketTile = ({ ticket, onReprint }) => {
 
       <View style={styles.routeRow}>
         <MaterialCommunityIcons name="bus" size={18} color={theme.primary} />
-        <Text style={[styles.routeText, { color: theme.text }]} numberOfLines={1}>
+        <Text
+          style={[styles.routeText, { color: theme.text }]}
+          numberOfLines={1}
+        >
           {ticket.boardingStop} → {ticket.destinationStop}
         </Text>
       </View>
 
       <View style={styles.bottomRow}>
         <View>
-          <Text style={[styles.fareLabel, { color: theme.textMuted }]}>Total Fare</Text>
-          <Text style={[styles.fareVal, { color: theme.text }]}>{currency(ticket.fare)}</Text>
+          <Text style={[styles.fareLabel, { color: theme.textMuted }]}>
+            Total Fare
+          </Text>
+          <Text style={[styles.fareVal, { color: theme.text }]}>
+            {currency(ticket.fare)}
+          </Text>
         </View>
 
         <Pressable
@@ -63,8 +93,14 @@ export const TicketTile = ({ ticket, onReprint }) => {
           ]}
           hitSlop={6}
         >
-          <MaterialCommunityIcons name="printer-outline" size={16} color={theme.primary} />
-          <Text style={[styles.reprintText, { color: theme.primary }]}>Reprint Slip</Text>
+          <MaterialCommunityIcons
+            name="printer-outline"
+            size={16}
+            color={theme.primary}
+          />
+          <Text style={[styles.reprintText, { color: theme.primary }]}>
+            Reprint Slip
+          </Text>
         </Pressable>
       </View>
     </View>

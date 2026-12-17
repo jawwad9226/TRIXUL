@@ -26,5 +26,6 @@ const busSlice = createSlice({
   },
 });
 
-export const { setBusStatus, setBusLoading, setBusError, setActiveBuses } = busSlice.actions;
+export const { setBusStatus, setBusLoading, setBusError, setActiveBuses } =
+  busSlice.actions;
 export default busSlice.reducer;

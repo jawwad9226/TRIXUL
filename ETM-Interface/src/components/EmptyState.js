@@ -14,7 +14,9 @@ export const EmptyState = ({ title, subtitle }) => {
   return (
     <View style={styles.wrap}>
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-      <Text style={[styles.subtitle, { color: theme.textMuted }]}>{subtitle}</Text>
+      <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+        {subtitle}
+      </Text>
     </View>
   );
 };

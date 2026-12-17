@@ -17,7 +17,7 @@
    ```env
    API_BASE_URL=http://localhost:8000
    ```
-   *(For live deployment testing, set `API_BASE_URL=https://your-app-name.onrender.com`.)*
+   _(For live deployment testing, set `API_BASE_URL=https://your-app-name.onrender.com`.)_
 3. **Run the Commuter App:**
    ```bash
    cd Swaym-Yatri
@@ -32,6 +32,7 @@
 > **STRICT BOUNDARY:** Only call `/api/v1/public/*` endpoints. **NEVER** call `/api/v1/admin/*`, `/api/v1/auth/login/`, or `/api/v1/ticketing/*` from `Swaym-Yatri/`. Public endpoints are sanitized (no conductor IDs/names, JWTs, or shift revenue).
 
 ### A. `GET /api/v1/public/stops/` (optional `?q=<search>`)
+
 ```json
 {
   "data_source": "live",
@@ -49,7 +50,9 @@
 ```
 
 ### B. `GET /api/v1/public/routes/`
+
 Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id` / `destination_stop_id`) and `?q=<search>`.
+
 ```json
 {
   "data_source": "live",
@@ -62,7 +65,16 @@ Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id`
       "stop_count": 4,
       "active_bus_count": 1,
       "stops": [
-        { "stop_id": "STP-AKL", "stop_name": "Akola Bus Stand", "name": "Akola Bus Stand", "code": "STP-AKL", "latitude": 20.7002, "longitude": 77.0022, "sequence": 1, "distance_km": 0.0 }
+        {
+          "stop_id": "STP-AKL",
+          "stop_name": "Akola Bus Stand",
+          "name": "Akola Bus Stand",
+          "code": "STP-AKL",
+          "latitude": 20.7002,
+          "longitude": 77.0022,
+          "sequence": 1,
+          "distance_km": 0.0
+        }
       ],
       "fares": [
         { "from_stop_id": "STP-AKL", "to_stop_id": "STP-SHG", "fare": "73.75" }
@@ -78,9 +90,11 @@ Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id`
   ]
 }
 ```
-*(Detail view is also available at `GET /api/v1/public/routes/<route_id>/`.)*
+
+_(Detail view is also available at `GET /api/v1/public/routes/<route_id>/`.)_
 
 ### C. `GET /api/v1/public/buses/live/` (optional `?route_id=<id>&destination_stop_id=<id>`)
+
 ```json
 {
   "data_source": "live",
@@ -109,13 +123,15 @@ Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id`
   ]
 }
 ```
+
 **Crowd-Sense Tiers (`crowd_status` vs 56-seat capacity):**
+
 - `LOW` (`< 36` passengers)
 - `MODERATE` (`36–45` passengers)
 - `FULL` (`46–56` passengers)
 - `OVERLOAD` (`57+` passengers)
 
-*(Stop-specific PostGIS ETA is also available at `GET /api/v1/public/buses/<bus_id>/eta/?stop_id=<stop_id>`.)*
+_(Stop-specific PostGIS ETA is also available at `GET /api/v1/public/buses/<bus_id>/eta/?stop_id=<stop_id>`.)_
 
 ---
 

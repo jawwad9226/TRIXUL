@@ -27,7 +27,7 @@ export const SplashScreen = ({ navigation }) => {
         const cachedRoute = await storage.loadRouteData(null);
 
         // Add a slight artificial delay for the animation to play
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise((resolve) => setTimeout(resolve, 2000));
 
         if (!mounted) return;
 
@@ -36,8 +36,10 @@ export const SplashScreen = ({ navigation }) => {
           const cachedHistory = await storage.loadTicketHistory([]);
           dispatch(setProfile(cachedConductor));
           dispatch(setRoute(cachedRoute));
-          dispatch(hydrateHistory(Array.isArray(cachedHistory) ? cachedHistory : []));
-          
+          dispatch(
+            hydrateHistory(Array.isArray(cachedHistory) ? cachedHistory : []),
+          );
+
           navigation.reset({ index: 0, routes: [{ name: "Dashboard" }] });
         } else {
           setLoadingText("No active session found.");
@@ -71,9 +73,7 @@ export const SplashScreen = ({ navigation }) => {
           Electronic Ticket Machine for smart public transport operations
         </Text>
         <View style={styles.loadingRow}>
-          <Text style={styles.loadingText}>
-            {loadingText}
-          </Text>
+          <Text style={styles.loadingText}>{loadingText}</Text>
         </View>
       </View>
     </LinearGradient>

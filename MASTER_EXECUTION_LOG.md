@@ -5,6 +5,7 @@ This is the high-level, master tracking document for the entire TRIXUL platform.
 ---
 
 ## Stage 1 & 2: The ETM Node & Central Brain (Status: Code & APIs Complete — Pending Physical Android Device Field Check & `Jawwad` -> `main` Merge)
+
 The foundational data generator and database orchestrator.
 
 - [x] Lock in Django, PostgreSQL, and PostGIS 9-table schema.
@@ -21,6 +22,7 @@ The foundational data generator and database orchestrator.
 ---
 
 ## Stage 3: Admin Command Center (Status: 100% Complete)
+
 The web-based operational hub for fleet management.
 
 - [x] Scaffold React 18 Admin Dashboard and connect to Django APIs.
@@ -36,15 +38,17 @@ The web-based operational hub for fleet management.
 ---
 
 ## Stage 4: Public Passenger Platform — Swaym Yatri (Status: Delegated to Group Mate)
+
 The commuter-facing application (`Swaym-Yatri/`: **Next.js 15 + React 18 PWA** + companion **Expo SDK 58 / React Native 0.88.1** app in `Swaym-Yatri/Expo-App/`). Sanitized `/api/v1/public/*` backend boundary (`stops`, `routes`, `buses/live`, `eta`, `auth/*`) is locked and documented in `Swaym-Yatri/GROUP_MATE_HANDOFF.md`; remaining UI completion is owned by the group mate.
 
 - [x] Build sanitized read-only `/api/v1/public/*` endpoints (`stops`, `routes`, `buses/live`, `eta`) with 4-tier Crowd-Sense (`LOW`/`MODERATE`/`FULL`/`OVERLOAD`), PostGIS ETA, and concession metadata.
 - [x] Scaffold Next.js 15 + React 18 PWA (`Swaym-Yatri/`) and companion Expo SDK 58 client (`Swaym-Yatri/Expo-App/`) wired to `/api/v1/public/*`.
-- [ ] Remaining commuter features (live map tracking, Dynamic ETA UI, 4-tier Crowdedness badge, Digital Boarding Pass QR, Lost & Found) — *owned by group mate (see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`)*.
+- [ ] Remaining commuter features (live map tracking, Dynamic ETA UI, 4-tier Crowdedness badge, Digital Boarding Pass QR, Lost & Found) — _owned by group mate (see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`)_.
 
 ---
 
 ## Stage 5: AI & Predictive Optimization (Next Goal — Primary Track)
+
 The intelligence layer training on PostgreSQL ticket and telemetry logs.
 
 - [ ] Train Demand Forecasting models (e.g., XGBoost, Pandas) to predict specific route overflows 24–48 hours in advance.
@@ -56,6 +60,7 @@ The intelligence layer training on PostgreSQL ticket and telemetry logs.
 ---
 
 ## Stage 6: Cloud Production & Hardware Integration
+
 Moving from local development to real-world highway deployment.
 
 - [ ] Migrate the Django and PostGIS database from localhost to a production cloud provider (AWS EC2 + RDS, or Render).
@@ -66,6 +71,7 @@ Moving from local development to real-world highway deployment.
 ---
 
 ## Academic Publishing Track (Parallel Goal)
+
 Filing research papers to scientifically validate the TRIXUL engineering.
 
 - [ ] Finalize the selection of 4 master research topics (2 for AI/Data, 2 for Systems/Security) with the project guide.

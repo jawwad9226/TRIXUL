@@ -1,6 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-
 const initialState = {
   profile: null, // { emp_id, name, role }
   loading: false,
@@ -16,7 +15,8 @@ const conductorSlice = createSlice({
     },
     updateBusAssignment(state, action) {
       if (state.profile) {
-        if (action.payload.busNumber) state.profile.busNumber = action.payload.busNumber;
+        if (action.payload.busNumber)
+          state.profile.busNumber = action.payload.busNumber;
         if (action.payload.busId) state.profile.busId = action.payload.busId;
       }
     },
@@ -28,5 +28,6 @@ const conductorSlice = createSlice({
   },
 });
 
-export const { setProfile, updateBusAssignment, setSyncStatus } = conductorSlice.actions;
+export const { setProfile, updateBusAssignment, setSyncStatus } =
+  conductorSlice.actions;
 export default conductorSlice.reducer;

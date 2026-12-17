@@ -32,10 +32,11 @@ export const getStopPrice = (route, boardingStop, destinationStop) => {
 
   const stops = route.stops || [];
   const bStop = stops.find(
-    (s) => (s.id || s.stop_id) === boardingStop || s.name === boardingStop
+    (s) => (s.id || s.stop_id) === boardingStop || s.name === boardingStop,
   );
   const dStop = stops.find(
-    (s) => (s.id || s.stop_id) === destinationStop || s.name === destinationStop
+    (s) =>
+      (s.id || s.stop_id) === destinationStop || s.name === destinationStop,
   );
 
   const bName = bStop?.name || boardingStop;
@@ -56,7 +57,10 @@ export const getStopPrice = (route, boardingStop, destinationStop) => {
     const reverseToMatches =
       item.to === bName || item.to === bId || item.to_stop_id === bId;
 
-    if ((fromMatches && toMatches) || (reverseFromMatches && reverseToMatches)) {
+    if (
+      (fromMatches && toMatches) ||
+      (reverseFromMatches && reverseToMatches)
+    ) {
       return Number(item.price) || 0;
     }
   }
@@ -77,12 +81,20 @@ export const getStopPrice = (route, boardingStop, destinationStop) => {
 };
 
 export const calculateFare = (route, boardingStop, destinationStop, counts) => {
-  const safeCounts = counts || { women: 0, seniors: 0, children: 0, adultMale: 0 };
+  const safeCounts = counts || {
+    women: 0,
+    seniors: 0,
+    children: 0,
+    adultMale: 0,
+  };
   const boarding = route?.stops?.find(
-    (stop) => (stop.id || stop.stop_id) === boardingStop || stop.name === boardingStop
+    (stop) =>
+      (stop.id || stop.stop_id) === boardingStop || stop.name === boardingStop,
   );
   const destination = route?.stops?.find(
-    (stop) => (stop.id || stop.stop_id) === destinationStop || stop.name === destinationStop
+    (stop) =>
+      (stop.id || stop.stop_id) === destinationStop ||
+      stop.name === destinationStop,
   );
 
   if (!boarding || !destination) {
@@ -117,10 +129,14 @@ export const calculateFare = (route, boardingStop, destinationStop, counts) => {
   const childDiscountPer = activeYojnas.childConcession ? 0.5 : 0;
 
   const womenDiscount = (safeCounts.women || 0) * baseFare * womenDiscountPer;
-  const seniorDiscount = (safeCounts.seniors || 0) * baseFare * seniorDiscountPer;
-  const childDiscount = (safeCounts.children || 0) * baseFare * childDiscountPer;
+  const seniorDiscount =
+    (safeCounts.seniors || 0) * baseFare * seniorDiscountPer;
+  const childDiscount =
+    (safeCounts.children || 0) * baseFare * childDiscountPer;
 
-  const totalDiscount = Math.round(womenDiscount + seniorDiscount + childDiscount);
+  const totalDiscount = Math.round(
+    womenDiscount + seniorDiscount + childDiscount,
+  );
   const subtotal = Math.round(baseFare * passengerCount);
   const finalAmount = Math.max(subtotal - totalDiscount, 0);
 

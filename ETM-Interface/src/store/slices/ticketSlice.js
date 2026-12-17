@@ -29,7 +29,10 @@ export const verifyOnlinePayment = createAsyncThunk(
   async (amount) => {
     // In a real app this would call a payment gateway.
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    return { status: amount > 0 ? "success" : "failed", referenceId: `PAY-${Date.now()}` };
+    return {
+      status: amount > 0 ? "success" : "failed",
+      referenceId: `PAY-${Date.now()}`,
+    };
   },
 );
 
@@ -49,10 +52,11 @@ export const submitBooking = createAsyncThunk(
     );
 
     const bStop = route?.stops?.find(
-      (s) => (s.id || s.stop_id) === boardingStop || s.name === boardingStop
+      (s) => (s.id || s.stop_id) === boardingStop || s.name === boardingStop,
     );
     const dStop = route?.stops?.find(
-      (s) => (s.id || s.stop_id) === destinationStop || s.name === destinationStop
+      (s) =>
+        (s.id || s.stop_id) === destinationStop || s.name === destinationStop,
     );
 
     const ticket = {

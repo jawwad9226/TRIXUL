@@ -3,7 +3,14 @@
 // Imports: animation primitives, icon set, and theme colors.
 // Behavior: Runs a looped animation until the splash flow ends.
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, Text, View, Platform } from "react-native";
+import {
+  Animated,
+  Easing,
+  StyleSheet,
+  Text,
+  View,
+  Platform,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { colors } from "../constants/theme";
@@ -11,7 +18,7 @@ import { colors } from "../constants/theme";
 export const BusAnimation = () => {
   const slide = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0.75)).current;
-  const isWeb = Platform.OS === 'web';
+  const isWeb = Platform.OS === "web";
 
   useEffect(() => {
     Animated.loop(

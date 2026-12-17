@@ -67,20 +67,23 @@ export const TicketBookingScreen = () => {
     // Default boarding/destination stops when empty or when switching routes
     if (stops.length > 0) {
       const hasValidBoarding = stops.some(
-        (s) => (s.stop_id || s.id) === draft.boardingStop
+        (s) => (s.stop_id || s.id) === draft.boardingStop,
       );
       if (!hasValidBoarding) {
-        dispatch(updateDraft({ boardingStop: stops[0].stop_id || stops[0].id }));
+        dispatch(
+          updateDraft({ boardingStop: stops[0].stop_id || stops[0].id }),
+        );
       }
       if (stops.length > 1) {
         const hasValidDest = stops.some(
-          (s) => (s.stop_id || s.id) === draft.destinationStop
+          (s) => (s.stop_id || s.id) === draft.destinationStop,
         );
         if (!draft.destinationStop && !hasValidDest) {
           dispatch(
             updateDraft({
-              destinationStop: stops[stops.length - 1].stop_id || stops[stops.length - 1].id,
-            })
+              destinationStop:
+                stops[stops.length - 1].stop_id || stops[stops.length - 1].id,
+            }),
           );
         }
       }
@@ -102,18 +105,31 @@ export const TicketBookingScreen = () => {
   const currentStopIndex = Math.max(
     0,
     stops.findIndex(
-      (s) => (s.stop_id || s.id) === draft.boardingStop || s.name === draft.boardingStop
-    )
+      (s) =>
+        (s.stop_id || s.id) === draft.boardingStop ||
+        s.name === draft.boardingStop,
+    ),
   );
 
   const prevStop = currentStopIndex > 0 ? stops[currentStopIndex - 1] : null;
   const currentStop = stops[currentStopIndex] || stops[0];
-  const nextStop = currentStopIndex < stops.length - 1 ? stops[currentStopIndex + 1] : null;
+  const nextStop =
+    currentStopIndex < stops.length - 1 ? stops[currentStopIndex + 1] : null;
 
   const quickStops = [
-    prevStop && { key: "prev", stop: prevStop, icon: "chevron-double-left", tag: "Prev" },
+    prevStop && {
+      key: "prev",
+      stop: prevStop,
+      icon: "chevron-double-left",
+      tag: "Prev",
+    },
     { key: "curr", stop: currentStop, icon: "crosshairs-gps", tag: "GPS" },
-    nextStop && { key: "next", stop: nextStop, icon: "chevron-double-right", tag: "Next" },
+    nextStop && {
+      key: "next",
+      stop: nextStop,
+      icon: "chevron-double-right",
+      tag: "Next",
+    },
   ].filter(Boolean);
 
   const passengerCounters = [
@@ -148,7 +164,7 @@ export const TicketBookingScreen = () => {
     route,
     draft.boardingStop,
     draft.destinationStop,
-    draft.passengerCounts
+    draft.passengerCounts,
   );
   const total = totalPassengers(draft.passengerCounts);
   const canPrint = draft.paymentMode === "cash" || paymentStatus === "success";
@@ -168,7 +184,10 @@ export const TicketBookingScreen = () => {
       return;
     }
     if (!draft.boardingStop || !draft.destinationStop) {
-      Alert.alert("Missing Stops", "Please select boarding and destination stops.");
+      Alert.alert(
+        "Missing Stops",
+        "Please select boarding and destination stops.",
+      );
       return;
     }
 
@@ -206,9 +225,13 @@ export const TicketBookingScreen = () => {
       }
 
       await dispatch(submitBooking({ ticket_id: ticketId })).unwrap();
-      
-      const boardingStopObj = stops.find((s) => (s.stop_id || s.id) === draft.boardingStop);
-      const destStopObj = stops.find((s) => (s.stop_id || s.id) === draft.destinationStop);
+
+      const boardingStopObj = stops.find(
+        (s) => (s.stop_id || s.id) === draft.boardingStop,
+      );
+      const destStopObj = stops.find(
+        (s) => (s.stop_id || s.id) === draft.destinationStop,
+      );
 
       setPrintedTicketSlip({
         ticket_id: ticketId,
@@ -228,7 +251,7 @@ export const TicketBookingScreen = () => {
     } catch (error) {
       Alert.alert(
         "Booking failed",
-        error instanceof Error ? error.message : "Unknown booking error"
+        error instanceof Error ? error.message : "Unknown booking error",
       );
     } finally {
       setIsIssuing(false);
@@ -245,7 +268,9 @@ export const TicketBookingScreen = () => {
     <Screen showBack backTitle="Dashboard">
       {/* Screen Title */}
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]}>Ticket Booking</Text>
+        <Text style={[styles.title, { color: theme.text }]}>
+          Ticket Booking
+        </Text>
         <StatusBadge
           label={draft.paymentMode.toUpperCase()}
           tone={draft.paymentMode === "cash" ? "info" : "success"}
@@ -253,8 +278,15 @@ export const TicketBookingScreen = () => {
       </View>
 
       {/* Origin Stop Section with Smart Chips */}
-      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>1. Boarding From</Text>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          1. Boarding From
+        </Text>
 
         {/* Quick Chips Row */}
         <View style={styles.chipRow}>
@@ -267,9 +299,14 @@ export const TicketBookingScreen = () => {
                 onPress={() => dispatch(updateDraft({ boardingStop: stopId }))}
                 style={[
                   styles.quickChip,
-                  { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+                  {
+                    backgroundColor: theme.surfaceAlt,
+                    borderColor: theme.border,
+                  },
                   isActive && {
-                    backgroundColor: isDark ? "#183255" : colors.light.primarySoft,
+                    backgroundColor: isDark
+                      ? "#183255"
+                      : colors.light.primarySoft,
                     borderColor: theme.primary,
                   },
                 ]}
@@ -303,13 +340,22 @@ export const TicketBookingScreen = () => {
             label: `Stop #${idx + 1}: ${stop.name}`,
             value: stop.stop_id || stop.id,
           }))}
-          onValueChange={(value) => dispatch(updateDraft({ boardingStop: value }))}
+          onValueChange={(value) =>
+            dispatch(updateDraft({ boardingStop: value }))
+          }
         />
       </View>
 
       {/* Destination Stop Section */}
-      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>2. Destination To</Text>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          2. Destination To
+        </Text>
         <SelectField
           title="Destination To"
           value={draft.destinationStop}
@@ -318,14 +364,26 @@ export const TicketBookingScreen = () => {
             label: `Stop #${idx + 1}: ${stop.name}`,
             value: stop.stop_id || stop.id,
           }))}
-          onValueChange={(value) => dispatch(updateDraft({ destinationStop: value }))}
+          onValueChange={(value) =>
+            dispatch(updateDraft({ destinationStop: value }))
+          }
         />
       </View>
 
       {/* Passenger Count Section with Compact 2x2 Grid Steppers */}
-      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
         <View style={styles.passengerHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              { color: theme.text, marginBottom: 0 },
+            ]}
+          >
             3. Passenger Counts
           </Text>
           <Text
@@ -347,16 +405,29 @@ export const TicketBookingScreen = () => {
               key={item.key}
               style={[
                 styles.counterCell,
-                { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+                {
+                  backgroundColor: theme.surfaceAlt,
+                  borderColor: theme.border,
+                },
               ]}
             >
               <View style={styles.counterCellHeader}>
-                <Text style={[styles.stepperTitle, { color: theme.text }]} numberOfLines={1}>
+                <Text
+                  style={[styles.stepperTitle, { color: theme.text }]}
+                  numberOfLines={1}
+                >
                   {item.label}
                 </Text>
                 {item.badge ? (
-                  <View style={[styles.schemeTag, { backgroundColor: item.badgeBg }]}>
-                    <Text style={[styles.schemeTagText, { color: item.badgeColor }]}>
+                  <View
+                    style={[
+                      styles.schemeTag,
+                      { backgroundColor: item.badgeBg },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.schemeTagText, { color: item.badgeColor }]}
+                    >
                       {item.badge}
                     </Text>
                   </View>
@@ -374,7 +445,11 @@ export const TicketBookingScreen = () => {
                   style={styles.stepperBtn}
                   hitSlop={6}
                 >
-                  <MaterialCommunityIcons name="minus" size={18} color={theme.text} />
+                  <MaterialCommunityIcons
+                    name="minus"
+                    size={18}
+                    color={theme.text}
+                  />
                 </Pressable>
                 <View
                   style={[
@@ -394,7 +469,11 @@ export const TicketBookingScreen = () => {
                   style={styles.stepperBtn}
                   hitSlop={6}
                 >
-                  <MaterialCommunityIcons name="plus" size={18} color={theme.text} />
+                  <MaterialCommunityIcons
+                    name="plus"
+                    size={18}
+                    color={theme.text}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -403,8 +482,15 @@ export const TicketBookingScreen = () => {
       </View>
 
       {/* Payment Mode Selection */}
-      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>4. Payment Mode</Text>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          4. Payment Mode
+        </Text>
         <View style={styles.paymentRow}>
           <Pressable
             onPress={() => dispatch(setPaymentMode("cash"))}
@@ -456,11 +542,24 @@ export const TicketBookingScreen = () => {
         </View>
 
         {draft.paymentMode === "online" && (
-          <View style={[styles.onlinePayBox, { backgroundColor: scheme === "dark" ? "#10233b" : "#eef4ff" }]}>
-            <Text style={[styles.onlinePayTitle, { color: theme.text }]}>UPI Payment Verification</Text>
-            <Text style={[styles.onlinePayAmount, { color: theme.primary }]}>{currency(paymentAmount)}</Text>
+          <View
+            style={[
+              styles.onlinePayBox,
+              { backgroundColor: scheme === "dark" ? "#10233b" : "#eef4ff" },
+            ]}
+          >
+            <Text style={[styles.onlinePayTitle, { color: theme.text }]}>
+              UPI Payment Verification
+            </Text>
+            <Text style={[styles.onlinePayAmount, { color: theme.primary }]}>
+              {currency(paymentAmount)}
+            </Text>
             <PrimaryButton
-              title={paymentStatus === "success" ? "✓ Payment Confirmed" : "Verify UPI Received"}
+              title={
+                paymentStatus === "success"
+                  ? "✓ Payment Confirmed"
+                  : "Verify UPI Received"
+              }
               tone={paymentStatus === "success" ? "success" : "primary"}
               onPress={startOnlinePayment}
               loading={paymentStatus === "pending"}
@@ -473,7 +572,9 @@ export const TicketBookingScreen = () => {
       <View style={styles.fareSummaryCard}>
         <View style={styles.fareSummaryRow}>
           <Text style={styles.fareSummaryLabel}>Journey:</Text>
-          <Text style={styles.fareSummaryVal}>{fare.stopLabel || "Select Stops"}</Text>
+          <Text style={styles.fareSummaryVal}>
+            {fare.stopLabel || "Select Stops"}
+          </Text>
         </View>
         <View style={styles.fareSummaryRow}>
           <Text style={styles.fareSummaryLabel}>Base Rate / Passenger:</Text>
@@ -491,7 +592,9 @@ export const TicketBookingScreen = () => {
         )}
         <View style={[styles.fareSummaryRow, styles.finalFareRow]}>
           <Text style={styles.finalFareLabel}>Total Fare to Collect:</Text>
-          <Text style={styles.finalFareAmount}>{currency(fare.finalAmount)}</Text>
+          <Text style={styles.finalFareAmount}>
+            {currency(fare.finalAmount)}
+          </Text>
         </View>
       </View>
 
@@ -499,7 +602,11 @@ export const TicketBookingScreen = () => {
       <View style={styles.actionRow}>
         <View style={{ flex: 2 }}>
           <PrimaryButton
-            title={isIssuing ? "Printing..." : `Print Ticket • ${currency(fare.finalAmount)}`}
+            title={
+              isIssuing
+                ? "Printing..."
+                : `Print Ticket • ${currency(fare.finalAmount)}`
+            }
             onPress={printTicket}
             loading={isIssuing}
             disabled={!canPrint || total === 0}

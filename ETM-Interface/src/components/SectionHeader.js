@@ -3,7 +3,13 @@
 // Imports: theme colors and spacing.
 // Behavior: Optional action text gives screens a shared header interaction.
 import React from "react";
-import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from "react-native";
 
 import { colors, spacing } from "../constants/theme";
 
@@ -11,10 +17,14 @@ export const SectionHeader = ({ title, actionLabel, onAction }) => {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   return (
     <View style={styles.row}>
-      <Text style={[styles.title, { color: colors[scheme].text }]}>{title}</Text>
+      <Text style={[styles.title, { color: colors[scheme].text }]}>
+        {title}
+      </Text>
       {actionLabel ? (
         <Pressable onPress={onAction}>
-          <Text style={[styles.action, { color: colors[scheme].primary }]}>{actionLabel}</Text>
+          <Text style={[styles.action, { color: colors[scheme].primary }]}>
+            {actionLabel}
+          </Text>
         </Pressable>
       ) : null}
     </View>

@@ -2,28 +2,30 @@
  * hooks/useRevenue.js
  * Fetches revenue summary on mount and on demand.
  */
-import { useState, useEffect, useCallback } from 'react'
-import { fetchRevenue } from '../api/admin'
+import { useState, useEffect, useCallback } from "react";
+import { fetchRevenue } from "../api/admin";
 
 export function useRevenue() {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const res = await fetchRevenue()
-      setData(res.data)
-      setError(null)
+      const res = await fetchRevenue();
+      setData(res.data);
+      setError(null);
     } catch (err) {
-      setError(err.message)
+      setError(err.message);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [])
+  }, []);
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  return { data, loading, error, refresh: load }
+  return { data, loading, error, refresh: load };
 }

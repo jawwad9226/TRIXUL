@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View, Alert, Platform, useColorScheme } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  Alert,
+  Platform,
+  useColorScheme,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 
@@ -10,8 +18,15 @@ import { SectionHeader } from "../components/SectionHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { colors, radii, spacing } from "../constants/theme";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { setBusStatus, setBusLoading, setBusError } from "../store/slices/busSlice";
-import { updateBusAssignment, setProfile } from "../store/slices/conductorSlice";
+import {
+  setBusStatus,
+  setBusLoading,
+  setBusError,
+} from "../store/slices/busSlice";
+import {
+  updateBusAssignment,
+  setProfile,
+} from "../store/slices/conductorSlice";
 import { hydrateHistory } from "../store/slices/ticketSlice";
 import { sendHeartbeat, batchSyncTickets } from "../services/api";
 import { storage } from "../services/storage";
@@ -33,26 +48,14 @@ const cards = [
   {
     key: "Trip & GPS Status",
     screen: "BusStatus",
-    icon: (
-      <MaterialCommunityIcons
-        name="bus-clock"
-        size={28}
-        color="#fff"
-      />
-    ),
+    icon: <MaterialCommunityIcons name="bus-clock" size={28} color="#fff" />,
     subtitle: "Live route timeline & telemetry",
     accent: "#0f62fe",
   },
   {
     key: "Shift & Tickets",
     screen: "TicketHistory",
-    icon: (
-      <MaterialCommunityIcons
-        name="history"
-        size={28}
-        color="#fff"
-      />
-    ),
+    icon: <MaterialCommunityIcons name="history" size={28} color="#fff" />,
     subtitle: "Cash/UPI summary & reprint",
     accent: "#334155",
   },
@@ -60,11 +63,7 @@ const cards = [
     key: "Emergency Alert",
     screen: "EmergencyAlert",
     icon: (
-      <MaterialCommunityIcons
-        name="alert-octagon"
-        size={28}
-        color="#fff"
-      />
+      <MaterialCommunityIcons name="alert-octagon" size={28} color="#fff" />
     ),
     subtitle: "Breakdown & SOS incident log",
     accent: "#dc2626",
@@ -119,8 +118,12 @@ export const DashboardScreen = ({ navigation }) => {
   // Pure Live Passenger Occupancy Calculation from Real Database Records
   const bookedPassengers = history.reduce((acc, t) => {
     const c = t.passengerCounts || {};
-    const sum = (c.women || 0) + (c.seniors || 0) + (c.children || 0) + (c.adultMale || 0);
-    return acc + (sum > 0 ? sum : (t.passengerCount || 1));
+    const sum =
+      (c.women || 0) +
+      (c.seniors || 0) +
+      (c.children || 0) +
+      (c.adultMale || 0);
+    return acc + (sum > 0 ? sum : t.passengerCount || 1);
   }, 0);
   const totalCapacity = route?.capacity_total || 56;
   const currentOccupancy = bookedPassengers;
@@ -148,9 +151,12 @@ export const DashboardScreen = ({ navigation }) => {
       let spd = 38.5;
 
       try {
-        const { status: permStatus } = await Location.requestForegroundPermissionsAsync();
-        if (permStatus === 'granted') {
-          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const { status: permStatus } =
+          await Location.requestForegroundPermissionsAsync();
+        if (permStatus === "granted") {
+          const loc = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
           lat = loc.coords.latitude;
           lng = loc.coords.longitude;
           spd =
@@ -174,9 +180,10 @@ export const DashboardScreen = ({ navigation }) => {
       setIsOnline(true);
 
       // Check if Admin closed shift from depot
-      if (response?.shift_status === 'Completed') {
-        const msg = "This shift has been completed by the depot dispatcher. Please re-link or start your next shift.";
-        if (Platform.OS === 'web') {
+      if (response?.shift_status === "Completed") {
+        const msg =
+          "This shift has been completed by the depot dispatcher. Please re-link or start your next shift.";
+        if (Platform.OS === "web") {
           window.alert(`Shift Closed\n\n${msg}`);
         } else {
           Alert.alert("Shift Closed", msg);
@@ -194,28 +201,42 @@ export const DashboardScreen = ({ navigation }) => {
 
       // Mid-Shift Bus Swap Detection
       if (response?.bus_number && response.bus_number !== profile?.busNumber) {
-        dispatch(updateBusAssignment({
-          busNumber: response.bus_number,
-          busId: response.bus_id
-        }));
+        dispatch(
+          updateBusAssignment({
+            busNumber: response.bus_number,
+            busId: response.bus_id,
+          }),
+        );
       }
 
-      dispatch(setBusStatus({
-        current_stop: response?.current_stop || route?.stops?.[0]?.name || "Akola Bus Stand",
-        next_stop: response?.next_stop || route?.stops?.[1]?.name || "Shegaon",
-        eta_minutes: response?.eta_minutes || 8,
-        condition: response?.condition || "Moving (Clear)",
-        speed: payload.speed,
-      }));
+      dispatch(
+        setBusStatus({
+          current_stop:
+            response?.current_stop ||
+            route?.stops?.[0]?.name ||
+            "Akola Bus Stand",
+          next_stop:
+            response?.next_stop || route?.stops?.[1]?.name || "Shegaon",
+          eta_minutes: response?.eta_minutes || 8,
+          condition: response?.condition || "Moving (Clear)",
+          speed: payload.speed,
+        }),
+      );
 
       if (manual) {
-        Alert.alert("Telemetry Synced", `Live GPS reported to dispatch. Bus: ${response?.bus_number || profile?.busNumber || "Active"}`);
+        Alert.alert(
+          "Telemetry Synced",
+          `Live GPS reported to dispatch. Bus: ${response?.bus_number || profile?.busNumber || "Active"}`,
+        );
       }
     } catch (error) {
       setIsOnline(false);
       dispatch(setBusError(error.message));
       if (manual) {
-        Alert.alert("Telemetry Notice", "GPS saved locally. Dispatch sync will retry when online.");
+        Alert.alert(
+          "Telemetry Notice",
+          "GPS saved locally. Dispatch sync will retry when online.",
+        );
       }
     } finally {
       if (manual) dispatch(setBusLoading(false));
@@ -249,7 +270,11 @@ export const DashboardScreen = ({ navigation }) => {
     };
 
     if (Platform.OS === "web") {
-      if (window.confirm("End Shift / Re-link\n\nDo you want to end your current duty shift and return to Initializer?")) {
+      if (
+        window.confirm(
+          "End Shift / Re-link\n\nDo you want to end your current duty shift and return to Initializer?",
+        )
+      ) {
         doEnd();
       }
     } else {
@@ -263,7 +288,7 @@ export const DashboardScreen = ({ navigation }) => {
             style: "destructive",
             onPress: doEnd,
           },
-        ]
+        ],
       );
     }
   };
@@ -277,28 +302,78 @@ export const DashboardScreen = ({ navigation }) => {
     <Screen>
       {loading ? (
         <>
-          <View style={[styles.hero, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }, styles.skeletonBox]} />
+          <View
+            style={[
+              styles.hero,
+              { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+              styles.skeletonBox,
+            ]}
+          />
           <View style={styles.metricsRow}>
-            <View style={[styles.skeletonPill, { backgroundColor: theme.surfaceAlt }]} />
-            <View style={[styles.skeletonPill, { backgroundColor: theme.surfaceAlt }]} />
-            <View style={[styles.skeletonPill, { backgroundColor: theme.surfaceAlt }]} />
+            <View
+              style={[
+                styles.skeletonPill,
+                { backgroundColor: theme.surfaceAlt },
+              ]}
+            />
+            <View
+              style={[
+                styles.skeletonPill,
+                { backgroundColor: theme.surfaceAlt },
+              ]}
+            />
+            <View
+              style={[
+                styles.skeletonPill,
+                { backgroundColor: theme.surfaceAlt },
+              ]}
+            />
           </View>
           <SectionHeader title="Operations" />
           <View style={styles.cardGrid}>
             <View style={styles.cardRow}>
-              <View style={[styles.skeletonCard, { backgroundColor: theme.surfaceAlt }, styles.cardCell]} />
-              <View style={[styles.skeletonCard, { backgroundColor: theme.surfaceAlt }, styles.cardCell]} />
+              <View
+                style={[
+                  styles.skeletonCard,
+                  { backgroundColor: theme.surfaceAlt },
+                  styles.cardCell,
+                ]}
+              />
+              <View
+                style={[
+                  styles.skeletonCard,
+                  { backgroundColor: theme.surfaceAlt },
+                  styles.cardCell,
+                ]}
+              />
             </View>
             <View style={styles.cardRow}>
-              <View style={[styles.skeletonCard, { backgroundColor: theme.surfaceAlt }, styles.cardCell]} />
-              <View style={[styles.skeletonCard, { backgroundColor: theme.surfaceAlt }, styles.cardCell]} />
+              <View
+                style={[
+                  styles.skeletonCard,
+                  { backgroundColor: theme.surfaceAlt },
+                  styles.cardCell,
+                ]}
+              />
+              <View
+                style={[
+                  styles.skeletonCard,
+                  { backgroundColor: theme.surfaceAlt },
+                  styles.cardCell,
+                ]}
+              />
             </View>
           </View>
         </>
       ) : (
         <>
           {/* Header Card */}
-          <View style={[styles.hero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View
+            style={[
+              styles.hero,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
             <View style={{ flex: 1, paddingRight: spacing.md }}>
               <Text style={[styles.title, { color: theme.text }]}>
                 {profile?.conductorName || "Active Conductor"}
@@ -307,7 +382,8 @@ export const DashboardScreen = ({ navigation }) => {
                 {route?.route_name || "Route In Transit"}
               </Text>
               <Text style={[styles.shiftTag, { color: theme.textMuted }]}>
-                Bus: {profile?.busNumber || route?.busNumber || "Standby"} • Shift: {profile?.shiftId || "Active"}
+                Bus: {profile?.busNumber || route?.busNumber || "Standby"} •
+                Shift: {profile?.shiftId || "Active"}
               </Text>
             </View>
             <View style={styles.headerRight}>
@@ -317,7 +393,10 @@ export const DashboardScreen = ({ navigation }) => {
               />
               <Pressable
                 onPress={() => navigation.navigate("Updates")}
-                style={[styles.bellButton, { backgroundColor: theme.surfaceAlt }]}
+                style={[
+                  styles.bellButton,
+                  { backgroundColor: theme.surfaceAlt },
+                ]}
                 hitSlop={8}
               >
                 <MaterialCommunityIcons
@@ -338,7 +417,9 @@ export const DashboardScreen = ({ navigation }) => {
             />
             <MetricPill
               label="Next Stop"
-              value={status?.next_stop ?? (route?.stops?.[1]?.name || "Shegaon")}
+              value={
+                status?.next_stop ?? (route?.stops?.[1]?.name || "Shegaon")
+              }
               tone="primary"
             />
             <MetricPill
@@ -379,7 +460,10 @@ export const DashboardScreen = ({ navigation }) => {
               style={[
                 styles.bottomBtn,
                 styles.syncBtn,
-                { backgroundColor: theme.primarySoft, borderColor: theme.primary }
+                {
+                  backgroundColor: theme.primarySoft,
+                  borderColor: theme.primary,
+                },
               ]}
               disabled={loadingBus}
             >
@@ -401,7 +485,7 @@ export const DashboardScreen = ({ navigation }) => {
                 {
                   backgroundColor: scheme === "dark" ? "#2a1215" : "#fff1f2",
                   borderColor: "#ef4444",
-                }
+                },
               ]}
             >
               <MaterialCommunityIcons

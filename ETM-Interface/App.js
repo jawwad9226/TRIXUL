@@ -30,7 +30,11 @@ export default function App() {
   React.useEffect(() => {
     if (Platform.OS === "web" && typeof window !== "undefined") {
       const handleFocusIn = () => {
-        if (document.activeElement?.closest?.('[aria-hidden="true"], [style*="display: none"]')) {
+        if (
+          document.activeElement?.closest?.(
+            '[aria-hidden="true"], [style*="display: none"]',
+          )
+        ) {
           document.activeElement.blur?.();
         }
       };
@@ -57,7 +61,10 @@ export default function App() {
             }}
             onStateChange={() => {
               if (Platform.OS === "web" && typeof document !== "undefined") {
-                if (document.activeElement && document.activeElement !== document.body) {
+                if (
+                  document.activeElement &&
+                  document.activeElement !== document.body
+                ) {
                   document.activeElement.blur?.();
                 }
               }

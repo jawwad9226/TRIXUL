@@ -15,7 +15,9 @@ function isLocalDevelopmentHost(hostname) {
 function getApiBaseUrl() {
   const configuredUrl = configuredApiBaseUrl.trim();
   if (!configuredUrl) {
-    throw new Error("Missing API_BASE_URL. Set API_BASE_URL in Swaym-Yatri/.env.");
+    throw new Error(
+      "Missing API_BASE_URL. Set API_BASE_URL in Swaym-Yatri/.env.",
+    );
   }
   const url = new URL(configuredUrl);
   if (

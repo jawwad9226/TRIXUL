@@ -20,7 +20,7 @@ const updateSlice = createSlice({
         item.unread = false;
       }
     },
-  }
+  },
 });
 
 export const { setUpdates, markUpdateComplete } = updateSlice.actions;

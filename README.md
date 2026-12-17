@@ -1,16 +1,18 @@
 <div align="center">
   <img src="Presentation/Trixul.jpeg" alt="TRIXUL Platform Logo" width="460" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); margin-bottom: 16px;" />
 
-  # TRIXUL
-  ### Next-Gen Intelligent Transit & Fleet Orchestration Platform
+# TRIXUL
 
-  [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
-  [![Django](https://img.shields.io/badge/Django-4.2-green.svg?logo=django&logoColor=white)](https://www.djangoproject.com/)
-  [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-336791.svg?logo=postgresql&logoColor=white)](https://postgis.net/)
-  [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
-  [![React Native](https://img.shields.io/badge/React_Native-Expo_54-000020.svg?logo=expo&logoColor=white)](https://expo.dev/)
-  [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC.svg?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-  [![Status](https://img.shields.io/badge/Stages_1--3-100%25_Complete-success.svg)](#-platform-roadmap)
+### Next-Gen Intelligent Transit & Fleet Orchestration Platform
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![Django](https://img.shields.io/badge/Django-4.2-green.svg?logo=django&logoColor=white)](https://www.djangoproject.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-336791.svg?logo=postgresql&logoColor=white)](https://postgis.net/)
+[![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
+[![React Native](https://img.shields.io/badge/React_Native-Expo_54-000020.svg?logo=expo&logoColor=white)](https://expo.dev/)
+[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC.svg?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![Status](https://img.shields.io/badge/Stages_1--3-100%25_Complete-success.svg)](#-platform-roadmap)
+
 </div>
 
 ---
@@ -26,7 +28,8 @@
 
 ---
 
-##  Basic Workflow
+## Basic Workflow
+
 <div align="center">
   <img src="Presentation/workflow.png" alt="TRIXUL Platform Wrokflow" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); margin-bottom: 16px;" /> </div>
 
@@ -64,34 +67,40 @@ TRIXUL/
 ## ⚡ Core Platform Capabilities
 
 ### 1. Zero-Mock Data Integrity
+
 All analytics, financial totals, and live statuses pull from real-time PostgreSQL queries. Every ticket issued directly updates the route passenger volume, driver cash/UPI audit logs, and global command center metrics.
 
 ### 2. High-Speed PostGIS Telemetry & Dynamic ETAs
+
 Conductor terminals broadcast 10-second GPS telemetry (`latitude`, `longitude`, `speed`). The backend uses PostGIS spatial functions (`Distance()`, `ST_Distance_Sphere`) to match the bus to its route stop sequence, calculate the next stop, and compute dynamic arrival times.
 
 ### 3. Rural Dead-Zone Batch Ingestion (`POST /api/v1/sync/batch/`)
+
 When buses pass through cellular blind spots, tickets are saved to encrypted on-device storage. Once a network handshake is re-established, the ETM executes an atomic batch ingestion to sync all tickets into PostgreSQL without duplicates or data loss.
 
 ### 4. Dynamic Mid-Shift Bus Swap Protocol
+
 If a bus breaks down on the highway, depot controllers can dynamically reassign a replacement bus to the active shift via the command center. The conductor's terminal automatically updates to the new vehicle registration during the next heartbeat without resetting passenger logs or shift revenue.
 
 ### 5. Rugged "Slide to SOS" Emergency Gesture
+
 On bumpy rural roads, standard touch buttons can be triggered accidentally. The ETM incorporates a physical swipe-to-confirm slider component that requires a deliberate horizontal gesture before broadcasting an emergency alarm to depot dispatch.
 
 ### 6. Dynamic Fare Control & Concessions
+
 Depot managers can push instantaneous off-peak midday discounts (e.g., 10% off) or toggle government welfare concession rules (Mahila Sanman Yojana, Senior Citizens, Child half-fare) across the fleet in real time.
 
 ---
 
 ## 🚦 Platform Roadmap & Milestones
 
-| Stage | Focus Area | Status | Key Deliverables |
-| :---: | :--- | :---: | :--- |
-| **Stage 1 & 2** | **ETM Node & Central Brain** | 🔄 *Code Complete (Field Check Pending)* | Django/PostGIS schema, mobile-first ETM UI, 2x2 steppers, GPS heartbeat, ticket issue, offline batch ingestion, shift closure, SDK 58 hardened. |
-| **Stage 3** | **Admin Command Center** | ✅ **100% Complete** | React 18 HUD, live Leaflet radar, 45-pax route saturation alerts, 1-click surge deploy, mid-shift bus swap, incident state machine, dynamic fare control. |
-| **Stage 4** | **Public Passenger Platform** | 🤝 *In Progress (Group Mate)* | `Swaym-Yatri/` (Next.js 15 + React 18 PWA & `Expo-App` SDK 58) wired to sanitized `/api/v1/public/*` endpoints; see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`. |
-| **Stage 5** | **AI & Predictive Optimization** | 🔄 *Next Goal* | XGBoost route volume forecasting 24-48h in advance, Origin-Destination (O/D) matrix reconstruction, traffic-aware LSTM arrival models. |
-| **Stage 6** | **Cloud & Hardware Integration** | 📋 *Backlog* | Production cloud migration, ESC/POS Bluetooth thermal receipt printers, NFC/RFID contactless tap-to-pay smart card scanners. |
+|      Stage      | Focus Area                       |                  Status                  | Key Deliverables                                                                                                                                          |
+| :-------------: | :------------------------------- | :--------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stage 1 & 2** | **ETM Node & Central Brain**     | 🔄 _Code Complete (Field Check Pending)_ | Django/PostGIS schema, mobile-first ETM UI, 2x2 steppers, GPS heartbeat, ticket issue, offline batch ingestion, shift closure, SDK 58 hardened.           |
+|   **Stage 3**   | **Admin Command Center**         |           ✅ **100% Complete**           | React 18 HUD, live Leaflet radar, 45-pax route saturation alerts, 1-click surge deploy, mid-shift bus swap, incident state machine, dynamic fare control. |
+|   **Stage 4**   | **Public Passenger Platform**    |      🤝 _In Progress (Group Mate)_       | `Swaym-Yatri/` (Next.js 15 + React 18 PWA & `Expo-App` SDK 58) wired to sanitized `/api/v1/public/*` endpoints; see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`.  |
+|   **Stage 5**   | **AI & Predictive Optimization** |              🔄 _Next Goal_              | XGBoost route volume forecasting 24-48h in advance, Origin-Destination (O/D) matrix reconstruction, traffic-aware LSTM arrival models.                    |
+|   **Stage 6**   | **Cloud & Hardware Integration** |               📋 _Backlog_               | Production cloud migration, ESC/POS Bluetooth thermal receipt printers, NFC/RFID contactless tap-to-pay smart card scanners.                              |
 
 ---
 
@@ -123,6 +132,7 @@ python manage.py runserver 0.0.0.0:8000
 ```
 
 > **Run Test Suite:** Verify all 23 API endpoints anytime with:
+>
 > ```bash
 > python scripts/test_all_endpoints.py
 > ```
@@ -168,26 +178,26 @@ npm run android   # Launch on Android emulator or physical device
 
 ## 📡 API Reference Overview
 
-| Endpoint | Method | Component | Purpose |
-| :--- | :---: | :---: | :--- |
-| `/api/v1/auth/login/` | `POST` | ETM | Conductor authentication & assigned shift retrieval |
-| `/api/v1/routes/<id>/` | `GET` | ETM | Route sequence, PostGIS stops, and fare matrix initialization |
-| `/api/v1/telemetry/heartbeat/` | `POST` | ETM | 10-second GPS telemetry ping with PostGIS ETA calculation |
-| `/api/v1/ticketing/issue/` | `POST` | ETM | Issue single or group ticket to PostgreSQL |
-| `/api/v1/sync/batch/` | `POST` | ETM | Atomic batch ingestion of queued offline tickets |
-| `/api/v1/ticketing/shift/<id>/summary/` | `GET` | ETM / Admin | Live shift reconciliation (Cash vs. UPI) |
-| `/api/v1/admin/fleet/` | `GET` | Admin / ETM | Real-time vehicle positions, speed, occupancy, and AI alerts |
-| `/api/v1/admin/dispatch-options/` | `GET` | Admin | Registered conductors, buses, and routes directory |
-| `/api/v1/admin/shifts/` | `GET` / `POST` | Admin | List shifts / Dispatch new shift to wake ETM |
-| `/api/v1/admin/shifts/<id>/close/` | `POST` | Admin | Shift closure & depot reconciliation |
-| `/api/v1/admin/shifts/<id>/reassign-bus/` | `POST` | Admin | Mid-shift vehicle swap on highway breakdowns |
-| `/api/v1/admin/revenue/` | `GET` | Admin | Financial breakdown (Cash vs. UPI, route & conductor rankings) |
-| `/api/v1/admin/incidents/` | `GET` / `POST` | Admin / ETM | Incident reporting & control center alert queue |
-| `/api/v1/admin/incidents/<id>/acknowledge/` | `PATCH` | Admin | Acknowledge and silence emergency SOS alarms |
-| `/api/v1/admin/fare-controls/` | `GET` / `POST` | Admin | Dynamic tariff control & midday discount pushes |
-| `/api/v1/admin/routes/` | `GET` | Admin | Route and stop sequence index |
-| `/api/v1/admin/routes/create/` | `POST` | Admin | Visual route builder and fare rule deployer |
-| `/api/v1/admin/stops/` | `GET` / `POST` | Admin | Map-click GPS stop registration |
+| Endpoint                                    |     Method     |  Component  | Purpose                                                        |
+| :------------------------------------------ | :------------: | :---------: | :------------------------------------------------------------- |
+| `/api/v1/auth/login/`                       |     `POST`     |     ETM     | Conductor authentication & assigned shift retrieval            |
+| `/api/v1/routes/<id>/`                      |     `GET`      |     ETM     | Route sequence, PostGIS stops, and fare matrix initialization  |
+| `/api/v1/telemetry/heartbeat/`              |     `POST`     |     ETM     | 10-second GPS telemetry ping with PostGIS ETA calculation      |
+| `/api/v1/ticketing/issue/`                  |     `POST`     |     ETM     | Issue single or group ticket to PostgreSQL                     |
+| `/api/v1/sync/batch/`                       |     `POST`     |     ETM     | Atomic batch ingestion of queued offline tickets               |
+| `/api/v1/ticketing/shift/<id>/summary/`     |     `GET`      | ETM / Admin | Live shift reconciliation (Cash vs. UPI)                       |
+| `/api/v1/admin/fleet/`                      |     `GET`      | Admin / ETM | Real-time vehicle positions, speed, occupancy, and AI alerts   |
+| `/api/v1/admin/dispatch-options/`           |     `GET`      |    Admin    | Registered conductors, buses, and routes directory             |
+| `/api/v1/admin/shifts/`                     | `GET` / `POST` |    Admin    | List shifts / Dispatch new shift to wake ETM                   |
+| `/api/v1/admin/shifts/<id>/close/`          |     `POST`     |    Admin    | Shift closure & depot reconciliation                           |
+| `/api/v1/admin/shifts/<id>/reassign-bus/`   |     `POST`     |    Admin    | Mid-shift vehicle swap on highway breakdowns                   |
+| `/api/v1/admin/revenue/`                    |     `GET`      |    Admin    | Financial breakdown (Cash vs. UPI, route & conductor rankings) |
+| `/api/v1/admin/incidents/`                  | `GET` / `POST` | Admin / ETM | Incident reporting & control center alert queue                |
+| `/api/v1/admin/incidents/<id>/acknowledge/` |    `PATCH`     |    Admin    | Acknowledge and silence emergency SOS alarms                   |
+| `/api/v1/admin/fare-controls/`              | `GET` / `POST` |    Admin    | Dynamic tariff control & midday discount pushes                |
+| `/api/v1/admin/routes/`                     |     `GET`      |    Admin    | Route and stop sequence index                                  |
+| `/api/v1/admin/routes/create/`              |     `POST`     |    Admin    | Visual route builder and fare rule deployer                    |
+| `/api/v1/admin/stops/`                      | `GET` / `POST` |    Admin    | Map-click GPS stop registration                                |
 
 ---
 

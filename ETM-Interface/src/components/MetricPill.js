@@ -28,9 +28,31 @@ export const MetricPill = ({ label, value, tone = "primary" }) => {
   };
 
   return (
-    <View style={[styles.pill, { backgroundColor: map[tone] || map.primary, borderColor: borderMap[tone] || borderMap.primary }]}>
-      <Text style={[styles.value, { color: isDark ? "#f8fafc" : colors.light.text }]}>{value}</Text>
-      <Text style={[styles.label, { color: isDark ? "#94a3b8" : colors.light.textMuted }]}>{label}</Text>
+    <View
+      style={[
+        styles.pill,
+        {
+          backgroundColor: map[tone] || map.primary,
+          borderColor: borderMap[tone] || borderMap.primary,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          styles.value,
+          { color: isDark ? "#f8fafc" : colors.light.text },
+        ]}
+      >
+        {value}
+      </Text>
+      <Text
+        style={[
+          styles.label,
+          { color: isDark ? "#94a3b8" : colors.light.textMuted },
+        ]}
+      >
+        {label}
+      </Text>
     </View>
   );
 };

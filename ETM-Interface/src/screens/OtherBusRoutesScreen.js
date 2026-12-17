@@ -1,5 +1,14 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { FlatList, StyleSheet, Text, TextInput, View, Pressable, RefreshControl, useColorScheme } from "react-native";
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  Pressable,
+  RefreshControl,
+  useColorScheme,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { EmptyState } from "../components/EmptyState";
@@ -31,7 +40,9 @@ export const OtherBusRoutesScreen = () => {
         routeName: b.route_name,
         status: (b.last_seen?.speed || 0) > 0 ? "Running" : "Boarding",
         occupancy: b.occupancy_rate || "0/56",
-        currentStop: b.route_name ? b.route_name.split('-')[0].trim() : "Terminal",
+        currentStop: b.route_name
+          ? b.route_name.split("-")[0].trim()
+          : "Terminal",
         conductor: b.conductor_name,
       }));
       dispatch(setActiveBuses(mapped));
@@ -49,16 +60,17 @@ export const OtherBusRoutesScreen = () => {
     return () => clearInterval(interval);
   }, [loadFleet]);
 
-
   const filtered = (buses ?? []).filter(
     (bus) =>
       (bus.busNumber ?? "").toLowerCase().includes(query.toLowerCase()) ||
-      (bus.routeName ?? "").toLowerCase().includes(query.toLowerCase())
+      (bus.routeName ?? "").toLowerCase().includes(query.toLowerCase()),
   );
 
   return (
     <Screen scroll={false}>
-      <Text style={[styles.title, { color: theme.text }]}>Other Bus Routes</Text>
+      <Text style={[styles.title, { color: theme.text }]}>
+        Other Bus Routes
+      </Text>
 
       {buses.length > 0 && (
         <TextInput
@@ -88,11 +100,20 @@ export const OtherBusRoutesScreen = () => {
           keyExtractor={(item) => item.busId}
           style={styles.list}
           renderItem={({ item }) => (
-            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
               <View style={styles.cardTop}>
                 <View>
-                  <Text style={[styles.busNumber, { color: theme.text }]}>{item.busNumber}</Text>
-                  <Text style={[styles.routeName, { color: theme.textMuted }]}>{item.routeName}</Text>
+                  <Text style={[styles.busNumber, { color: theme.text }]}>
+                    {item.busNumber}
+                  </Text>
+                  <Text style={[styles.routeName, { color: theme.textMuted }]}>
+                    {item.routeName}
+                  </Text>
                 </View>
                 <StatusBadge
                   label={item.status}
@@ -114,7 +135,9 @@ export const OtherBusRoutesScreen = () => {
                     size={18}
                     color={theme.primary}
                   />
-                  <Text style={[styles.metaText, { color: theme.text }]}>{item.occupancy}% occupancy</Text>
+                  <Text style={[styles.metaText, { color: theme.text }]}>
+                    {item.occupancy}% occupancy
+                  </Text>
                 </View>
                 <View style={styles.metaItem}>
                   <MaterialCommunityIcons
@@ -122,7 +145,9 @@ export const OtherBusRoutesScreen = () => {
                     size={18}
                     color={theme.primary}
                   />
-                  <Text style={[styles.metaText, { color: theme.text }]}>{item.currentStop}</Text>
+                  <Text style={[styles.metaText, { color: theme.text }]}>
+                    {item.currentStop}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -135,7 +160,12 @@ export const OtherBusRoutesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { color: colors.light.text, fontSize: 22, fontWeight: "900", marginBottom: spacing.md },
+  title: {
+    color: colors.light.text,
+    fontSize: 22,
+    fontWeight: "900",
+    marginBottom: spacing.md,
+  },
   list: { flex: 1 },
   search: {
     backgroundColor: colors.light.surface,

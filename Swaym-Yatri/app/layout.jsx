@@ -1,4 +1,4 @@
-import "./globals.css"
+import "./globals.css";
 
 export const metadata = {
   title: "Swaym Yatri | Your city, connected",
@@ -12,19 +12,19 @@ export const metadata = {
     icon: "/favicon.png",
     apple: "/icon-512.png",
   },
-}
+};
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fbfcfa",
-}
+  themeColor: "#f7f5ef",
+};
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
-  )
+  );
 }

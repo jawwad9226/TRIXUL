@@ -4,7 +4,7 @@
  * Assigns Conductor + Bus + Route to wake ETM.
  * Displays active shifts with End Shift and Mid-Shift Reassignment (swap bus mid-route).
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from "react";
 import {
   ClipboardList,
   PlusCircle,
@@ -17,137 +17,161 @@ import {
   User,
   Route as RouteIcon,
   MapPin,
-} from 'lucide-react'
+} from "lucide-react";
 import {
   fetchShifts,
   createShift,
   closeShift,
   reassignShiftBus,
   fetchDispatchOptions,
-} from '../api/admin'
-import PageHeader from '../components/PageHeader'
-import Card from '../components/Card'
+} from "../api/admin";
+import PageHeader from "../components/PageHeader";
+import Card from "../components/Card";
 
 export default function ShiftDispatcher() {
-  const [shifts, setShifts] = useState([])
-  const [dispatchOptions, setDispatchOptions] = useState({ conductors: [], buses: [], routes: [] })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [shifts, setShifts] = useState([]);
+  const [dispatchOptions, setDispatchOptions] = useState({
+    conductors: [],
+    buses: [],
+    routes: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // New Shift Form State
-  const [form, setForm] = useState({ emp_id: '', bus_id: '', route_id: '' })
-  const [submitting, setSubmitting] = useState(false)
-  const [feedbackMsg, setFeedbackMsg] = useState(null)
+  const [form, setForm] = useState({ emp_id: "", bus_id: "", route_id: "" });
+  const [submitting, setSubmitting] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState(null);
 
   // Mid-Shift Bus Reassignment Modal State
-  const [swapModal, setSwapModal] = useState({ isOpen: false, shift: null, new_bus_id: '' })
-  const [swapping, setSwapping] = useState(false)
+  const [swapModal, setSwapModal] = useState({
+    isOpen: false,
+    shift: null,
+    new_bus_id: "",
+  });
+  const [swapping, setSwapping] = useState(false);
 
   const loadData = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
     try {
       const [shiftsRes, optionsRes] = await Promise.all([
         fetchShifts(),
         fetchDispatchOptions(),
-      ])
-      setShifts(shiftsRes.data)
-      setDispatchOptions(optionsRes.data)
+      ]);
+      setShifts(shiftsRes.data);
+      setDispatchOptions(optionsRes.data);
 
       if (optionsRes.data.conductors?.length && !form.emp_id) {
         setForm({
           emp_id: optionsRes.data.conductors[0].emp_id,
-          bus_id: optionsRes.data.buses?.[0]?.bus_id || '',
-          route_id: optionsRes.data.routes?.[0]?.route_id || '',
-        })
+          bus_id: optionsRes.data.buses?.[0]?.bus_id || "",
+          route_id: optionsRes.data.routes?.[0]?.route_id || "",
+        });
       }
-      setError(null)
+      setError(null);
     } catch (err) {
-      setError(err.message || 'Failed to load shift records')
+      setError(err.message || "Failed to load shift records");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [form.emp_id])
+  }, [form.emp_id]);
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    loadData();
+  }, [loadData]);
 
   // Create Shift & Wake ETM
   const handleCreate = async (e) => {
-    e.preventDefault()
+    e.preventDefault();
     if (!form.emp_id || !form.bus_id || !form.route_id) {
-      setFeedbackMsg({ type: 'error', text: 'All assignment fields are required.' })
-      return
-    }
-    setSubmitting(true)
-    setFeedbackMsg(null)
-    try {
-      const { data } = await createShift(form)
       setFeedbackMsg({
-        type: 'success',
+        type: "error",
+        text: "All assignment fields are required.",
+      });
+      return;
+    }
+    setSubmitting(true);
+    setFeedbackMsg(null);
+    try {
+      const { data } = await createShift(form);
+      setFeedbackMsg({
+        type: "success",
         text: `Shift created successfully! Conductor ${data.conductor} assigned to ${data.bus_number}. ETM synchronized.`,
-      })
-      await loadData()
-      setTimeout(() => setFeedbackMsg(null), 5000)
+      });
+      await loadData();
+      setTimeout(() => setFeedbackMsg(null), 5000);
     } catch (err) {
       setFeedbackMsg({
-        type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to dispatch shift',
-      })
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to dispatch shift",
+      });
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
-  }
+  };
 
   // End Shift
   const handleClose = async (shiftId) => {
-    if (!window.confirm(`Are you sure you want to close shift ${shiftId}?`)) return
+    if (!window.confirm(`Are you sure you want to close shift ${shiftId}?`))
+      return;
     try {
-      await closeShift(shiftId)
-      setFeedbackMsg({ type: 'success', text: `Shift ${shiftId} marked as Completed.` })
-      await loadData()
-      setTimeout(() => setFeedbackMsg(null), 4000)
+      await closeShift(shiftId);
+      setFeedbackMsg({
+        type: "success",
+        text: `Shift ${shiftId} marked as Completed.`,
+      });
+      await loadData();
+      setTimeout(() => setFeedbackMsg(null), 4000);
     } catch (err) {
       setFeedbackMsg({
-        type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to close shift',
-      })
+        type: "error",
+        text:
+          err.response?.data?.message || err.message || "Failed to close shift",
+      });
     }
-  }
+  };
 
   // Open Mid-Shift Reassignment Modal
   const openSwapModal = (shift) => {
-    const candidateBus = dispatchOptions.buses.find((b) => b.bus_id !== shift.bus_id)?.bus_id || ''
+    const candidateBus =
+      dispatchOptions.buses.find((b) => b.bus_id !== shift.bus_id)?.bus_id ||
+      "";
     setSwapModal({
       isOpen: true,
       shift,
       new_bus_id: candidateBus,
-    })
-  }
+    });
+  };
 
   // Submit Mid-Shift Reassignment
   const handleSwapSubmit = async (e) => {
-    e.preventDefault()
-    if (!swapModal.shift || !swapModal.new_bus_id) return
-    setSwapping(true)
+    e.preventDefault();
+    if (!swapModal.shift || !swapModal.new_bus_id) return;
+    setSwapping(true);
     try {
-      const res = await reassignShiftBus(swapModal.shift.shift_id, swapModal.new_bus_id)
-      setSwapModal({ isOpen: false, shift: null, new_bus_id: '' })
+      const res = await reassignShiftBus(
+        swapModal.shift.shift_id,
+        swapModal.new_bus_id,
+      );
+      setSwapModal({ isOpen: false, shift: null, new_bus_id: "" });
       setFeedbackMsg({
-        type: 'success',
-        text: res.data.message || 'Bus swapped successfully mid-shift.',
-      })
-      await loadData()
-      setTimeout(() => setFeedbackMsg(null), 5000)
+        type: "success",
+        text: res.data.message || "Bus swapped successfully mid-shift.",
+      });
+      await loadData();
+      setTimeout(() => setFeedbackMsg(null), 5000);
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Failed to swap bus')
+      alert(err.response?.data?.message || err.message || "Failed to swap bus");
     } finally {
-      setSwapping(false)
+      setSwapping(false);
     }
-  }
+  };
 
-  const activeShifts = shifts.filter((s) => s.status === 'Active')
-  const completedShifts = shifts.filter((s) => s.status === 'Completed')
+  const activeShifts = shifts.filter((s) => s.status === "Active");
+  const completedShifts = shifts.filter((s) => s.status === "Completed");
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -169,12 +193,12 @@ export default function ShiftDispatcher() {
       {feedbackMsg && (
         <div
           className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs font-medium transition ${
-            feedbackMsg.type === 'error'
-              ? 'bg-red-500/10 border-red-500/30 text-red-300'
-              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+            feedbackMsg.type === "error"
+              ? "bg-red-500/10 border-red-500/30 text-red-300"
+              : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
           }`}
         >
-          {feedbackMsg.type === 'error' ? (
+          {feedbackMsg.type === "error" ? (
             <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
           ) : (
             <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
@@ -199,7 +223,9 @@ export default function ShiftDispatcher() {
               <select
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-trixul-accent"
                 value={form.emp_id}
-                onChange={(e) => setForm((f) => ({ ...f, emp_id: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, emp_id: e.target.value }))
+                }
               >
                 {dispatchOptions.conductors.map((c) => (
                   <option key={c.emp_id} value={c.emp_id}>
@@ -216,7 +242,9 @@ export default function ShiftDispatcher() {
               <select
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-trixul-accent"
                 value={form.bus_id}
-                onChange={(e) => setForm((f) => ({ ...f, bus_id: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, bus_id: e.target.value }))
+                }
               >
                 {dispatchOptions.buses.map((b) => (
                   <option key={b.bus_id} value={b.bus_id}>
@@ -233,7 +261,9 @@ export default function ShiftDispatcher() {
               <select
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-trixul-accent"
                 value={form.route_id}
-                onChange={(e) => setForm((f) => ({ ...f, route_id: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, route_id: e.target.value }))
+                }
               >
                 {dispatchOptions.routes.map((r) => (
                   <option key={r.route_id} value={r.route_id}>
@@ -246,7 +276,8 @@ export default function ShiftDispatcher() {
 
           <div className="flex items-center justify-between pt-2 border-t border-slate-700/60">
             <p className="text-[11px] text-slate-400">
-              Submitting registers the duty roster in PostgreSQL and activates the ETM session.
+              Submitting registers the duty roster in PostgreSQL and activates
+              the ETM session.
             </p>
 
             <button
@@ -254,7 +285,9 @@ export default function ShiftDispatcher() {
               disabled={submitting}
               className="bg-trixul-accent hover:bg-blue-600 text-white text-xs font-semibold px-5 py-2.5 rounded-lg transition shadow-md disabled:opacity-50 flex items-center gap-2"
             >
-              <span>{submitting ? 'Dispatching...' : 'Deploy Shift & Wake ETM'}</span>
+              <span>
+                {submitting ? "Dispatching..." : "Deploy Shift & Wake ETM"}
+              </span>
             </button>
           </div>
         </form>
@@ -267,10 +300,16 @@ export default function ShiftDispatcher() {
             <ClipboardList className="w-4 h-4 text-emerald-400" />
             <span>Active Shifts ({activeShifts.length})</span>
           </h2>
-          <span className="text-[11px] text-slate-400">Real-Time Operational Roster</span>
+          <span className="text-[11px] text-slate-400">
+            Real-Time Operational Roster
+          </span>
         </div>
 
-        {loading && <p className="text-slate-400 text-xs py-4">Loading active roster...</p>}
+        {loading && (
+          <p className="text-slate-400 text-xs py-4">
+            Loading active roster...
+          </p>
+        )}
         {error && <p className="text-red-400 text-xs py-4">{error}</p>}
 
         {!loading && activeShifts.length === 0 && (
@@ -289,7 +328,9 @@ export default function ShiftDispatcher() {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-white">{s.shift_id}</span>
+                      <span className="font-mono text-xs font-bold text-white">
+                        {s.shift_id}
+                      </span>
                       <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
                         ACTIVE
                       </span>
@@ -297,7 +338,9 @@ export default function ShiftDispatcher() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
                       <span className="flex items-center gap-1.5 text-white font-medium">
                         <User className="w-3.5 h-3.5 text-trixul-accent" />
-                        <span>{s.conductor_name} ({s.conductor_id})</span>
+                        <span>
+                          {s.conductor_name} ({s.conductor_id})
+                        </span>
                       </span>
                       <span className="flex items-center gap-1.5 text-blue-300 font-mono font-medium">
                         <Bus className="w-3.5 h-3.5 text-blue-400" />
@@ -338,15 +381,19 @@ export default function ShiftDispatcher() {
                       <span className="text-slate-400 flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-emerald-400" />
                         <span>
-                          Current Location Stop:{' '}
+                          Current Location Stop:{" "}
                           <strong className="text-white">
                             {s.current_stop_name || s.stops[0]?.stop_name}
                           </strong>
                         </span>
                       </span>
                       <span className="text-slate-400 font-mono text-[10px]">
-                        Stop {(s.current_stop_index ?? 0) + 1} of {s.total_stops} •{' '}
-                        <strong className="text-emerald-400">{s.progress_percent ?? 0}%</strong> Route Progress
+                        Stop {(s.current_stop_index ?? 0) + 1} of{" "}
+                        {s.total_stops} •{" "}
+                        <strong className="text-emerald-400">
+                          {s.progress_percent ?? 0}%
+                        </strong>{" "}
+                        Route Progress
                       </span>
                     </div>
 
@@ -362,36 +409,45 @@ export default function ShiftDispatcher() {
 
                         {/* Stop dots */}
                         {s.stops.map((st, idx) => {
-                          const isPassed = idx < (s.current_stop_index ?? 0)
-                          const isCurrent = idx === (s.current_stop_index ?? 0)
+                          const isPassed = idx < (s.current_stop_index ?? 0);
+                          const isCurrent = idx === (s.current_stop_index ?? 0);
                           return (
-                            <div key={st.stop_id} className="relative z-10 flex flex-col items-center">
+                            <div
+                              key={st.stop_id}
+                              className="relative z-10 flex flex-col items-center"
+                            >
                               <div
                                 className={`w-3.5 h-3.5 rounded-full flex items-center justify-center transition-all ${
                                   isCurrent
-                                    ? 'bg-blue-400 ring-4 ring-blue-500/40 scale-125'
+                                    ? "bg-blue-400 ring-4 ring-blue-500/40 scale-125"
                                     : isPassed
-                                    ? 'bg-emerald-500'
-                                    : 'bg-slate-700 border-2 border-slate-600'
+                                      ? "bg-emerald-500"
+                                      : "bg-slate-700 border-2 border-slate-600"
                                 }`}
                               >
-                                {isPassed && <span className="text-[7px] text-white font-bold">✓</span>}
-                                {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                {isPassed && (
+                                  <span className="text-[7px] text-white font-bold">
+                                    ✓
+                                  </span>
+                                )}
+                                {isCurrent && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                )}
                               </div>
                               <span
                                 className={`text-[9px] mt-1.5 max-w-[75px] text-center truncate ${
                                   isCurrent
-                                    ? 'font-bold text-white'
+                                    ? "font-bold text-white"
                                     : isPassed
-                                    ? 'text-slate-300'
-                                    : 'text-slate-500'
+                                      ? "text-slate-300"
+                                      : "text-slate-500"
                                 }`}
                                 title={`${st.stop_name} (${st.distance_km} km)`}
                               >
                                 {st.stop_name}
                               </span>
                             </div>
-                          )
+                          );
                         })}
                       </div>
                     </div>
@@ -413,7 +469,10 @@ export default function ShiftDispatcher() {
           </div>
           <div className="divide-y divide-slate-800">
             {completedShifts.slice(0, 5).map((s) => (
-              <div key={s.shift_id} className="py-2.5 flex items-center justify-between text-xs">
+              <div
+                key={s.shift_id}
+                className="py-2.5 flex items-center justify-between text-xs"
+              >
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-slate-400">{s.shift_id}</span>
                   <span className="text-slate-300">{s.conductor_name}</span>
@@ -434,7 +493,9 @@ export default function ShiftDispatcher() {
         <div className="fixed inset-0 z-[1000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-6 shadow-2xl relative">
             <button
-              onClick={() => setSwapModal({ isOpen: false, shift: null, new_bus_id: '' })}
+              onClick={() =>
+                setSwapModal({ isOpen: false, shift: null, new_bus_id: "" })
+              }
               className="absolute top-4 right-4 text-slate-400 hover:text-white"
             >
               <X className="w-5 h-5" />
@@ -446,16 +507,34 @@ export default function ShiftDispatcher() {
             </div>
 
             <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Dynamically swap vehicle for Shift{' '}
-              <strong className="text-white font-mono">{swapModal.shift?.shift_id}</strong>{' '}
-              without canceling ticket records or resetting the conductor session.
+              Dynamically swap vehicle for Shift{" "}
+              <strong className="text-white font-mono">
+                {swapModal.shift?.shift_id}
+              </strong>{" "}
+              without canceling ticket records or resetting the conductor
+              session.
             </p>
 
             <form onSubmit={handleSwapSubmit} className="space-y-4">
               <div className="bg-slate-800/80 p-3 rounded-lg border border-slate-700 text-xs space-y-1">
-                <p className="text-slate-400">Current Bus: <strong className="text-red-400">{swapModal.shift?.bus_number}</strong></p>
-                <p className="text-slate-400">Conductor: <strong className="text-slate-200">{swapModal.shift?.conductor_name}</strong></p>
-                <p className="text-slate-400">Route: <strong className="text-slate-200">{swapModal.shift?.route_name}</strong></p>
+                <p className="text-slate-400">
+                  Current Bus:{" "}
+                  <strong className="text-red-400">
+                    {swapModal.shift?.bus_number}
+                  </strong>
+                </p>
+                <p className="text-slate-400">
+                  Conductor:{" "}
+                  <strong className="text-slate-200">
+                    {swapModal.shift?.conductor_name}
+                  </strong>
+                </p>
+                <p className="text-slate-400">
+                  Route:{" "}
+                  <strong className="text-slate-200">
+                    {swapModal.shift?.route_name}
+                  </strong>
+                </p>
               </div>
 
               <div>
@@ -465,7 +544,9 @@ export default function ShiftDispatcher() {
                 <select
                   className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                   value={swapModal.new_bus_id}
-                  onChange={(e) => setSwapModal((m) => ({ ...m, new_bus_id: e.target.value }))}
+                  onChange={(e) =>
+                    setSwapModal((m) => ({ ...m, new_bus_id: e.target.value }))
+                  }
                 >
                   {dispatchOptions.buses
                     .filter((b) => b.bus_id !== swapModal.shift?.bus_id)
@@ -480,7 +561,9 @@ export default function ShiftDispatcher() {
               <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setSwapModal({ isOpen: false, shift: null, new_bus_id: '' })}
+                  onClick={() =>
+                    setSwapModal({ isOpen: false, shift: null, new_bus_id: "" })
+                  }
                   className="px-4 py-2 rounded-lg text-xs text-slate-400 hover:text-white"
                 >
                   Cancel
@@ -490,14 +573,13 @@ export default function ShiftDispatcher() {
                   disabled={swapping}
                   className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition shadow-md disabled:opacity-50"
                 >
-                  {swapping ? 'Swapping...' : 'Confirm Reassignment'}
+                  {swapping ? "Swapping..." : "Confirm Reassignment"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-
     </div>
-  )
+  );
 }

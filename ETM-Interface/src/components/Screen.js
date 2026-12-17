@@ -112,7 +112,9 @@ export const Screen = ({
               const active =
                 route.name === tab.name ||
                 (tab.name === "OtherBusRoutes" &&
-                  ["Updates", "EmergencyAlert", "Location"].includes(route.name));
+                  ["Updates", "EmergencyAlert", "Location"].includes(
+                    route.name,
+                  ));
               const color = active
                 ? colors[scheme].primary
                 : colors[scheme].textMuted;
@@ -124,10 +126,17 @@ export const Screen = ({
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={tab.label}
                   onPress={() => navigation.navigate(tab.name)}
-                  style={({ pressed }) => [styles.navItem, pressed && styles.navPressed]}
+                  style={({ pressed }) => [
+                    styles.navItem,
+                    pressed && styles.navPressed,
+                  ]}
                   hitSlop={4}
                 >
-                  <MaterialCommunityIcons name={tab.icon} size={21} color={color} />
+                  <MaterialCommunityIcons
+                    name={tab.icon}
+                    size={21}
+                    color={color}
+                  />
                   <Text numberOfLines={1} style={[styles.navLabel, { color }]}>
                     {tab.label}
                   </Text>

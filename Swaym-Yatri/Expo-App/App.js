@@ -36,73 +36,136 @@ const RECENT_SEARCHES_KEY = "@swaym-yatri/recent-searches";
 const FEEDBACK_KEY = "@swaym-yatri/feedback";
 const ThemeContext = createContext(false);
 
-const darkColorTokens = {
+const lightColorTokens = {
   color: {
-    "#20342f": "#edf5ee",
-    "#34443d": "#dbe7de",
-    "#285d4f": "#91c9a5",
-    "#357764": "#83c89c",
-    "#788780": "#afbeb3",
-    "#7b8c91": "#b6c3c6",
-    "#73827a": "#bdc9bf",
-    "#26755e": "#8ecfa7",
-    "#95622f": "#e8b875",
-    "#a56a2c": "#e8b875",
-    "#9a5144": "#f0a296",
-    "#b33f35": "#ff9588",
-    "#1f6b43": "#9bd8ad",
-    "#8c5a18": "#f0c779",
-    "#a53024": "#ff9b8f",
-    "#8d9992": "#a8b6ac",
-    "#64a183": "#91cba8",
+    "#20342f": "#25243b",
+    "#34443d": "#454359",
+    "#285d4f": "#493caa",
+    "#357764": "#6255cf",
+    "#788780": "#727185",
+    "#7b8c91": "#838092",
+    "#73827a": "#828091",
+    "#26755e": "#5346ba",
+    "#95622f": "#a95533",
+    "#a56a2c": "#a95533",
+    "#9a5144": "#a9554a",
+    "#b33f35": "#bb5148",
+    "#1f6b43": "#493caa",
+    "#8c5a18": "#a95533",
+    "#a53024": "#bb5148",
+    "#8d9992": "#858292",
+    "#64a183": "#9184e7",
   },
   backgroundColor: {
-    "#fbfcfa": "#141d18",
-    "#f4f8f6": "#141d18",
-    "#fff": "#1e2a23",
-    "#ffffffd9": "#26342c",
-    "#fbfdfb": "#202d26",
-    "#f5f8f4": "#1a2720",
-    "#f5faf6": "#202d26",
-    "#f0f7f1": "#26382d",
-    "#e8f1ec": "#2b4034",
-    "#eaf3ed": "#293d32",
-    "#eaf3ec": "#293d32",
-    "#e4f0e7": "#2b4034",
-    "#edf4ee": "#293d32",
-    "#e1eee5": "#2b4034",
-    "#eaf4ed": "#293d32",
-    "#eaf2ee": "#202d26",
-    "#fff8ef": "#332a1d",
-    "#fff0dc": "#49371f",
-    "#fff4df": "#49371f",
-    "#fdecea": "#442522",
-    "#fff7f4": "#382321",
-    "#ffffff": "#1e2a23",
+    "#fbfcfa": "#f7f5ef",
+    "#f4f8f6": "#f2f0f8",
+    "#fff": "#ffffff",
+    "#ffffffd9": "#ffffffeb",
+    "#fbfdfb": "#faf9f5",
+    "#f5f8f4": "#f4f2ee",
+    "#f5faf6": "#f6f4ff",
+    "#f0f7f1": "#f1efff",
+    "#e8f1ec": "#efedff",
+    "#eaf3ed": "#f0eeff",
+    "#eaf3ec": "#f0eeff",
+    "#e4f0e7": "#efedff",
+    "#edf4ee": "#f0eeff",
+    "#e1eee5": "#efedff",
+    "#eaf4ed": "#f0eeff",
+    "#eaf2ee": "#f6f4ff",
+    "#fff8ef": "#fff3ec",
+    "#fff0dc": "#fff0e8",
+    "#fff4df": "#fff2e9",
+    "#fdecea": "#fff0ee",
+    "#fff7f4": "#fff3f0",
+    "#ffffff": "#ffffff",
   },
   borderColor: {
-    "#e7ece8": "#35443a",
-    "#e6ece7": "#35443a",
-    "#e8ede8": "#35443a",
-    "#e1e9e3": "#3b4b40",
-    "#dce6e2": "#3b4b40",
-    "#e4eae4": "#35443a",
-    "#dce8df": "#3b4b40",
-    "#e2ebe5": "#3b4b40",
-    "#e8eee9": "#35443a",
-    "#edf0ed": "#35443a",
-    "#f1d8d1": "#62403a",
-    "#d6e4da": "#3b4b40",
-    "#d7e7dc": "#3b4b40",
-    "#9fbea9": "#587763",
+    "#e7ece8": "#e7e4f0",
+    "#e6ece7": "#e7e4f0",
+    "#e8ede8": "#e7e4f0",
+    "#e1e9e3": "#e7e4f0",
+    "#dce6e2": "#dedbea",
+    "#e4eae4": "#e7e4f0",
+    "#dce8df": "#dedbea",
+    "#e2ebe5": "#e7e4f0",
+    "#e8eee9": "#e7e4f0",
+    "#edf0ed": "#e7e4f0",
+    "#f1d8d1": "#f1d5cd",
+    "#d6e4da": "#dedbea",
+    "#d7e7dc": "#dedbea",
+    "#9fbea9": "#c9c2f6",
+  },
+};
+
+const darkColorTokens = {
+  color: {
+    "#20342f": "#f1eee8",
+    "#34443d": "#d7d4e5",
+    "#285d4f": "#b3aaff",
+    "#357764": "#a99dfb",
+    "#788780": "#aaaabe",
+    "#7b8c91": "#aaaabe",
+    "#73827a": "#aaaabe",
+    "#26755e": "#b3aaff",
+    "#95622f": "#f2b66e",
+    "#a56a2c": "#f2b66e",
+    "#9a5144": "#f2a095",
+    "#b33f35": "#f27f69",
+    "#1f6b43": "#b5c978",
+    "#8c5a18": "#f2b66e",
+    "#a53024": "#f27f69",
+    "#8d9992": "#aaaabe",
+    "#64a183": "#c2b9ff",
+  },
+  backgroundColor: {
+    "#fbfcfa": "#17172b",
+    "#f4f8f6": "#17172b",
+    "#fff": "#202038",
+    "#ffffffd9": "#292941",
+    "#fbfdfb": "#24243b",
+    "#f5f8f4": "#202038",
+    "#f5faf6": "#292941",
+    "#f0f7f1": "#292941",
+    "#e8f1ec": "#333251",
+    "#eaf3ed": "#333251",
+    "#eaf3ec": "#333251",
+    "#e4f0e7": "#333251",
+    "#edf4ee": "#333251",
+    "#e1eee5": "#333251",
+    "#eaf4ed": "#333251",
+    "#eaf2ee": "#24243b",
+    "#fff8ef": "#3a3027",
+    "#fff0dc": "#413127",
+    "#fff4df": "#413127",
+    "#fdecea": "#412a30",
+    "#fff7f4": "#39272f",
+    "#ffffff": "#202038",
+  },
+  borderColor: {
+    "#e7ece8": "#3b3b59",
+    "#e6ece7": "#3b3b59",
+    "#e8ede8": "#3b3b59",
+    "#e1e9e3": "#444460",
+    "#dce6e2": "#444460",
+    "#e4eae4": "#3b3b59",
+    "#dce8df": "#444460",
+    "#e2ebe5": "#444460",
+    "#e8eee9": "#3b3b59",
+    "#edf0ed": "#3b3b59",
+    "#f1d8d1": "#67433f",
+    "#d6e4da": "#444460",
+    "#d7e7dc": "#444460",
+    "#9fbea9": "#625b91",
   },
 };
 
 function themeStyle(style, dark) {
-  if (!dark || !style) return style;
+  if (!style) return style;
   const flattened = StyleSheet.flatten(style) || {};
   const themed = { ...flattened };
-  for (const [property, tokens] of Object.entries(darkColorTokens)) {
+  const colorTokens = dark ? darkColorTokens : lightColorTokens;
+  for (const [property, tokens] of Object.entries(colorTokens)) {
     const value = themed[property];
     if (typeof value === "string" && tokens[value.toLowerCase()])
       themed[property] = tokens[value.toLowerCase()];
@@ -684,10 +747,7 @@ function RouteProgress({
 
   return (
     <View
-      style={[
-        styles.progressPanel,
-        compact && styles.progressPanelCompact,
-      ]}
+      style={[styles.progressPanel, compact && styles.progressPanelCompact]}
     >
       <View style={styles.progressHeading}>
         <Text style={styles.progressTitle}>Estimated stop arrivals</Text>
@@ -1368,7 +1428,7 @@ function AppContent() {
       <SafeAreaView style={themeStyle(styles.safeArea, isDarkTheme)}>
         <StatusBar
           barStyle={isDarkTheme ? "light-content" : "dark-content"}
-          backgroundColor={isDarkTheme ? "#121a16" : "#f4f8f6"}
+          backgroundColor={isDarkTheme ? "#17172b" : "#f2f0f8"}
         />
         <ScrollView
           ref={contentRef}
@@ -1468,10 +1528,7 @@ function AppContent() {
           {screen === "search" && (
             <>
               <View
-                style={[
-                  styles.intro,
-                  isCompactScreen && styles.introCompact,
-                ]}
+                style={[styles.intro, isCompactScreen && styles.introCompact]}
               >
                 <View style={styles.introCopy}>
                   <Text style={styles.eyebrow}>
@@ -1708,12 +1765,12 @@ function AppContent() {
                 isCompactScreen && styles.resultsScreenCompact,
               ]}
             >
-            <View
-              style={[
-                styles.resultsHeader,
-                isCompactScreen && styles.resultsHeaderCompact,
-              ]}
-            >
+              <View
+                style={[
+                  styles.resultsHeader,
+                  isCompactScreen && styles.resultsHeaderCompact,
+                ]}
+              >
                 <View style={styles.introCopy}>
                   <Text style={styles.eyebrow}>YOUR TRIP</Text>
                   <Text
@@ -1745,7 +1802,7 @@ function AppContent() {
               </View>
               {loadingSearch ? (
                 <ActivityIndicator
-                  color={isDarkTheme ? "#83c89c" : "#357764"}
+                  color={isDarkTheme ? "#a99dfb" : "#6255cf"}
                 />
               ) : null}
               {!loadingSearch && searchResults.length === 0 && !apiError ? (
@@ -1923,7 +1980,7 @@ function AppContent() {
                     </Text>
                     {loadingRoute ? (
                       <ActivityIndicator
-                        color={isDarkTheme ? "#83c89c" : "#087e75"}
+                        color={isDarkTheme ? "#a99dfb" : "#6255cf"}
                       />
                     ) : null}
                     {routeDetail && (
@@ -1955,13 +2012,15 @@ function AppContent() {
                             <View
                               style={[
                                 styles.busStatusHeading,
-                                isCompactScreen && styles.busStatusHeadingCompact,
+                                isCompactScreen &&
+                                  styles.busStatusHeadingCompact,
                               ]}
                             >
                               <Text
                                 style={[
                                   styles.busStatusIcon,
-                                  isCompactScreen && styles.busStatusIconCompact,
+                                  isCompactScreen &&
+                                    styles.busStatusIconCompact,
                                 ]}
                               >
                                 🚌
@@ -1969,7 +2028,8 @@ function AppContent() {
                               <View
                                 style={[
                                   styles.busStatusIdentity,
-                                  isCompactScreen && styles.busStatusIdentityCompact,
+                                  isCompactScreen &&
+                                    styles.busStatusIdentityCompact,
                                 ]}
                               >
                                 <Text
@@ -2157,8 +2217,7 @@ function AppContent() {
                           <View
                             style={[
                               styles.activeBusHeading,
-                              isCompactScreen &&
-                                styles.activeBusHeadingCompact,
+                              isCompactScreen && styles.activeBusHeadingCompact,
                             ]}
                           >
                             <Text style={styles.fieldLabel}>
@@ -2179,8 +2238,7 @@ function AppContent() {
                               onPress={() => setSelectedBusId(bus.bus_id)}
                               style={[
                                 styles.activeBusCard,
-                                isCompactScreen &&
-                                  styles.activeBusCardCompact,
+                                isCompactScreen && styles.activeBusCardCompact,
                                 bus.bus_id === selectedBusId &&
                                   styles.activeBusCardSelected,
                               ]}
@@ -2207,15 +2265,16 @@ function AppContent() {
                                     isCompactScreen &&
                                       styles.activeBusRegistrationCompact,
                                   ]}
-                                  >
+                                >
                                   {bus.bus_registration}
                                 </Text>
                                 <Text
                                   style={[
                                     styles.activeBusStop,
-                                    isCompactScreen && styles.activeBusStopCompact,
+                                    isCompactScreen &&
+                                      styles.activeBusStopCompact,
                                   ]}
-                                  >
+                                >
                                   At {bus.current_stop_name} ·{" "}
                                   {bus.crowdedness_label}
                                 </Text>
@@ -2246,7 +2305,7 @@ function AppContent() {
                         })}
                         {!busesLoaded && !apiError ? (
                           <ActivityIndicator
-                            color={isDarkTheme ? "#83c89c" : "#357764"}
+                            color={isDarkTheme ? "#a99dfb" : "#6255cf"}
                           />
                         ) : null}
 
