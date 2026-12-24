@@ -115,7 +115,36 @@ Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id`
 - `FULL` (`46–56` passengers)
 - `OVERLOAD` (`>= 57` passengers)
 
-*(Stop-specific PostGIS ETA is also available at `GET /api/v1/public/buses/<bus_id>/eta/?stop_id=<stop_id>`.)*
+### D. `GET /api/v1/public/buses/<bus_id>/eta/` (optional `?stop_id=<stop_id>`)
+`?stop_id=` is now **optional**. Calling without `?stop_id=` returns the full `upcoming_stops` schedule in **1 request per bus** (eliminating N-stop polling fan-out); passing `?stop_id=` also populates top-level `stop_id`, `distance_km`, `eta_minutes`, and `passed` (`true` with `0.0` km / `0` min if already passed).
+
+```json
+{
+  "bus_id": "bus-101",
+  "stop_id": "STP-SHG",
+  "distance_km": 3.124,
+  "eta_minutes": 3,
+  "speed_kmh": 40.0,
+  "last_updated_at": "2026-12-24T17:00:00Z",
+  "is_stale": false,
+  "data_source": "live",
+  "passed": false,
+  "eta_source": "mappls_route_eta",
+  "traffic_updated_at": "2026-12-24T16:58:00Z",
+  "dwell_seconds_per_stop": 60,
+  "upcoming_stops": [
+    {
+      "stop_id": "STP-SHG",
+      "stop_name": "Shegaon Bus Stand",
+      "stop_sequence": 2,
+      "distance_km": 3.124,
+      "eta_minutes": 3,
+      "estimated_arrival_iso": "2026-12-24T17:03:00+00:00",
+      "eta_source": "mappls_route_eta"
+    }
+  ]
+}
+```
 
 ---
 
@@ -166,7 +195,7 @@ Keep digital boarding pass QR payloads in this exact structure so offline ETM ve
 
 ## 6. Ordered Remaining Stage 4 Checklist
 
-- [ ] **(a) Reduce per-stop 10s `/eta/` fan-out:** Replace per-stop parallel `/eta/` polling in route detail view once Backend Stage 5 unified `ETAService` exposes consolidated stop ETAs.
+- [ ] **(a) Reduce per-stop 10s `/eta/` fan-out:** Backend now returns `upcoming_stops` in `GET /api/v1/public/buses/<bus_id>/eta/` (without requiring `?stop_id=`). Replace per-stop parallel `/eta/` calls in `TransitDashboard.jsx` with 1 request per active bus.
 - [ ] **(b) Auto-poll search `results` screen:** Keep active bus availability and ETAs fresh while the commuter views search results (not only inside single-bus detail view).
 - [ ] **(c) Render 4-tier `crowd_status` badge:** Display `LOW` (`<=35`), `MODERATE` (`36–45`), `FULL` (`46–56`), and `OVERLOAD` (`>=57`) badges directly on commuter bus cards.
 - [ ] **(d) Live Map Tracking:** Install `leaflet` in `Swaym-Yatri/` and render active buses + route stops via `next/dynamic(..., { ssr: false })`.
