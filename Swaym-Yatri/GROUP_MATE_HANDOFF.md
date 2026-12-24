@@ -1,6 +1,6 @@
 # Swaym Yatri — Stage 4 Group-Mate Handoff Guide
 
-> **Client Stack:** `Swaym-Yatri/` is a **Next.js 15 + React 18 PWA** (`app/`, `components/TransitDashboard.jsx`, `lib/api.js`), paired with a companion **Expo SDK 58 + React Native 0.88.1** mobile app in `Swaym-Yatri/Expo-App/`.
+> **Single Primary Client Lock:** `Swaym-Yatri/` (**Next.js 15 + React 18 PWA**, `app/`, `components/TransitDashboard.jsx`, `lib/api.js`) is the **ONLY** active passenger client. `Swaym-Yatri/Expo-App/` is **FROZEN / ARCHIVED** — do not add new features or port changes into `Expo-App/`. Keep the TRIXUL green theme (`#1f6b43` / `--green`) in `app/globals.css`.
 
 ---
 
@@ -13,12 +13,12 @@
    python manage.py migrate && python manage.py seed_trixul
    python manage.py runserver 0.0.0.0:8000
    ```
-2. **Configure `Swaym-Yatri/.env`** (or `Swaym-Yatri/Expo-App/.env`):
+2. **Configure `Swaym-Yatri/.env`:**
    ```env
    API_BASE_URL=http://localhost:8000
    ```
    *(For live deployment testing, set `API_BASE_URL=https://trixul.onrender.com`.)*
-3. **Run the Commuter App:**
+3. **Run the Commuter PWA:**
    ```bash
    cd Swaym-Yatri
    npm install
@@ -109,17 +109,37 @@ Supports optional `?origin=<stop_id>&destination=<stop_id>` (or `origin_stop_id`
   ]
 }
 ```
-**Crowd-Sense Tiers (`crowd_status` vs 56-seat capacity):**
-- `LOW` (`< 36` passengers)
+**Crowd-Sense Tiers (`crowd_status` vs 45 seated + 11 standing = 56 cap):**
+- `LOW` (`<= 35` passengers)
 - `MODERATE` (`36–45` passengers)
 - `FULL` (`46–56` passengers)
-- `OVERLOAD` (`57+` passengers)
+- `OVERLOAD` (`>= 57` passengers)
 
 *(Stop-specific PostGIS ETA is also available at `GET /api/v1/public/buses/<bus_id>/eta/?stop_id=<stop_id>`.)*
 
 ---
 
-## 3. Locked QR Boarding Pass Payload Schema
+## 3. Commuter Search and Live Tracking Flow
+
+Implemented in `components/TransitDashboard.jsx` with compact responsive layout in `app/globals.css`:
+
+1. **From** and **To** stop selectors stack vertically across desktop and mobile, with the swap button centred between them.
+2. Submitting a search renders a flat list of active buses for matching routes (`sortedSearchBuses` keyed cleanly by `${route_id}-${bus_id}`).
+3. Bus rows appear immediately when route and live-bus responses arrive; stop-specific ETA requests run in the background with stale-request cancellation (`searchRequestRef`) and sort buses with available ETAs first.
+4. Selecting a bus opens the route detail view (stop timeline, GPS freshness badge, occupancy/capacity, and **Back to buses** navigation).
+
+---
+
+## 4. Team & Git Hygiene Rules (For Harsh)
+
+1. **Sync cleanly after PR merge:** Reset/rebase `harsh` cleanly from updated `origin/main` before starting new commits.
+2. **Scoped edits only:** Edit **ONLY** files inside `Swaym-Yatri/` (excluding `Swaym-Yatri/Expo-App/`, which is frozen).
+3. **Never run workspace-wide Prettier:** Do **not** auto-format `Admin-Dashboard/`, `ETM-Interface/`, `Backend/`, or root Markdown files (`README.md`, `MASTER_EXECUTION_LOG.md`).
+4. **Preserve theme & contracts:** Keep TRIXUL green (`#1f6b43` / `--green`) and never introduce mock arrays or `/api/v1/admin/*` calls.
+
+---
+
+## 5. Locked QR Boarding Pass Payload Schema
 
 Keep digital boarding pass QR payloads in this exact structure so offline ETM verification remains compatible:
 
@@ -144,10 +164,11 @@ Keep digital boarding pass QR payloads in this exact structure so offline ETM ve
 
 ---
 
-## 4. Remaining Stage 4 Feature Checklist
+## 6. Ordered Remaining Stage 4 Checklist
 
-- [ ] **Live Map Tracking:** Plot active buses from `/api/v1/public/buses/live/` on an interactive map alongside route stop markers.
-- [ ] **Dynamic ETA Display:** Show `eta_minutes` / `next_stop_name` and stop-specific `/eta/` updates on 10s polling.
-- [ ] **4-Tier Crowdedness Badge:** Render `crowd_status` (`LOW`, `MODERATE`, `FULL`, `OVERLOAD`) cleanly on bus cards.
-- [ ] **Digital QR Boarding Pass UI:** Generate and display scannable QR codes using the locked schema above.
-- [ ] **Lost & Found Tab:** Commuter item-report form linked to `route_id` / `bus_id` / approximate boarding time (backend public endpoint to be added if needed).
+- [ ] **(a) Reduce per-stop 10s `/eta/` fan-out:** Replace per-stop parallel `/eta/` polling in route detail view once Backend Stage 5 unified `ETAService` exposes consolidated stop ETAs.
+- [ ] **(b) Auto-poll search `results` screen:** Keep active bus availability and ETAs fresh while the commuter views search results (not only inside single-bus detail view).
+- [ ] **(c) Render 4-tier `crowd_status` badge:** Display `LOW` (`<=35`), `MODERATE` (`36–45`), `FULL` (`46–56`), and `OVERLOAD` (`>=57`) badges directly on commuter bus cards.
+- [ ] **(d) Live Map Tracking:** Install `leaflet` in `Swaym-Yatri/` and render active buses + route stops via `next/dynamic(..., { ssr: false })`.
+- [ ] **(e) Digital QR Boarding Pass UI:** Generate and display scannable QR codes using the locked schema in Section 5.
+- [ ] **(f) Lost & Found Tab:** Commuter item-report form linked to `route_id` / `bus_id` / approximate boarding time (pending public backend endpoint contract).

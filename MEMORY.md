@@ -2,8 +2,8 @@
 
 ## Current Focus & Status
 
-- **Active Sprint:** Stage 1–2 Code & APIs Complete (Pending Physical Android Field Check & `Jawwad` → `main` Merge); Group-Mate Public Boundary Locked
-- **Target Component:** `Backend`, `ETM-Interface`, `Admin-Dashboard` (`Swaym-Yatri/` completion handed off to group mate via `Swaym-Yatri/GROUP_MATE_HANDOFF.md`)
+- **Active Sprint:** `Jawwad` synced with `origin/main` (`PR #16` merged at `d1124b4f`); Stage 4 consolidated onto Next.js 15 PWA (`Swaym-Yatri/`); preparing **Stage 5 (Lean MVP Intelligence)**
+- **Target Components:** `Backend`, `Admin-Dashboard`, `ETM-Interface`, `Swaym-Yatri` (`Swaym-Yatri/Expo-App/` **FROZEN / ARCHIVED**)
 - **Master Plan Source:** `MASTER_EXECUTION_LOG.md` (Synchronized)
 
 ---
@@ -12,70 +12,55 @@
 
 ### 1. Backend (`Backend/`)
 
-- [x] Single-app `core` architecture (`models.py`, `services.py`, `views.py`, `serializers.py`, `urls.py`).
+- [x] Single-app `core` architecture (`models.py`, `services.py`, `views.py`, `serializers.py`, `urls.py`) — "Fat Services, Thin Views".
 - [x] Custom SimpleJWT authentication via `EmployeeJWTAuthentication` (`authentication.py`) keyed to `emp_id`.
 - [x] PostgreSQL + PostGIS integration with GeoDjango spatial queries (`Distance()`, `ST_Distance_Sphere`).
-- [x] "Fat Services, Thin Views" pattern strictly enforced.
 - [x] Database migrations `0002_ticket_payment_method_incident.py` and `0003_farerule_discount_percentage.py` applied.
-- [x] All REST POST endpoints validated strictly via DRF Serializers before service execution.
-- [x] Idempotent data seeding via `core/management/commands/seed_trixul.py` maintaining active shift states.
-- [x] Safe environment template `Backend/.env.example` created.
-- [x] Shift closure endpoint implemented (`POST /api/v1/admin/shifts/<shift_id>/close/`).
-- [x] Incident State Machine API: `PATCH /api/v1/admin/incidents/<id>/acknowledge/` & resolve.
-- [x] Mid-shift bus swap endpoint (`POST /api/v1/admin/shifts/<id>/reassign-bus/`).
-- [x] ETM Batch Ingestion API (`POST /api/v1/sync/batch/`) for offline dead zones.
-- [x] Shift Ticket Summary API (`GET /api/v1/ticketing/shift/<shift_id>/summary/`) for live reconciliation.
-- [x] Dynamic Fare Control API (`GET` & `POST /api/v1/admin/fare-controls/`) supporting 10% midday discounts.
+- [x] All REST POST endpoints validated strictly via DRF Serializers before service execution; idempotent seeding via `seed_trixul.py`.
+- [x] Stage 1–3 operational endpoints live: `auth/login/`, `auth/refresh/`, `routes/<id>/`, `telemetry/heartbeat/`, `ticketing/issue/`, `sync/batch/`, `ticketing/shift/<id>/summary/`, `admin/fleet/`, `admin/dispatch-options/`, `admin/shifts/`, `admin/shifts/<id>/close/`, `admin/shifts/<id>/reassign-bus/`, `admin/revenue/`, `admin/incidents/`, `admin/incidents/<id>/acknowledge/`, `admin/fare-controls/`, `admin/routes/`, `admin/routes/create/`, `admin/stops/`.
+- [x] Read-only `/api/v1/public/*` Stage 4 boundary locked (`stops/`, `routes/`, `routes/<id>/`, `buses/live/`, `buses/<id>/eta/`, `auth/*`) with 4-tier `crowd_status` (`LOW <=35`, `MODERATE 36–45`, `FULL 46–56`, `OVERLOAD >=57` on 45+11 = 56 cap).
+- [x] **28/28** endpoint tests verified in `Backend/scripts/test_all_endpoints.py` (`last_test_results.json`: 2026-12-03).
+- [x] Mappls vs TomTom vs Ola Maps API shootout script & afternoon baseline rescued to `Backend/scripts/experiments/` (`compare_apis.py`, `shootout_results.csv`).
+- [ ] **Open Gap:** `PATCH /api/v1/admin/incidents/<id>/resolve/` (`ACKNOWLEDGED -> RESOLVED` transition exists in `Incident.STATUS_CHOICES` only; endpoint + UI missing).
+- [ ] **Open Gap:** Consolidate 3 duplicated kinematic $t=d/v$ spots in `Backend/core/services.py` (L241–243, L1336–1346, L1576–1579) into unified `ETAService` + segment-cached Mappls `route_eta` adapter.
 
 ### 2. ETM-Interface (`ETM-Interface/`)
 
-- [x] Zero-mock architecture — All actions communicate directly with PostgreSQL backend via Axios client.
-- [x] Pure Redux store integration across 6 slices (`conductor`, `route`, `ticket`, `alerts`, `bus`, `updates`).
-- [x] Compact mobile-first Ticket Booking UI with 2x2 vertical stepper grid (`Adult Male`, `Women 50% Off`, `Seniors 75+ Free`, `Children Half Fare`) and `SelectField` modal dropdowns across Ticket Booking, Emergency Alert, and Initializer screens.
-- [x] Smart 3-chip "From" stop selector (`Prev` / `GPS` / `Next`) using blending `MaterialCommunityIcons` instead of emojis.
-- [x] Fare table lookup by stop ID / stop name with distance-based dynamic fallback and hardened `currency`/`timeLabel` formatting.
-- [x] Emergency SOS broadcast integrated directly to backend `/api/v1/admin/incidents/` with offline storage fallback.
-- [x] Conductor end-of-shift reconciliation card with Cash vs UPI split in Ticket History connected to live PostgreSQL records (with `state.route.route` fix & virtualized `FlatList`).
-- [x] Rugged "Slide to SOS" swipe gesture component preventing accidental panic triggers on rough roads.
-- [x] Automated Offline/Online state indicator with background batch queue ingestion.
-- [x] Other Bus Routes screen connected to live backend fleet directory.
-- [x] Updates screen connected to live backend road incidents and emergency warnings.
-- [x] Dynamic mid-shift bus swap detection on heartbeat and accurate km/h GPS speed + timeline progress (`BusStatusScreen` / `LocationScreen`).
-- [x] Expo SDK 58 dependency alignment (`npx expo install --check` clean), `expo-location` plugin added in `app.json`, unused picker/tab packages removed, and web + Android bundles verified.
+- [x] Zero-mock Redux Toolkit store across 6 slices (`conductor`, `route`, `ticket`, `alerts`, `bus`, `updates`) wired to Django/PostGIS via Axios.
+- [x] Compact mobile-first Ticket Booking UI (`Adult Male`, `Women 50% Off`, `Seniors 75+ Free`, `Children Half Fare`), 3-chip smart stop selector, `SelectField` modal dropdowns, Cash/UPI shift reconciliation, and rugged Slide-to-SOS.
+- [x] Automated offline queue -> `/api/v1/sync/batch/` ingestion, mid-shift bus swap heartbeat sync, and `EXPO_PUBLIC_API_BASE_URL` / `app.config.js` hardening.
+- [x] Expo SDK `~58.1.1` / React `19.3.0` / React Native `0.88.1` verified on Node `v26.14.0` (`ETM-Interface/.gitignore` hardened for `/android/`, `/ios/`, keystores).
+- [ ] **Open Verification Gate (Physical Android Device Field Check):** Login -> live ticket -> airplane-mode offline queue -> reconnect `/api/v1/sync/batch/` -> 10s GPS heartbeat -> Slide-to-SOS.
+- *Design Lock:* Keep `ETM-Interface/` intentionally free of ML charts — fast ticketing + telemetry sensor only.
 
 ### 3. Admin-Dashboard (`Admin-Dashboard/`)
 
-- [x] Standalone sub-project (React 18 + Vite + Tailwind CSS + Leaflet + Recharts + Lucide).
-- [x] Persistent Global Revenue HUD & Active Fleet KPI banner in header across all pages.
-- [x] OpenStreetMap Leaflet map with pulsing real-time bus telemetry markers.
-- [x] 1-Click Short-Trip Deployment UI (Demand Surge Card) for depot managers.
-- [x] Route Volume & Occupancy Chart with standard 45-passenger red-line threshold driven purely by live database queries.
-- [x] Instant Shift Assignment connected directly to database conductors, buses, and routes.
-- [x] Incident action controls ("Acknowledge Alert" / "Resolve") to silence flashing SOS alarms.
-- [x] Mid-Shift Bus Swap UI inside Shift Management tab.
-- [x] Visual Route & Stop Builder with direct map-click pin extraction and real-time route polyline linking.
-- [x] Dynamic Fare Control Panel with 1-click 10% Midday Concession broadcast to active ETMs.
+- [x] Standalone React `18.3.1` + Vite `6.4.6` + Tailwind CSS + Leaflet + Recharts operational command center.
+- [x] Persistent Revenue HUD, CartoDB Dark Matter live fleet radar, 45-passenger threshold chart, 1-Click Short-Trip Surge Deploy, Shift Dispatcher + mid-shift bus swap, Visual Route/Stop Builder, Dynamic Fare Control (10% midday discount), and Incident `Acknowledge` (`OPEN -> ACKNOWLEDGED`).
+- [ ] **Open Gap:** Incident `Resolve` button & `/resolve/` integration (`ACKNOWLEDGED -> RESOLVED`).
+- [ ] **Open Gap:** Real-time WebSockets (Django Channels + Redis) — currently uses 10s HTTP polling (`useFleetData.js`), deferred until fleet scaling / Paper 2.
+- [ ] **Open Gap (Stage 5 UI):** Rule-Based Route Advisor cards wired to `Send to Dispatcher` (human-confirmed), Corridor O/D Load view (`Live vs +1 hr` toggle), and Bottleneck polyline overlays & surge pins on Leaflet Dark Matter (no chatbot).
+
+### 4. Swaym-Yatri (`Swaym-Yatri/`) — Single Active Passenger Client
+
+- [x] **Single-Client Lock:** `Swaym-Yatri/` (Next.js 15 + React `18.3.1` PWA) is the sole active passenger client. `Swaym-Yatri/Expo-App/` is **FROZEN / ARCHIVED**.
+- [x] **Theme Lock:** TRIXUL green palette retained (`#1f6b43` / `--green: #2c6d4f` in `globals.css`); Harsh's `3d157bb6` purple palette swap rejected.
+- [x] Ported from `origin/harsh` (`4f2b2fc4`): stacked From/To search layout, `searchRequestRef` race guard, non-blocking background `/eta/` loading, arrival-sorted flat bus list, and composite `${route_id}-${bus_id}` key fix.
+- [ ] **Remaining Stage 4 Ordered Tasks:** (a) reduce per-stop 10s `/eta/` fan-out, (b) auto-poll search `results` screen, (c) render 4-tier `crowd_status` badge (`LOW <=35`, `MODERATE 36–45`, `FULL 46–56`, `OVERLOAD >=57`), (d) Leaflet live map (`next/dynamic(..., { ssr: false })`), (e) QR Boarding Pass UI, (f) Lost & Found UI (pending backend endpoint).
 
 ---
 
-## Key System Architecture Rules Locked
+## Stage 5 Architecture Lock (Pragmatic Lean MVP vs. Paper 2 Research Split)
 
-- **Monorepo Boundaries:** No Node dependencies in `Backend/`, no Django code in frontends.
-- **Data Integrity:** Absolutely zero fake/mock data layers (`mockApi.js`, `mockData.js`). All states pull from live PostgreSQL queries.
-- **Contract Enforcement:** Backend `snake_case` serialized into frontend models or normalized at service boundaries.
-- **Incident State Machine:** Incidents must progress `OPEN` -> `ACKNOWLEDGED` -> `RESOLVED`.
-- **Engineering Scaling Rule:** Push real-time fleet GPS via WebSockets (Django Channels) rather than HTTP polling at scale.
+1. **Unified `ETAService` + Segment-Cached Mappls `route_eta` Adapter:** PostGIS route-stop snapping -> cached `stop_i -> stop_i+1` Mappls `route_eta` road time (`t_run`, TTL tuned to Mappls console quota) + deterministic dwell buffer (`t_dwell`) + $t=d/v$ fallback. *(Shootout note: Mappls `route_eta` beat TomTom `bus` and Ola Maps in `2026-12-09` afternoon tests; peak-hour/night runs and HTTP latency still to be logged for Paper 2.)*
+2. **SQL Live Occupancy + Corridor O/D Matrix:** Exact PostgreSQL aggregation of active `Ticket` rows (45+11 = 56, 4 tiers) + `GROUP BY source_stop_id, dest_stop_id` historical O/D table — deterministic SQL, not ML.
+3. **Isolated Synthetic History + Demand Surge Forecaster + Bottleneck Scoring (`Backend/ai_engine/`):** `generate_synthetic_history` targets **Neon `dev` ONLY** (isolated flag/schema so live demo revenue/tickets stay clean); train **XGBoost / LightGBM** locally, deploy lean `.joblib` inference (no PyTorch on Render) + speed-drop ratio Bottleneck Detector. *(Synthetic-trained models validate pipeline readiness, not real-world accuracy.)*
+4. **Deterministic Rule-Based Route Advisor (`Admin-Dashboard`):** Merges Surge + O/D + Bottleneck into ranked action cards (`Signal`, `Impact`, `Action`, `Send to Dispatcher` pre-filling Shift Dispatcher with `AI suggested` tag; human confirms). Not a chatbot or 5th ML model.
+5. **Paper 2 / Research Track & Stage 6:** BiLSTM / Residual DECN ETA ($\hat{T}_{\text{ETA}} = \sum \hat{t}_{\text{run}} + \sum \hat{t}_{\text{dwell}}$), IPF pass-holder / early-exit O/D reconstruction, real corridor Golden Test Set, GiST vs BRIN benchmarks (500–5,000 simulated buses), asymmetric ECDSA signed QR; Stage 6: Channels/WebSockets, IMU/vibration maintenance, NFC/RFID, ESC/POS printing, multi-tenant SaaS.
 
 ---
 
-## Completed & Next Strategic Goals
+## Operational Hygiene & Active Notes
 
-1. **Completed (`harsh` → `main` merged via PR #15; `Jawwad` Stage 1–2 Close-Out & Public Boundary):**
-   - Verified `ETM-Interface` `.env` (`API_BASE_URL` → `EXPO_PUBLIC_API_BASE_URL` + `extra.apiBaseUrl` in `app.config.js`), mobile UI/UX polish, and Expo SDK 58 alignment.
-   - Locked `Backend/core/` read-only `/api/v1/public/*` endpoints (`stops`, `routes` with `?origin=&destination=`, `buses/live` with 4-tier `crowd_status`, next stop & ETA, plus concession notes), configured `CORS_ALLOWED_ORIGINS` (`3000`, `5173`, `8081`), and verified zero sensitive field leakage via `Backend/scripts/test_all_endpoints.py`.
-2. **Delegated Track (Stage 4 — `Swaym-Yatri/`):**
-   - Verified actual stack: **Next.js 15 (`^15.5.29`) + React 18 (`^18.3.1`) PWA** at `Swaym-Yatri/`, plus **Expo SDK 58 (`~58.0.26`) + RN 0.88.1** mobile app at `Swaym-Yatri/Expo-App/`.
-   - Handoff contract, locked QR schema, and remaining checklist documented in `Swaym-Yatri/GROUP_MATE_HANDOFF.md`.
-3. **Next Immediate Goal:**
-   - Commit & merge `Jawwad` → `main` and complete the physical Android device field check on `ETM-Interface`.
-   - Start **Stage 5 (AI & Predictive Optimization)** using PostgreSQL ticket/telemetry logs (Demand Forecasting, O/D Matrix Reconstruction, LSTM ETA, timetable bottleneck detection) and **Stage 6 (Cloud Production & Hardware Integration)**.
+- **Secrets & DB Branch:** `Backend/.env` targets Neon `dev` and `Backend/ml_data/.env.ml` holds ML API keys; both are untracked and gitignored. **Open manual user task:** scrub commented `main` DB URL and admin credential notes from `Backend/.env` lines 20–24 and rotate password if exposed.
+- **Git Branch Hygiene:** `Jawwad` synced with `origin/main` (`d1124b4f`); temporary `feat/stage5-eta-demand`, rescued `ml-stage5`, and 0-ahead stale branches (`Etm-Harsh-feature`, `pushable-changes`, `setup/neon-db`) cleaned up; old branch `Harsh` (`7714d4a7`, 11/41) retained until reviewed.

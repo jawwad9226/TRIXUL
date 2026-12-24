@@ -8,9 +8,9 @@
   [![Django](https://img.shields.io/badge/Django-4.2-green.svg?logo=django&logoColor=white)](https://www.djangoproject.com/)
   [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-336791.svg?logo=postgresql&logoColor=white)](https://postgis.net/)
   [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
-  [![React Native](https://img.shields.io/badge/React_Native-Expo_54-000020.svg?logo=expo&logoColor=white)](https://expo.dev/)
+  [![React Native](https://img.shields.io/badge/React_Native-Expo_58-000020.svg?logo=expo&logoColor=white)](https://expo.dev/)
   [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC.svg?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-  [![Status](https://img.shields.io/badge/Stages_1--3-100%25_Complete-success.svg)](#-platform-roadmap)
+  [![Status](https://img.shields.io/badge/Stages_1--2-Merged_(PR_%2316)-success.svg)](#-platform-roadmap)
 </div>
 
 ---
@@ -39,21 +39,26 @@ TRIXUL/
 ├── Backend/                 # Django 4.2 + PostGIS Central Brain
 │   ├── core/                # Models, Fat Services, Thin Views, Serializers, URLs
 │   ├── management/commands/ # Idempotent demo database seeder (seed_trixul.py)
-│   ├── scripts/             # End-to-end 23-endpoint test suite & validation runners
+│   ├── scripts/             # 28-endpoint test suite & experiments/ (Mappls API shootout)
 │   └── requirements.txt     # Python backend dependencies
 │
-├── Admin-Dashboard/         # Web Command Center (React 18 + Vite + Tailwind CSS)
+├── Admin-Dashboard/         # Web Command Center (React 18 + Vite 6 + Tailwind CSS)
 │   ├── src/api/             # Axios client & centralized REST services
 │   ├── src/components/      # Persistent revenue HUD, Leaflet fleet radar, modal builders
 │   ├── src/hooks/           # Real-time 10s polling hooks for fleet, revenue, and incidents
 │   └── src/pages/           # Live Dashboard, Fleet HUD, Shift Dispatcher, Revenue, Incidents, Route Manager
 │
-├── ETM-Interface/           # Conductor Electronic Ticket Machine (React Native / Expo)
+├── ETM-Interface/           # Conductor Electronic Ticket Machine (React Native / Expo SDK 58)
 │   ├── src/components/      # Thumb-steppers, smart stop chips, MetricPill, TicketTile
 │   ├── src/screens/         # Ticketing, GPS status, Emergency Alert, Reconciliation, Fleet Directory
 │   ├── src/services/        # Axios API bridge, encrypted storage, and offline batch queue
 │   ├── src/store/           # Redux Toolkit store (conductor, route, ticket, bus, alerts, updates)
 │   └── src/utils/           # Dynamic fare calculator and government concession engines
+│
+├── Swaym-Yatri/             # Public Passenger Platform (Next.js 15 PWA — primary client; Expo-App/ archived)
+│   ├── app/                 # Welcome, OTP login, and commuter live tracker pages
+│   ├── components/          # Stacked stop search, ETA-sorted bus list, live stop timeline
+│   └── lib/                 # Sanitized /api/v1/public/* fetch client
 │
 └── Presentation/            # Platform assets, architecture decks, and visual branding
     └── Trixul.jpeg          # Official platform emblem
@@ -87,11 +92,11 @@ Depot managers can push instantaneous off-peak midday discounts (e.g., 10% off) 
 
 | Stage | Focus Area | Status | Key Deliverables |
 | :---: | :--- | :---: | :--- |
-| **Stage 1 & 2** | **ETM Node & Central Brain** | 🔄 *Code Complete (Field Check Pending)* | Django/PostGIS schema, mobile-first ETM UI, 2x2 steppers, GPS heartbeat, ticket issue, offline batch ingestion, shift closure, SDK 58 hardened. |
-| **Stage 3** | **Admin Command Center** | ✅ **100% Complete** | React 18 HUD, live Leaflet radar, 45-pax route saturation alerts, 1-click surge deploy, mid-shift bus swap, incident state machine, dynamic fare control. |
-| **Stage 4** | **Public Passenger Platform** | 🤝 *In Progress (Group Mate)* | `Swaym-Yatri/` (Next.js 15 + React 18 PWA & `Expo-App` SDK 58) wired to sanitized `/api/v1/public/*` endpoints; see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`. |
-| **Stage 5** | **AI & Predictive Optimization** | 🔄 *Next Goal* | XGBoost route volume forecasting 24-48h in advance, Origin-Destination (O/D) matrix reconstruction, traffic-aware LSTM arrival models. |
-| **Stage 6** | **Cloud & Hardware Integration** | 📋 *Backlog* | Production cloud migration, ESC/POS Bluetooth thermal receipt printers, NFC/RFID contactless tap-to-pay smart card scanners. |
+| **Stage 1 & 2** | **ETM Node & Central Brain** | ✅ *Merged (`PR #16`)* | Django/PostGIS schema, Expo SDK 58 ETM UI, 2x2 steppers, GPS heartbeat, offline batch sync, shift closure, 28/28 endpoint tests *(physical Android field check open)*. |
+| **Stage 3** | **Admin Command Center** | 🔄 *Core Ops Live* | React 18 + Vite 6 HUD, CartoDB Dark Matter radar, 45-pax surge alerts, 1-click deploy, mid-shift swap, incident `acknowledge/` *(open: `resolve/`, WebSockets, Stage 5 AI panels)*. |
+| **Stage 4** | **Public Passenger Platform** | 🤝 *Active (`Swaym-Yatri/` PWA)* | Next.js 15 PWA (`Expo-App/` archived) wired to `/api/v1/public/*` with stacked search & ETA-sorted bus list *(open: Leaflet map, `crowd_status` badge, QR pass, Lost & Found)*. |
+| **Stage 5** | **AI & Predictive Optimization** | 🔄 *Next Goal (MVP / Paper 2)* | **MVP:** Unified `ETAService` + cached Mappls `route_eta`, SQL O/D matrix, Neon `dev` `.joblib` XGBoost/LightGBM surge + speed-drop bottleneck, deterministic Route Advisor. **Research:** BiLSTM/DECN ETA & IPF O/D. |
+| **Stage 6** | **Cloud & Hardware Integration** | 📋 *Backlog* | Django Channels + Redis WebSockets, vibration/IMU maintenance, ESC/POS Bluetooth thermal printers, NFC/RFID smart card scanners, multi-tenant SaaS. |
 
 ---
 
@@ -122,7 +127,7 @@ python manage.py seed_trixul
 python manage.py runserver 0.0.0.0:8000
 ```
 
-> **Run Test Suite:** Verify all 23 API endpoints anytime with:
+> **Run Test Suite:** Verify all 28 API endpoints anytime with:
 > ```bash
 > python scripts/test_all_endpoints.py
 > ```

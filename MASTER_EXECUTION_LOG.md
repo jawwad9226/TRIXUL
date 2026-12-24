@@ -1,74 +1,82 @@
 # TRIXUL Master Execution Log
 
-This is the high-level, master tracking document for the entire TRIXUL platform. It tracks macro milestones across all stages and serves as the single source of truth for project-wide progress.
+This is the high-level master tracking document for the TRIXUL platform. It tracks verified engineering state across all stages and separates pragmatic MVP deliverables from Paper 2 research scope.
 
 ---
 
-## Stage 1 & 2: The ETM Node & Central Brain (Status: Code & APIs Complete — Pending Physical Android Device Field Check & `Jawwad` -> `main` Merge)
-The foundational data generator and database orchestrator.
+## Stage 1 & 2: The ETM Node & Central Brain (Status: Code Merged via PR #16 — Open Android Field Check Gate)
 
-- [x] Lock in Django, PostgreSQL, and PostGIS 9-table schema.
-- [x] Build rugged ETM React Native UI with thumb-steppers (eliminating manual text input).
-- [x] Integrate automated concession fare logic (Mahila Sanman Yojana, Senior Citizens).
-- [x] Implement 10-second GPS telemetry heartbeat via HTTP POST.
-- [x] Connect live PostgreSQL ticket logging and end-of-shift reconciliation (Cash vs. UPI).
-- [x] Implement Batch Ingestion API (`/api/v1/sync/batch/`) for ETMs emerging from offline rural dead zones.
-- [x] Build Depot Shift Closure endpoint (`POST /api/v1/admin/shifts/<id>/close/`) to calculate total shift collections automatically.
-- [x] Refine the ETM "Slide to SOS" gesture to prevent accidental panic triggers on bumpy roads.
-- [x] Wire automated connectivity detection to fully automate the ETM's Offline/Online UI badge.
-- [x] Complete ETM mobile UI/UX polish: compact 2x2 passenger stepper grid, icon-blended quick-stop chips, unified `SelectField` modal dropdowns, dark-mode contrast fixes, and Expo SDK 58 dependency/bundle hardening.
+The foundational conductor terminal, telemetry pipeline, and PostGIS database orchestrator.
 
----
-
-## Stage 3: Admin Command Center (Status: 100% Complete)
-The web-based operational hub for fleet management.
-
-- [x] Scaffold React 18 Admin Dashboard and connect to Django APIs.
-- [x] Build Live Fleet Radar using CartoDB Dark Matter tiles.
-- [x] Build Depot Revenue Dashboard tracking live Cash/UPI splits.
-- [x] Add a visual 45-passenger red-line threshold on Recharts bar graphs for instant route saturation cues.
-- [x] Add 1-Click Short-Trip Deployment UI (Demand Surge Card) for the depot manager.
-- [x] Synchronize Fleet Radar telemetry with ETM 10-second heartbeat cadence (HTTP polling).
-- [x] Implement Incident State Machine (add an "Acknowledge/Resolve" API to silence flashing SOS UI alerts).
-- [x] Build Mid-Shift Reassignment protocol to dynamically swap buses during highway breakdowns without losing shift data.
-- [x] Implement Dynamic Fare Control toggles (pushing a 10% midday discount to all active ETMs).
+- [x] Lock in Django 4.2+, PostgreSQL, and PostGIS 9-table schema (`core`).
+- [x] Build rugged ETM React Native UI (Expo SDK `~58.1.1`, React `19.3.0`, RN `0.88.1`, Node `v26.14.0`) with 2x2 thumb-steppers and `SelectField` modal dropdowns.
+- [x] Integrate automated concession fare logic (Mahila Sanman Yojana 50%, Senior Citizens 75+ Free, Children Half Fare) and 45+11 = 56 capacity limits.
+- [x] Implement 10-second GPS telemetry heartbeat (`POST /api/v1/telemetry/heartbeat/`).
+- [x] Connect live PostgreSQL ticket logging, Cash/UPI shift summary (`GET /api/v1/ticketing/shift/<id>/summary/`), and Depot Shift Closure (`POST /api/v1/admin/shifts/<id>/close/`).
+- [x] Implement offline dead-zone Batch Ingestion API (`POST /api/v1/sync/batch/`) and rugged Slide-to-SOS gesture.
+- [x] Harden `EXPO_PUBLIC_API_BASE_URL` via `app.config.js` (`ETM-Interface/.gitignore` hardened for `/android/`, `/ios/`, keystores) and verify **28/28** endpoint tests in `Backend/scripts/test_all_endpoints.py`.
+- [ ] **Open Verification Gate (Physical Android ETM Field Check):** Login -> live ticket -> airplane-mode offline queue -> reconnect `/api/v1/sync/batch/` -> 10s GPS heartbeat -> Slide-to-SOS.
 
 ---
 
-## Stage 4: Public Passenger Platform — Swaym Yatri (Status: Delegated to Group Mate)
-The commuter-facing application (`Swaym-Yatri/`: **Next.js 15 + React 18 PWA** + companion **Expo SDK 58 / React Native 0.88.1** app in `Swaym-Yatri/Expo-App/`). Sanitized `/api/v1/public/*` backend boundary (`stops`, `routes`, `buses/live`, `eta`, `auth/*`) is locked and documented in `Swaym-Yatri/GROUP_MATE_HANDOFF.md`; remaining UI completion is owned by the group mate.
+## Stage 3: Admin Command Center (Status: Operational MVP Complete — Resolve Transition, WebSockets & Stage 5 AI Panels Open)
 
-- [x] Build sanitized read-only `/api/v1/public/*` endpoints (`stops`, `routes`, `buses/live`, `eta`) with 4-tier Crowd-Sense (`LOW`/`MODERATE`/`FULL`/`OVERLOAD`), PostGIS ETA, and concession metadata.
-- [x] Scaffold Next.js 15 + React 18 PWA (`Swaym-Yatri/`) and companion Expo SDK 58 client (`Swaym-Yatri/Expo-App/`) wired to `/api/v1/public/*`.
-- [ ] Remaining commuter features (live map tracking, Dynamic ETA UI, 4-tier Crowdedness badge, Digital Boarding Pass QR, Lost & Found) — *owned by group mate (see `Swaym-Yatri/GROUP_MATE_HANDOFF.md`)*.
+The React `18.3.1` + Vite `6.4.6` web command center for depot managers.
 
----
-
-## Stage 5: AI & Predictive Optimization (Next Goal — Primary Track)
-The intelligence layer training on PostgreSQL ticket and telemetry logs.
-
-- [ ] Train Demand Forecasting models (e.g., XGBoost, Pandas) to predict specific route overflows 24–48 hours in advance.
-- [ ] Implement Origin-Destination (O/D) Matrix Reconstruction algorithms to mathematically infer passenger alighting patterns from fare-box data.
-- [ ] Upgrade standard ETAs to Deep Sequence Modeling (LSTMs) for traffic-aware, highly precise arrival predictions during congestion.
-- [ ] Build algorithmic bottleneck detection to suggest automated timetable adjustments.
-- [ ] Integrate Predictive Vehicle Maintenance models using ETM vibration and speed anomaly telematics.
+- [x] Scaffold Admin Dashboard connected to verified live Django APIs (`fleet/`, `dispatch-options/`, `shifts/`, `reassign-bus/`, `close/`, `revenue/`, `incidents/`, `incidents/<id>/acknowledge/`, `stops/`, `routes/create/`, `fare-controls/`).
+- [x] Build Live Fleet Radar (CartoDB Dark Matter), Depot Revenue Cash/UPI split HUD, and Recharts 45-passenger threshold graph.
+- [x] Add 1-Click Short-Trip Deployment UI, Instant Shift Dispatcher, Mid-Shift Bus Swap (`reassign-bus/`), Visual Route/Stop Builder, and 10% Midday Fare Control toggle.
+- [x] Implement Incident Acknowledge (`OPEN -> ACKNOWLEDGED` via `PATCH /api/v1/admin/incidents/<id>/acknowledge/`).
+- [ ] **Open Gap:** Add `PATCH /api/v1/admin/incidents/<id>/resolve/` (`ACKNOWLEDGED -> RESOLVED`) backend endpoint and UI action button.
+- [ ] **Open Gap:** Real-time WebSockets (Django Channels + Redis) — currently operates on 10-second HTTP polling (`useFleetData.js`); deferred until fleet scaling / Paper 2.
+- [ ] **Open Gap (Stage 5 UI):** Rule-Based Route Advisor cards wired to `Send to Dispatcher`, Corridor O/D Load view (`Live vs +1 hr` toggle), and Bottleneck polyline overlays & surge pins on Leaflet Dark Matter (no chatbot).
 
 ---
 
-## Stage 6: Cloud Production & Hardware Integration
-Moving from local development to real-world highway deployment.
+## Stage 4: Public Passenger Platform — Swaym Yatri (Status: Active Next.js 15 PWA — `Expo-App/` Frozen/Archived)
 
-- [ ] Migrate the Django and PostGIS database from localhost to a production cloud provider (AWS EC2 + RDS, or Render).
-- [ ] Integrate Bluetooth ESC/POS protocol in the ETM app to support handheld thermal receipt printers.
-- [ ] Integrate NFC/RFID tap-to-pay smart card scanners within the ETM interface.
-- [ ] Deploy multi-tenant SaaS architecture schema partitioning to allow private operators and MSRTC to share the platform securely.
+The commuter-facing application locked to a **single primary client**: `Swaym-Yatri/` (**Next.js 15 + React 18 PWA**). `Swaym-Yatri/Expo-App/` is **FROZEN / ARCHIVED** (no further feature commits). TRIXUL green branding (`#1f6b43`) is locked.
+
+- [x] Lock sanitized read-only `/api/v1/public/*` boundary (`stops/`, `routes/`, `routes/<id>/`, `buses/live/`, `buses/<id>/eta/`, `auth/*`) with 4-tier `crowd_status` (`LOW <=35`, `MODERATE 36–45`, `FULL 46–56`, `OVERLOAD >=57`).
+- [x] Port Harsh's `4f2b2fc4` stacked search layout, `searchRequestRef` stale-response guard, non-blocking background `/eta/` loading, and arrival-sorted bus list + composite `${route_id}-${bus_id}` key fix in `Swaym-Yatri/components/TransitDashboard.jsx`.
+- [ ] Reduce per-stop 10s `/eta/` fan-out (coordinate with unified backend ETA payload) and auto-poll the search `results` screen.
+- [ ] Render the 4-tier `crowd_status` badge (`LOW`, `MODERATE`, `FULL`, `OVERLOAD`) cleanly on commuter bus cards.
+- [ ] Install Leaflet and add interactive Live Map Tracking via `next/dynamic(..., { ssr: false })`.
+- [ ] Build Digital Boarding Pass QR UI (locked offline-compatible payload) and Lost & Found UI (pending backend public endpoint contract).
+
+---
+
+## Stage 5: AI & Predictive Optimization (Status: Next Goal — Pragmatic Lean MVP vs. Paper 2 Research Split)
+
+### Lean Production MVP (Backend + Admin-Dashboard; `ETM-Interface/` remains telemetry/ticketing only)
+
+- [x] Complete initial 3-way API shootout (`Backend/scripts/experiments/compare_apis.py` & `shootout_results.csv`, 2026-12-09 afternoon runs): Mappls `route_eta` beat TomTom `bus` and Ola Maps *(caveat: peak-hour/night runs and HTTP latency still need logging before Paper 2)*.
+- [ ] **5.1 Unified `ETAService` + Segment-Cached Mappls `route_eta` Adapter:** Consolidate the 3 duplicated kinematic $t=d/v$ spots in `Backend/core/services.py` (L241–243, L1336–1346, L1576–1579) into ONE `ETAService`. Snap noisy bus GPS to PostGIS route-stop sequence first, cache `stop_i -> stop_i+1` Mappls `route_eta` road duration (`t_run`, TTL tuned to verified Mappls console quota — never call per-ping or per-commuter), add deterministic dwell buffer (`t_dwell`), and fall back gracefully to $t=d/v$ on timeout/429.
+- [ ] **5.2 SQL Live Occupancy + Corridor O/D Matrix:** Exact PostgreSQL aggregation of active `Ticket` rows (45+11 = 56, 4 tiers) + `GROUP BY source_stop_id, dest_stop_id` historical Corridor O/D Matrix table for Admin Analytics (explicitly SQL, not ML).
+- [ ] **5.3 Isolated Synthetic History + Demand Surge Forecaster + Bottleneck Scoring (`Backend/ai_engine/`):** Run `generate_synthetic_history` on **Neon `dev` ONLY** (isolated flag/schema so live demo totals are untouched) for 60–90 days of noisy MSRTC corridor logs. Train **XGBoost / LightGBM Demand Surge Forecaster** locally, deploy lean `.joblib` artifact (NO PyTorch on Render), and add speed-drop ratio **Bottleneck Detector** flagging recurring delay segments. *(Honesty note: synthetic training proves pipeline readiness, not real-world accuracy.)*
+- [ ] **5.4 Deterministic Rule-Based Route Advisor (`Admin-Dashboard`):** Merge Surge + O/D load + Bottleneck delay into ranked action cards (`Signal`, `Impact`, `Action`, `Send to Dispatcher` -> pre-fills Shift Dispatcher with `AI suggested` tag; human confirms). Not a 5th ML model and not a chatbot.
+
+### 5.5 Paper 2 / Research Track (Empirical Validation & Advanced Models)
+
+- [ ] Upgrade ETA research prototype to Residual Cross-Network / BiLSTM decomposition ($\hat{T}_{\text{ETA}} = \sum \hat{t}_{\text{run}} + \sum \hat{t}_{\text{dwell}}$).
+- [ ] Implement constrained-optimisation / Iterative Proportional Fitting (IPF) pass-holder & early-exit O/D reconstruction.
+- [ ] Validate against external public transit datasets plus a real corridor Golden Test Set (including peak-hour/night Mappls vs Google latency & accuracy logs).
+- [ ] Benchmark PostgreSQL spatial indexing (GiST vs BRIN across 500–5,000 simulated buses) and evaluate asymmetric ECDSA signed-QR verification.
+
+---
+
+## Stage 6: Cloud Production & Hardware Integration (Backlog)
+
+- [ ] Upgrade real-time fleet push to Django Channels + Redis WebSockets (`asgi.py`) at scale.
+- [ ] Integrate vibration/IMU-based Predictive Vehicle Maintenance from ETM telematics.
+- [ ] Integrate Bluetooth ESC/POS thermal receipt printers and NFC/RFID contactless smart card scanners in `ETM-Interface/`.
+- [ ] Harden multi-tenant SaaS schema/operator isolation for private operators alongside MSRTC.
 
 ---
 
 ## Academic Publishing Track (Parallel Goal)
-Filing research papers to scientifically validate the TRIXUL engineering.
 
-- [ ] Finalize the selection of 4 master research topics (2 for AI/Data, 2 for Systems/Security) with the project guide.
-- [ ] Complete literature reviews (10-15 base papers) for the chosen domains.
-- [ ] Extract empirical proof (Django API latencies, PostGIS query speeds, simulated LSTM accuracy) directly from the TRIXUL codebase.
-- [ ] Draft and format findings into 6-page IEEE/Springer standard papers for 8th Semester submission.
+- [ ] Finalize 4 research topics (2 AI/Data, 2 Systems/Security) with the project guide.
+- [ ] Complete literature reviews (10–15 base papers per domain).
+- [ ] Extract empirical benchmarks (Django/PostGIS latency, GiST vs BRIN scaling, Mappls vs Golden Test Set vs DECN ETA accuracy) directly from TRIXUL.
+- [ ] Draft 6-page IEEE/Springer standard papers for 8th Semester submission.
