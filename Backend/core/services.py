@@ -13,6 +13,7 @@ from django.contrib.gis.db.models.functions import Distance
 from django.core.cache import cache
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
+from .eta_service import ETAService
 from .models import Route, RouteStop, FareRule, Stop, Shift, BusLocation, Ticket, Incident, Employee, Bus
 
 logger = logging.getLogger(__name__)
@@ -227,20 +228,20 @@ class TelemetryService:
             timestamp=timestamp
         )
 
-        # Real PostGIS calculation: Find stops on route ordered by distance
-        route_stops, closest_rs = _closest_route_stop(shift.route, current_location)
-
-        if route_stops and closest_rs:
-            current_stop_name = closest_rs.stop.stop_name
-
-            # Next stop is the subsequent sequence stop, or destination if at the final stop
-            next_rs = next((rs for rs in route_stops if rs.sequence > closest_rs.sequence), None)
-            next_stop_name = next_rs.stop.stop_name if next_rs else closest_rs.stop.stop_name
-
-            # ETA calculation
-            dist_diff = abs(next_rs.distance_km - closest_rs.distance_km) if next_rs else 0.0
-            eff_speed = speed if speed > 10 else 35.0  # default 35 km/h if stationary
-            eta_mins = max(2, int((dist_diff / eff_speed) * 60)) if next_rs else 0
+        # Unified ETA computation (allow_live_refresh=False so 10s heartbeats never block on HTTP)
+        eta_info = ETAService.compute_bus_eta(
+            shift,
+            bus_point=current_location,
+            speed_kmh=speed,
+            last_updated_at=timestamp,
+            allow_live_refresh=False,
+            max_live_fetches=0,
+            only_next_stop=True,
+        )
+        if eta_info and eta_info["current_rs"]:
+            current_stop_name = eta_info["current_stop_name"]
+            next_stop_name = eta_info["next_stop_name"]
+            eta_mins = eta_info["eta_minutes"] if eta_info["eta_minutes"] is not None else 0
         else:
             current_stop_name = "In Transit"
             next_stop_name = "Route End"
@@ -1077,6 +1078,8 @@ class AdminIncidentService:
                 "message": inc.message,
                 "status": inc.status,
                 "timestamp": inc.timestamp.isoformat(),
+                "resolved_at": inc.resolved_at.isoformat() if inc.resolved_at else None,
+                "resolved_by": inc.resolved_by.emp_id if inc.resolved_by else None,
                 "shift_id": inc.shift.shift_id,
                 "conductor_name": inc.shift.emp.name,
                 "bus_number": inc.shift.bus.registration_number,
@@ -1151,6 +1154,36 @@ class AdminIncidentService:
             "incident_status": "ACKNOWLEDGED",
             "message": f"Incident {incident_id} acknowledged and silenced."
         }
+
+    @staticmethod
+    def resolve_incident(incident_id, resolved_by=None):
+        """Transitions an OPEN or ACKNOWLEDGED incident to RESOLVED (idempotent)."""
+        incident = Incident.objects.select_related('resolved_by').filter(incident_id=incident_id).first()
+        if not incident:
+            return {"status": "error", "message": "Incident not found"}, 404
+
+        already_resolved = incident.status == 'RESOLVED'
+        if not already_resolved:
+            incident.status = 'RESOLVED'
+            if not incident.resolved_at:
+                incident.resolved_at = timezone.now()
+            if resolved_by is not None and incident.resolved_by_id is None:
+                incident.resolved_by = resolved_by
+            incident.save(update_fields=['status', 'resolved_at', 'resolved_by'])
+
+        return {
+            "status": "success",
+            "incident_id": incident.incident_id,
+            "incident_status": incident.status,
+            "already_resolved": already_resolved,
+            "resolved_at": incident.resolved_at.isoformat() if incident.resolved_at else None,
+            "resolved_by": incident.resolved_by.emp_id if incident.resolved_by else None,
+            "message": (
+                f"Incident {incident_id} already resolved."
+                if already_resolved
+                else f"Incident {incident_id} marked RESOLVED."
+            ),
+        }, 200
 
 
 # ============================================================
@@ -1308,7 +1341,7 @@ class PublicTransitService:
 
     @classmethod
     def _shift_live_state(cls, shift, ordered_stops=None):
-        """Resolves latest BusLocation, closest route stop via PostGIS, and Stage 4 crowdedness."""
+        """Resolves latest BusLocation, directed edge snap + Mappls ETA, and Stage 4 crowdedness."""
         stops = ordered_stops if ordered_stops is not None else cls._ordered_route_stops(shift.route)
         latest_loc = BusLocation.objects.filter(shift=shift).order_by('-timestamp').first()
         now = timezone.now()
@@ -1318,9 +1351,7 @@ class PublicTransitService:
             speed_kmh = float(latest_loc.speed or 0.0)
             last_updated_at = latest_loc.timestamp
             is_stale = (now - latest_loc.timestamp) > timedelta(seconds=cls.STALE_THRESHOLD_SECONDS)
-            annotated_stops, closest_rs = _closest_route_stop(shift.route, bus_point)
         else:
-            annotated_stops = stops
             closest_rs = stops[0] if stops else None
             if not closest_rs or not closest_rs.stop.gps_location:
                 return None
@@ -1329,21 +1360,23 @@ class PublicTransitService:
             last_updated_at = now
             is_stale = True
 
-        next_rs = next(
-            (rs for rs in annotated_stops if closest_rs and rs.sequence > closest_rs.sequence),
-            None,
+        eta_info = ETAService.compute_bus_eta(
+            shift,
+            ordered_stops=stops,
+            bus_point=bus_point,
+            speed_kmh=speed_kmh,
+            last_updated_at=last_updated_at,
+            is_stale=is_stale,
+            allow_live_refresh=True,
+            max_live_fetches=1,
+            only_next_stop=True,
         )
-        if next_rs and closest_rs:
-            dist_km = (
-                round(next_rs.dist.km, 3)
-                if getattr(next_rs, "dist", None) is not None
-                else abs(next_rs.distance_km - closest_rs.distance_km)
-            )
-            eff_speed = speed_kmh if speed_kmh > 5 else 35.0
-            eta_minutes = 0 if dist_km < 0.2 else math.ceil((dist_km / eff_speed) * 60)
-        else:
-            next_rs = closest_rs
-            eta_minutes = 0 if closest_rs else None
+        if not eta_info:
+            return None
+
+        closest_rs = eta_info["current_rs"]
+        next_rs = eta_info["next_rs"] or closest_rs
+        eta_minutes = eta_info["eta_minutes"]
 
         pax = Ticket.objects.filter(shift=shift).aggregate(pax=Sum('passenger_count'))['pax'] or 0
         capacity = shift.bus.capacity_total or 56
@@ -1559,33 +1592,38 @@ class PublicTransitService:
         return {"data_source": "live", "buses": buses}
 
     @classmethod
-    def get_bus_eta(cls, bus_id, stop_id):
+    def get_bus_eta(cls, bus_id, stop_id=None):
         shift = Shift.objects.filter(bus__bus_id=bus_id, status='Active').select_related('bus', 'route').first()
         if shift is None:
             return {"error": "No active bus found."}, 404
 
-        stop_on_route = RouteStop.objects.filter(route=shift.route, stop__stop_id=stop_id).select_related('stop').first()
-        if stop_on_route is None:
-            return {"error": "Stop is not on the bus's active route."}, 404
+        if stop_id is not None:
+            stop_on_route = RouteStop.objects.filter(route=shift.route, stop__stop_id=stop_id).select_related('stop').first()
+            if stop_on_route is None:
+                return {"error": "Stop is not on the bus's active route."}, 404
 
-        state = cls._shift_live_state(shift)
-        if not state:
+        eta_info = ETAService.compute_bus_eta(
+            shift,
+            target_stop_id=stop_id,
+            allow_live_refresh=True,
+            max_live_fetches=2,
+        )
+        if not eta_info:
             return {"error": "Bus location is not available yet."}, 404
-        bus_point = state["bus_point"]
-        # Execute PostGIS spatial distance computation in PostgreSQL
-        target_stop = Stop.objects.filter(stop_id=stop_id).annotate(dist=Distance('gps_location', bus_point)).first()
-        distance_km = round(target_stop.dist.km, 3) if target_stop and target_stop.dist else 0.0
-        eff_speed = state["speed_kmh"] if state["speed_kmh"] > 5 else 35.0
-        eta_minutes = 0 if distance_km < 0.2 else math.ceil((distance_km / eff_speed) * 60)
 
         return {
-            "bus_id": bus_id,
-            "stop_id": stop_id,
-            "distance_km": distance_km,
-            "eta_minutes": eta_minutes,
-            "speed_kmh": state["speed_kmh"],
-            "last_updated_at": state["last_updated_at"],
-            "is_stale": state["is_stale"],
-            "data_source": "live",
+            "bus_id": eta_info["bus_id"],
+            "stop_id": eta_info["stop_id"],
+            "distance_km": eta_info["distance_km"],
+            "eta_minutes": eta_info["eta_minutes"],
+            "speed_kmh": eta_info["speed_kmh"],
+            "last_updated_at": eta_info["last_updated_at"],
+            "is_stale": eta_info["is_stale"],
+            "data_source": eta_info["data_source"],
+            "passed": eta_info["passed"],
+            "eta_source": eta_info["eta_source"],
+            "traffic_updated_at": eta_info["traffic_updated_at"],
+            "dwell_seconds_per_stop": eta_info["dwell_seconds_per_stop"],
+            "upcoming_stops": eta_info["upcoming_stops"],
         }, 200
 

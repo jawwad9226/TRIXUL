@@ -189,3 +189,16 @@ SIMPLE_JWT = {
     'USER_ID_FIELD': 'emp_id',
     'USER_ID_CLAIM': 'emp_id',
 }
+
+# ============================================================
+# STAGE 5.1 — Unified ETA & Segment-Cached Mappls Adapter
+# ============================================================
+MAPPLS_API_KEY = os.environ.get('MAPPLS_API_KEY', '')
+MAPPLS_ETA_ENABLED = os.environ.get('MAPPLS_ETA_ENABLED', 'False').lower() == 'true'
+MAPPLS_RESOURCE = os.environ.get('MAPPLS_RESOURCE', 'route_eta')
+MAPPLS_SEGMENT_CACHE_TTL_SECONDS = int(os.environ.get('MAPPLS_SEGMENT_CACHE_TTL_SECONDS', '600'))
+MAPPLS_MAX_STALE_SECONDS = int(os.environ.get('MAPPLS_MAX_STALE_SECONDS', '21600'))
+MAPPLS_DAILY_BUDGET = int(os.environ.get('MAPPLS_DAILY_BUDGET', '1000'))
+MAPPLS_TIMEOUT_SECONDS = float(os.environ.get('MAPPLS_TIMEOUT_SECONDS', '2.5'))
+ETA_BASE_DWELL_SECONDS = int(os.environ.get('ETA_BASE_DWELL_SECONDS', '60'))
+ETA_FALLBACK_SPEED_KMH = float(os.environ.get('ETA_FALLBACK_SPEED_KMH', '35.0'))

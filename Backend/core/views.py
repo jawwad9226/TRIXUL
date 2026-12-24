@@ -3,9 +3,10 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.views import APIView
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
+from .authentication import EmployeeJWTAuthentication
 from .services import (
     RouteService, TelemetryService, TicketingService,
     AdminFleetService, AdminShiftService, AdminRevenueService, AdminIncidentService,
@@ -197,6 +198,17 @@ class AdminIncidentView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+class IsAdminEmployee(BasePermission):
+    message = "Admin role required to perform this action."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and getattr(request.user, "is_authenticated", False)
+            and getattr(request.user, "role", None) == "Admin"
+        )
+
+
 class AdminIncidentAcknowledgeView(APIView):
     authentication_classes = []
     permission_classes = []
@@ -207,6 +219,16 @@ class AdminIncidentAcknowledgeView(APIView):
         if result.get("status") == "error":
             return Response(result, status=status.HTTP_400_BAD_REQUEST)
         return Response(result, status=status.HTTP_200_OK)
+
+
+class AdminIncidentResolveView(APIView):
+    authentication_classes = [EmployeeJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
+
+    def patch(self, request, incident_id):
+        """PATCH /api/v1/admin/incidents/<incident_id>/resolve/ — Resolve an incident (Admin JWT only)"""
+        result, response_status = AdminIncidentService.resolve_incident(incident_id, resolved_by=request.user)
+        return Response(result, status=response_status)
 
 
 class AdminShiftReassignBusView(APIView):
@@ -452,7 +474,7 @@ class PublicBusEtaView(PublicAPIView):
             return Response(query.errors, status=status.HTTP_400_BAD_REQUEST)
         result, response_status = PublicTransitService.get_bus_eta(
             bus_id,
-            query.validated_data["stop_id"],
+            query.validated_data.get("stop_id"),
         )
         if response_status != status.HTTP_200_OK:
             return Response(result, status=response_status)
