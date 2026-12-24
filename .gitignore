@@ -3,13 +3,13 @@
 venv/
 .venv/
 env/
+# Local environment files; keep safe example templates available for Git.
 .env
 .env.*
-.env.examples
+!.env.example
+!.env.*.example
 
 .env/
-.env
-.env.*
 cache/
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -18,9 +18,9 @@ __pycache__/
 *.pyd
 *.db
 db.sqlite3
-media/
-static/
-staticfiles/
+*.sqlite3
+Backend/media/
+Backend/staticfiles/
 Backend/scripts/last_test_results.json
 .pytest_cache/
 
@@ -35,11 +35,17 @@ local_settings.py
 
 # --- Node / Expo / React Native ---
 node_modules/
+.expo-shared/
 .expo/
 .next/
 .vite/
 dist/
+dist-ssr/
 build/
+out/
+web-build/
+coverage/
+*.tsbuildinfo
 .husky/
 
 # Expo debug/log files
