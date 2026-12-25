@@ -144,7 +144,7 @@ class LiveBusQuerySerializer(serializers.Serializer):
 
 
 class EtaQuerySerializer(serializers.Serializer):
-    stop_id = serializers.CharField(max_length=50)
+    stop_id = serializers.CharField(max_length=50, required=False, allow_blank=False)
 
 
 class StopSerializer(serializers.Serializer):
@@ -240,13 +240,32 @@ class LiveBusListResponseSerializer(serializers.Serializer):
     buses = LiveBusSerializer(many=True)
 
 
+class UpcomingStopEtaSerializer(serializers.Serializer):
+    stop_id = serializers.CharField()
+    stop_name = serializers.CharField()
+    stop_sequence = serializers.IntegerField()
+    distance_km = serializers.FloatField()
+    eta_minutes = serializers.IntegerField()
+    estimated_arrival_iso = serializers.CharField()
+    eta_source = serializers.CharField()
+
+
 class EtaResponseSerializer(serializers.Serializer):
     bus_id = serializers.CharField()
-    stop_id = serializers.CharField()
+    stop_id = serializers.CharField(allow_null=True)
     distance_km = serializers.FloatField(allow_null=True)
     eta_minutes = serializers.IntegerField(allow_null=True)
     speed_kmh = serializers.FloatField(allow_null=True)
     last_updated_at = serializers.DateTimeField(allow_null=True)
     is_stale = serializers.BooleanField()
     data_source = serializers.ChoiceField(choices=["demo", "live", "unavailable"])
+    passed = serializers.BooleanField(default=False)
+    eta_source = serializers.CharField()
+    traffic_updated_at = serializers.DateTimeField(allow_null=True)
+    dwell_seconds_per_stop = serializers.IntegerField()
+    congestion_ratio = serializers.FloatField(allow_null=True, required=False)
+    congestion_scope = serializers.ChoiceField(choices=["leg", "route"], allow_null=True, required=False)
+    traffic_basis = serializers.CharField(allow_null=True, required=False)
+    attribution = serializers.CharField(allow_null=True, required=False)
+    upcoming_stops = UpcomingStopEtaSerializer(many=True)
 

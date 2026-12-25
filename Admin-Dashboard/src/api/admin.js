@@ -32,6 +32,9 @@ export const fetchIncidents = () => client.get('/api/v1/admin/incidents/')
 export const acknowledgeIncident = (incidentId) =>
   client.patch(`/api/v1/admin/incidents/${incidentId}/acknowledge/`)
 
+export const resolveIncident = (incidentId) =>
+  client.patch(`/api/v1/admin/incidents/${incidentId}/resolve/`)
+
 // ── Route & Stop Master Data Management ──────────────────────────────────────
 export const fetchRoutes = () => client.get('/api/v1/admin/routes/')
 export const createRoute = (payload) => client.post('/api/v1/admin/routes/create/', payload)

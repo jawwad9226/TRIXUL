@@ -4,7 +4,7 @@ from .views import (
     RouteInitializationView, TelemetryHeartbeatView, TicketIssueView, ConductorLoginView,
     CustomTokenRefreshView,
     AdminFleetView, AdminShiftView, AdminShiftCloseView, AdminRevenueView, AdminIncidentView,
-    AdminDispatchOptionsView, AdminIncidentAcknowledgeView, AdminShiftReassignBusView,
+    AdminDispatchOptionsView, AdminIncidentAcknowledgeView, AdminIncidentResolveView, AdminShiftReassignBusView,
     AdminRouteListView, AdminRouteCreateView, AdminRouteDetailView, AdminStopListView, AdminStopDetailView,
     BatchTicketSyncView, ShiftTicketSummaryView, AdminFareControlView,
     CsrfTokenView, OtpRequestView, OtpVerifyView, AuthSessionView, LogoutView,
@@ -34,6 +34,7 @@ urlpatterns = [
     path('api/v1/admin/revenue/', AdminRevenueView.as_view(), name='admin_revenue'),
     path('api/v1/admin/incidents/', AdminIncidentView.as_view(), name='admin_incidents'),
     path('api/v1/admin/incidents/<str:incident_id>/acknowledge/', AdminIncidentAcknowledgeView.as_view(), name='admin_incident_acknowledge'),
+    path('api/v1/admin/incidents/<str:incident_id>/resolve/', AdminIncidentResolveView.as_view(), name='admin_incident_resolve'),
     path('api/v1/admin/fare-controls/', AdminFareControlView.as_view(), name='admin_fare_controls'),
 
     # ── Route & Stop Master Data Management ────────────────────────────────────

@@ -79,9 +79,52 @@ class Incident(models.Model):
     location = models.PointField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='OPEN')
     timestamp = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        Employee,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='resolved_incidents',
+    )
 
 class BusLocation(models.Model):
     shift = models.ForeignKey(Shift, on_delete=models.CASCADE)
     current_location = models.PointField()
     speed = models.FloatField()
     timestamp = models.DateTimeField()
+
+
+class RouteSegmentTravelTime(models.Model):
+    """Short-lived operational road travel-time cache (ToS: never feed into ML training)."""
+    SOURCE_CHOICES = (
+        ('mappls_world_car', 'Mappls World Car'),
+        ('kinematic', 'Kinematic Fallback'),
+    )
+    from_stop = models.ForeignKey(Stop, on_delete=models.CASCADE, related_name='outgoing_segment_etas')
+    to_stop = models.ForeignKey(Stop, on_delete=models.CASCADE, related_name='incoming_segment_etas')
+    duration_seconds = models.PositiveIntegerField()
+    typical_duration_seconds = models.IntegerField(null=True, blank=True)
+    traffic_basis = models.CharField(max_length=32, default='estimated', blank=True)
+    route_congestion_ratio = models.FloatField(null=True, blank=True)
+    distance_km = models.FloatField(default=0.0)
+    source = models.CharField(max_length=32, choices=SOURCE_CHOICES, default='kinematic')
+    fetched_at = models.DateTimeField()
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['from_stop', 'to_stop'], name='uniq_segment_from_to_stop'),
+        ]
+
+
+class ExternalApiUsage(models.Model):
+    """Atomic daily call counter per external routing provider."""
+    provider = models.CharField(max_length=32)
+    usage_date = models.DateField()
+    request_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['provider', 'usage_date'], name='uniq_provider_usage_date'),
+        ]

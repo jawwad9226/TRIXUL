@@ -19,17 +19,17 @@ The foundational conductor terminal, telemetry pipeline, and PostGIS database or
 
 ---
 
-## Stage 3: Admin Command Center (Status: Operational MVP Complete — Resolve Transition, WebSockets & Stage 5 AI Panels Open)
+## Stage 3: Admin Command Center (Status: Operational Closeout Complete — P0 Full Admin Auth, WebSockets & Stage 5 AI Panels Open)
 
 The React `18.3.1` + Vite `6.4.6` web command center for depot managers.
 
-- [x] Scaffold Admin Dashboard connected to verified live Django APIs (`fleet/`, `dispatch-options/`, `shifts/`, `reassign-bus/`, `close/`, `revenue/`, `incidents/`, `incidents/<id>/acknowledge/`, `stops/`, `routes/create/`, `fare-controls/`).
+- [x] Scaffold Admin Dashboard connected to verified live Django APIs (`fleet/`, `dispatch-options/`, `shifts/`, `reassign-bus/`, `close/`, `revenue/`, `incidents/`, `incidents/<id>/acknowledge/`, `incidents/<id>/resolve/`, `stops/`, `routes/create/`, `fare-controls/`).
 - [x] Build Live Fleet Radar (CartoDB Dark Matter), Depot Revenue Cash/UPI split HUD, and Recharts 45-passenger threshold graph.
 - [x] Add 1-Click Short-Trip Deployment UI, Instant Shift Dispatcher, Mid-Shift Bus Swap (`reassign-bus/`), Visual Route/Stop Builder, and 10% Midday Fare Control toggle.
-- [x] Implement Incident Acknowledge (`OPEN -> ACKNOWLEDGED` via `PATCH /api/v1/admin/incidents/<id>/acknowledge/`).
-- [ ] **Open Gap:** Add `PATCH /api/v1/admin/incidents/<id>/resolve/` (`ACKNOWLEDGED -> RESOLVED`) backend endpoint and UI action button.
+- [x] Implement Incident State Machine (`OPEN -> ACKNOWLEDGED` via `acknowledge/` + `OPEN/ACKNOWLEDGED -> RESOLVED` via Admin JWT RBAC `PATCH /api/v1/admin/incidents/<id>/resolve/` and `IncidentCenter.jsx` `Resolve` button + `401`/`403` sign-in notice).
+- [ ] **P0 Next PR:** Add Admin `Login` screen in `Admin-Dashboard/src/App.jsx`, lock ALL `/api/v1/admin/*` endpoints with Admin JWT RBAC, tighten explicit `None` claim handling in `Backend/core/authentication.py`, and ensure `POST /api/v1/admin/incidents/` keeps `Conductor` access for ETM `EmergencyAlertScreen.js`.
 - [ ] **Open Gap:** Real-time WebSockets (Django Channels + Redis) — currently operates on 10-second HTTP polling (`useFleetData.js`); deferred until fleet scaling / Paper 2.
-- [ ] **Open Gap (Stage 5 UI):** Rule-Based Route Advisor cards wired to `Send to Dispatcher`, Corridor O/D Load view (`Live vs +1 hr` toggle), and Bottleneck polyline overlays & surge pins on Leaflet Dark Matter (no chatbot).
+- [ ] **Open Gap (Stage 5 UI + Attribution):** Rule-Based Route Advisor cards wired to `Send to Dispatcher`, Corridor O/D Load view (`Live vs +1 hr` toggle), Bottleneck polyline overlays & surge pins on Leaflet Dark Matter (no chatbot), and `"ETA powered by Mappls"` attribution on Admin ETA/map panels.
 
 ---
 
@@ -39,19 +39,19 @@ The commuter-facing application locked to a **single primary client**: `Swaym-Ya
 
 - [x] Lock sanitized read-only `/api/v1/public/*` boundary (`stops/`, `routes/`, `routes/<id>/`, `buses/live/`, `buses/<id>/eta/`, `auth/*`) with 4-tier `crowd_status` (`LOW <=35`, `MODERATE 36–45`, `FULL 46–56`, `OVERLOAD >=57`).
 - [x] Port Harsh's `4f2b2fc4` stacked search layout, `searchRequestRef` stale-response guard, non-blocking background `/eta/` loading, and arrival-sorted bus list + composite `${route_id}-${bus_id}` key fix in `Swaym-Yatri/components/TransitDashboard.jsx`.
-- [ ] Reduce per-stop 10s `/eta/` fan-out (coordinate with unified backend ETA payload) and auto-poll the search `results` screen.
+- [ ] **(a) Switch to single-request `/eta/` payload + attribution:** `GET /api/v1/public/buses/<id>/eta/` now returns `upcoming_stops`, `congestion_ratio`/`congestion_scope`, and `attribution: "ETA powered by Mappls"` without requiring `?stop_id=`; update `TransitDashboard.jsx` to drop N-stop polling fan-out, render mandatory `"ETA powered by Mappls"` attribution when present, and auto-poll search `results`.
 - [ ] Render the 4-tier `crowd_status` badge (`LOW`, `MODERATE`, `FULL`, `OVERLOAD`) cleanly on commuter bus cards.
 - [ ] Install Leaflet and add interactive Live Map Tracking via `next/dynamic(..., { ssr: false })`.
 - [ ] Build Digital Boarding Pass QR UI (locked offline-compatible payload) and Lost & Found UI (pending backend public endpoint contract).
 
 ---
 
-## Stage 5: AI & Predictive Optimization (Status: Next Goal — Pragmatic Lean MVP vs. Paper 2 Research Split)
+## Stage 5: AI & Predictive Optimization (Status: 5.1 Implemented — 5.2–5.4 Lean MVP & Paper 2 Research Next)
 
 ### Lean Production MVP (Backend + Admin-Dashboard; `ETM-Interface/` remains telemetry/ticketing only)
 
 - [x] Complete initial 3-way API shootout (`Backend/scripts/experiments/compare_apis.py` & `shootout_results.csv`, 2026-12-09 afternoon runs): Mappls `route_eta` beat TomTom `bus` and Ola Maps *(caveat: peak-hour/night runs and HTTP latency still need logging before Paper 2)*.
-- [ ] **5.1 Unified `ETAService` + Segment-Cached Mappls `route_eta` Adapter:** Consolidate the 3 duplicated kinematic $t=d/v$ spots in `Backend/core/services.py` (L241–243, L1336–1346, L1576–1579) into ONE `ETAService`. Snap noisy bus GPS to PostGIS route-stop sequence first, cache `stop_i -> stop_i+1` Mappls `route_eta` road duration (`t_run`, TTL tuned to verified Mappls console quota — never call per-ping or per-commuter), add deterministic dwell buffer (`t_dwell`), and fall back gracefully to $t=d/v$ on timeout/429.
+- [x] **5.1 Unified `ETAService` + Segment-Cached Mappls World `/v1/routes` Adapter (`Backend/core/eta_service.py`):** *"Traffic-modelled routing API + bus dwell calibration"* (`trafficBasis="estimated"`, `ETA_BUS_SPEED_FACTOR=1.15` uncalibrated pending field rides, `60s` dwell; NOT live probe traffic or DL ETA). Replaced legacy `route.mappls.com` GET paths with Mappls World `POST /v1/routes` (`X-Mappls-Key`, project `prj_wzs8xj7v9zqf` ₹0 Free Plan `50k/mo` UTC / `60 req/min`, paid cap OFF; legacy ₹997.92 wallet kept untouched for manual Paper 2 checks only). Features directed edge GPS snapping, `<=25`-stop overlapping multi-waypoint chunking, route-level L1 lock, L1/L2 `RouteSegmentTravelTime` operational overwrite cache (`900s` TTL / `21600s` max stale — never ML training data), UTC `ExternalApiUsage` budget (`200` dev / `1000` main), `X-RateLimit-Remaining` cooldown (`5` threshold on `60 req/min` window), zero-secret error logging, honest `congestion_scope` (`"leg" | "route" | null` — no fabricated per-leg typical durations), `"attribution": "ETA powered by Mappls"`, **9/9** mocked unit tests (`core.tests`), and **28/28** Neon `dev` endpoint checks passing. *(Commits live on `Jawwad`; `Dockerfile` + `entrypoint.sh` `100755` LF already auto-run `collectstatic` + `migrate --noinput` + `gunicorn --workers 1 --threads 4` on Render.)*
 - [ ] **5.2 SQL Live Occupancy + Corridor O/D Matrix:** Exact PostgreSQL aggregation of active `Ticket` rows (45+11 = 56, 4 tiers) + `GROUP BY source_stop_id, dest_stop_id` historical Corridor O/D Matrix table for Admin Analytics (explicitly SQL, not ML).
 - [ ] **5.3 Isolated Synthetic History + Demand Surge Forecaster + Bottleneck Scoring (`Backend/ai_engine/`):** Run `generate_synthetic_history` on **Neon `dev` ONLY** (isolated flag/schema so live demo totals are untouched) for 60–90 days of noisy MSRTC corridor logs. Train **XGBoost / LightGBM Demand Surge Forecaster** locally, deploy lean `.joblib` artifact (NO PyTorch on Render), and add speed-drop ratio **Bottleneck Detector** flagging recurring delay segments. *(Honesty note: synthetic training proves pipeline readiness, not real-world accuracy.)*
 - [ ] **5.4 Deterministic Rule-Based Route Advisor (`Admin-Dashboard`):** Merge Surge + O/D load + Bottleneck delay into ranked action cards (`Signal`, `Impact`, `Action`, `Send to Dispatcher` -> pre-fills Shift Dispatcher with `AI suggested` tag; human confirms). Not a 5th ML model and not a chatbot.
