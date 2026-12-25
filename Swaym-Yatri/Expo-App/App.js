@@ -1,8 +1,10 @@
 import {
+  Children,
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -26,14 +28,29 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import { LanguageContext, translateText } from "./localization";
+import EverydayPhrasebook from "./components/EverydayPhrasebook";
+import HowToUseGuide from "./components/HowToUseGuide";
+import TransitMap from "./components/TransitMap";
 
 const CONFIGURED_API_BASE_URL =
   Constants.expoConfig?.extra?.apiBaseUrl ||
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.API_BASE_URL ||
   "";
+const CONFIGURED_MAP_TILE_URL =
+  Constants.expoConfig?.extra?.mapTileUrl ||
+  process.env.EXPO_PUBLIC_MAP_TILE_URL ||
+  process.env.NEXT_PUBLIC_MAP_TILE_URL ||
+  "";
 const RECENT_SEARCHES_KEY = "@swaym-yatri/recent-searches";
 const FEEDBACK_KEY = "@swaym-yatri/feedback";
+const ORGANIZATION_KEY = "@swaym-yatri/demo-organization";
+const demoOrganizations = [
+  "All organizations (demo)",
+  "Demo Organization A",
+  "Demo Organization B",
+];
 const ThemeContext = createContext(false);
 
 const darkColorTokens = {
@@ -48,6 +65,7 @@ const darkColorTokens = {
     "#26755e": "#8ecfa7",
     "#95622f": "#e8b875",
     "#a56a2c": "#e8b875",
+    "#ad681e": "#f0bc78",
     "#9a5144": "#f0a296",
     "#b33f35": "#ff9588",
     "#1f6b43": "#9bd8ad",
@@ -112,26 +130,57 @@ function themeStyle(style, dark) {
 
 function ThemedText({ style, ...props }) {
   const dark = useContext(ThemeContext);
-  return <NativeText {...props} style={themeStyle(style, dark)} />;
+  const language = useContext(LanguageContext);
+  const children = Children.map(props.children, (child) =>
+    typeof child === "string" ? translateText(child, language) : child,
+  );
+  return (
+    <NativeText {...props} style={themeStyle(style, dark)}>
+      {children}
+    </NativeText>
+  );
 }
 
-function ThemedView({ style, ...props }) {
+function ThemedView({ style, targetRef, ...props }) {
   const dark = useContext(ThemeContext);
-  return <NativeView {...props} style={themeStyle(style, dark)} />;
+  return (
+    <NativeView
+      {...props}
+      ref={targetRef}
+      style={themeStyle(style, dark)}
+    />
+  );
 }
 
-function ThemedPressable({ style, ...props }) {
+function ThemedPressable({ style, targetRef, ...props }) {
   const dark = useContext(ThemeContext);
+  const language = useContext(LanguageContext);
   const themed =
     typeof style === "function"
       ? (state) => themeStyle(style(state), dark)
       : themeStyle(style, dark);
-  return <NativePressable {...props} style={themed} />;
+  return (
+    <NativePressable
+      {...props}
+      ref={targetRef}
+      accessibilityLabel={translateText(props.accessibilityLabel, language)}
+      accessibilityHint={translateText(props.accessibilityHint, language)}
+      style={themed}
+    />
+  );
 }
 
 function ThemedTextInput({ style, ...props }) {
   const dark = useContext(ThemeContext);
-  return <NativeTextInput {...props} style={themeStyle(style, dark)} />;
+  const language = useContext(LanguageContext);
+  return (
+    <NativeTextInput
+      {...props}
+      accessibilityLabel={translateText(props.accessibilityLabel, language)}
+      placeholder={translateText(props.placeholder, language)}
+      style={themeStyle(style, dark)}
+    />
+  );
 }
 
 const Text = ThemedText;
@@ -199,6 +248,21 @@ async function apiRequest(path, options = {}) {
   return payload;
 }
 
+async function fetchMatchingRoutes(query, originStopId, destinationStopId, signal) {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (originStopId && destinationStopId) {
+    params.set("origin_stop_id", originStopId);
+    params.set("destination_stop_id", destinationStopId);
+  }
+  const queryString = params.toString();
+  const result = await apiRequest(
+    `routes/${queryString ? `?${queryString}` : ""}`,
+    { signal },
+  );
+  return result.routes || [];
+}
+
 async function apiPost(path, body, csrfToken) {
   return apiRequest(path, {
     method: "POST",
@@ -212,7 +276,10 @@ async function apiPost(path, body, csrfToken) {
 
 function formatUpdated(value) {
   if (!value) return "Update time unavailable";
-  return `Checked ${new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  return new Date(value).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function getJourneyProgress(
@@ -306,6 +373,16 @@ function formatEtaDuration(minutes) {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+function getCrowdStatus(bus) {
+  if (bus?.passenger_count == null) return null;
+  const passengerCount = Number(bus.passenger_count);
+  if (!Number.isFinite(passengerCount)) return null;
+  if (passengerCount <= 35) return { label: "LOW", tone: "green" };
+  if (passengerCount <= 45) return { label: "MODERATE", tone: "yellow" };
+  if (passengerCount <= 56) return { label: "FULL", tone: "orange" };
+  return { label: "OVERLOAD", tone: "red" };
 }
 
 function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
@@ -487,12 +564,19 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
   );
 }
 
-function Button({ children, onPress, secondary = false, disabled = false }) {
+function Button({
+  children,
+  onPress,
+  secondary = false,
+  disabled = false,
+  targetRef,
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
+      targetRef={targetRef}
       style={({ pressed }) => [
         styles.button,
         secondary && styles.buttonSecondary,
@@ -517,6 +601,7 @@ function StopSelector({
   loading,
   onRetry,
   containerStyle,
+  targetRef,
 }) {
   const [visible, setVisible] = useState(false);
   const [stopSearch, setStopSearch] = useState("");
@@ -555,6 +640,7 @@ function StopSelector({
         accessibilityLabel={`${label}: ${selectedStop?.stop_name || "Any stop"}. Tap to choose.`}
         disabled={loading && !stops.length}
         onPress={openSelector}
+        targetRef={targetRef}
         style={styles.stopSelectButton}
       >
         <Text numberOfLines={1} style={styles.stopSelectValue}>
@@ -766,6 +852,14 @@ function AppContent() {
   const { width: windowWidth } = useWindowDimensions();
   const systemColorScheme = useColorScheme();
   const contentRef = useRef(null);
+  const appRootRef = useRef(null);
+  const fromStopTargetRef = useRef(null);
+  const toStopTargetRef = useRef(null);
+  const findBusesTargetRef = useRef(null);
+  const resultsTargetRef = useRef(null);
+  const resultsFallbackTargetRef = useRef(null);
+  const activeRouteTargetRef = useRef(null);
+  const routeProgressTargetRef = useRef(null);
   const drawerWidth = Math.min(windowWidth * 0.84, 340);
   const [drawerOffset] = useState(() => new Animated.Value(-drawerWidth));
   const [routes, setRoutes] = useState([]);
@@ -794,15 +888,28 @@ function AppContent() {
   const [recentSearches, setRecentSearches] = useState([]);
   const [recentSearchError, setRecentSearchError] = useState("");
   const [activeTool, setActiveTool] = useState("");
+  const [guideStep, setGuideStep] = useState(0);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [activeBottomTab, setActiveBottomTab] = useState("tracker");
   const [theme, setTheme] = useState("system");
   const [language, setLanguage] = useState("English");
+  const [organization, setOrganization] = useState(demoOrganizations[0]);
+  const [organizationError, setOrganizationError] = useState("");
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackKind, setFeedbackKind] = useState("Feedback");
+  const searchRequestRef = useRef(0);
+  const searchAbortRef = useRef(null);
+  const searchResultsRef = useRef(searchResults);
+  const searchCriteriaRef = useRef(null);
+  searchResultsRef.current = searchResults;
   const isDarkTheme =
     theme === "dark" || (theme === "system" && systemColorScheme === "dark");
+
+  const openGuide = () => {
+    setGuideStep(0);
+    setActiveTool("guide");
+  };
 
   useEffect(() => {
     let active = true;
@@ -829,20 +936,45 @@ function AppContent() {
     Promise.all([
       AsyncStorage.getItem("@swaym-yatri/theme"),
       AsyncStorage.getItem("@swaym-yatri/language"),
+      AsyncStorage.getItem(ORGANIZATION_KEY),
     ])
-      .then(([savedTheme, savedLanguage]) => {
+      .then(([savedTheme, savedLanguage, savedOrganization]) => {
         if (!active) return;
         if (["system", "light", "dark"].includes(savedTheme))
           setTheme(savedTheme);
         else if (savedTheme === "forest") setTheme("system");
         if (["English", "Hindi", "Marathi"].includes(savedLanguage))
           setLanguage(savedLanguage);
+        if (demoOrganizations.includes(savedOrganization))
+          setOrganization(savedOrganization);
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (active)
+          setOrganizationError(
+            `Settings could not be loaded: ${error.message}`,
+          );
+      });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (screen === "results") return undefined;
+    searchRequestRef.current += 1;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+    return undefined;
+  }, [screen]);
+
+  useEffect(
+    () => () => {
+      searchRequestRef.current += 1;
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!drawerVisible) return undefined;
@@ -880,18 +1012,13 @@ function AppContent() {
       setLoadingRoutes(true);
       setApiError("");
       try {
-        const params = new URLSearchParams();
-        if (search.trim()) params.set("q", search.trim());
-        if (originId && destinationId) {
-          params.set("origin_stop_id", originId);
-          params.set("destination_stop_id", destinationId);
-        }
-        const queryString = params.toString();
-        const result = await apiRequest(
-          `routes/${queryString ? `?${queryString}` : ""}`,
+        const matchingRoutes = await fetchMatchingRoutes(
+          search,
+          originId,
+          destinationId,
         );
-        setRoutes(result.routes);
-        return result.routes;
+        setRoutes(matchingRoutes);
+        return matchingRoutes;
       } catch (error) {
         setApiError(error.message);
       } finally {
@@ -1077,6 +1204,78 @@ function AppContent() {
   const activeRoutesPreview = routes.filter(
     (item) => item.active_bus_count > 0,
   );
+  const guideTargetRef =
+    screen === "route"
+      ? routeProgressTargetRef
+      : screen === "results"
+        ? searchResults.length
+          ? resultsTargetRef
+          : resultsFallbackTargetRef
+        : guideStep === 0 ||
+            (guideStep === 1 && (!originStopId || !destinationStopId))
+          ? originStopId && destinationStopId
+            ? findBusesTargetRef
+            : originStopId
+              ? toStopTargetRef
+              : fromStopTargetRef
+          : guideStep === 1
+            ? findBusesTargetRef
+            : activeRoutesPreview.length
+              ? activeRouteTargetRef
+              : findBusesTargetRef;
+  const guideTitle =
+    screen === "route"
+      ? "Follow your trip"
+      : screen === "results"
+        ? "Find the right bus"
+        : guideStep === 1 && (!originStopId || !destinationStopId)
+          ? "Choose your stops"
+        : ["Choose your stops", "Find the right bus", "Follow your trip"][
+            guideStep
+          ];
+  const guideDescription =
+    screen === "route"
+      ? "Follow the real route stops here. Select your boarding stop and check arrival estimates."
+      : screen === "results" && searchResults.length
+        ? "Tap a bus card to open its live route details."
+        : screen === "results"
+          ? "Review matching routes here. When buses are available, tap a bus card to see its live route."
+          : guideStep === 0 ||
+              (guideStep === 1 && (!originStopId || !destinationStopId))
+            ? originStopId && destinationStopId
+              ? "Your stops are ready. Tap Find buses to see matching routes."
+              : originStopId
+                ? "Now choose the destination stop."
+                : "Choose the starting stop."
+            : guideStep === 1
+              ? "Tap Find buses to see matching routes."
+              : activeRoutesPreview.length
+                ? "Tap a route card to open its live stops, bus location, arrival estimates, and fare."
+                : "Search for buses to view available routes and follow a trip.";
+  const guideTargetKey = `${screen}-${guideStep}-${searchResults.length}-${activeRoutesPreview.length}`;
+
+  const changeGuideStep = (nextStep) => {
+    setGuideStep(nextStep);
+    if (screen === "route") {
+      contentRef.current?.scrollTo({ y: 0, animated: true });
+    } else if (
+      screen === "results" ||
+      (nextStep === 2 && activeRoutesPreview.length > 0)
+    ) {
+      contentRef.current?.scrollToEnd({ animated: true });
+    } else {
+      contentRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTool !== "guide" && activeTool !== "help") return;
+    if (screen === "route") {
+      contentRef.current?.scrollTo({ y: 0, animated: true });
+    } else if (screen === "results") {
+      contentRef.current?.scrollToEnd({ animated: true });
+    }
+  }, [activeTool, screen, searchResults.length]);
   const totalActiveNetworkBuses = routes.reduce(
     (sum, item) => sum + (item.active_bus_count || 0),
     0,
@@ -1111,6 +1310,25 @@ function AppContent() {
     routeDetail?.route_stops?.find(
       (stop) => stop.stop_id === selectedBus?.current_stop_id,
     )?.sequence ?? null;
+  const resultMapBuses = useMemo(
+    () => searchResults.flatMap((item) => item.buses || []),
+    [searchResults],
+  );
+  const resultMapStops = useMemo(
+    () => [
+      ...new Map(
+        searchResults
+          .flatMap((item) => item.route.stops || item.route.route_stops || [])
+          .map((stop) => [stop.stop_id, stop]),
+      ).values(),
+    ],
+    [searchResults],
+  );
+  const selectedMapBuses = useMemo(
+    () => (selectedBus ? [selectedBus] : buses),
+    [buses, selectedBus],
+  );
+  const selectedCrowdStatus = getCrowdStatus(selectedBus);
 
   useEffect(() => {
     if (!selectedBus || !routeDetail?.route_stops?.length) {
@@ -1212,6 +1430,17 @@ function AppContent() {
       setApiError("Choose both a source and destination, or clear both.");
       return;
     }
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    const requestId = searchRequestRef.current + 1;
+    searchRequestRef.current = requestId;
+    searchAbortRef.current = controller;
+    searchCriteriaRef.current = {
+      query: search.query || "",
+      originStopId: search.originStopId || "",
+      destinationStopId: search.destinationStopId || "",
+      routeId: "",
+    };
     setQuery(search.query);
     setOriginStopId(search.originStopId);
     setDestinationStopId(search.destinationStopId);
@@ -1222,12 +1451,15 @@ function AppContent() {
     setSelectedBusId("");
     setSearchResults([]);
     setLoadingSearch(true);
+    setApiError("");
     try {
-      const matches = await loadRoutes(
+      const matches = await fetchMatchingRoutes(
         search.query,
         search.originStopId,
         search.destinationStopId,
+        controller.signal,
       );
+      if (searchRequestRef.current !== requestId) return false;
       const results = await Promise.all(
         (matches || []).map(async (route) => {
           if (!route.active_bus_count) return { route, buses: [] };
@@ -1235,17 +1467,29 @@ function AppContent() {
             const params = new URLSearchParams({ route_id: route.route_id });
             if (search.destinationStopId)
               params.set("destination_stop_id", search.destinationStopId);
-            const live = await apiRequest(`buses/live/?${params}`);
+            const live = await apiRequest(`buses/live/?${params}`, {
+              signal: controller.signal,
+            });
             return { route, buses: live.buses || [] };
           } catch (error) {
+            if (controller.signal.aborted) throw error;
             return { route, buses: [], error: error.message };
           }
         }),
       );
+      if (searchRequestRef.current !== requestId) return false;
       setSearchResults(results);
+      setLastRefresh(new Date());
       return results.some((result) => result.buses.length > 0);
+    } catch (error) {
+      if (searchRequestRef.current === requestId && error.name !== "AbortError")
+        setApiError(error.message);
+      return false;
     } finally {
-      setLoadingSearch(false);
+      if (searchRequestRef.current === requestId) {
+        setLoadingSearch(false);
+        searchAbortRef.current = null;
+      }
     }
   };
 
@@ -1265,6 +1509,17 @@ function AppContent() {
   };
 
   const openActiveRoute = async (route) => {
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    const requestId = searchRequestRef.current + 1;
+    searchRequestRef.current = requestId;
+    searchAbortRef.current = controller;
+    searchCriteriaRef.current = {
+      query: "",
+      originStopId: "",
+      destinationStopId: "",
+      routeId: route.route_id,
+    };
     setOriginStopId("");
     setDestinationStopId("");
     setScreen("results");
@@ -1274,19 +1529,101 @@ function AppContent() {
     setSelectedBusId("");
     setSearchResults([]);
     setLoadingSearch(true);
+    setApiError("");
     try {
       const live = await apiRequest(
         `buses/live/?route_id=${encodeURIComponent(route.route_id)}`,
+        { signal: controller.signal },
       );
+      if (searchRequestRef.current !== requestId) return;
       setSearchResults([{ route, buses: live.buses || [] }]);
+      setLastRefresh(new Date());
     } catch (error) {
-      setSearchResults([{ route, buses: [], error: error.message }]);
+      if (searchRequestRef.current === requestId && error.name !== "AbortError")
+        setSearchResults([{ route, buses: [], error: error.message }]);
     } finally {
-      setLoadingSearch(false);
+      if (searchRequestRef.current === requestId) {
+        setLoadingSearch(false);
+        searchAbortRef.current = null;
+      }
     }
   };
 
+  useEffect(() => {
+    if (screen !== "results" || loadingSearch) return undefined;
+    const requestId = searchRequestRef.current;
+    let active = true;
+    let timer;
+    let controller;
+
+    const refreshResults = async () => {
+      const criteria = searchCriteriaRef.current;
+      if (!criteria) return;
+      controller = new AbortController();
+      searchAbortRef.current = controller;
+      try {
+        const matches = criteria.routeId
+          ? searchResultsRef.current.map((item) => item.route)
+          : await fetchMatchingRoutes(
+              criteria.query,
+              criteria.originStopId,
+              criteria.destinationStopId,
+              controller.signal,
+            );
+        const refreshedResults = await Promise.all(
+          matches.map(async (route) => {
+            if (!criteria.routeId && !route.active_bus_count)
+              return { route, buses: [] };
+            try {
+              const params = new URLSearchParams({ route_id: route.route_id });
+              const destinationStopId =
+                criteria.destinationStopId || "";
+              if (destinationStopId)
+                params.set("destination_stop_id", destinationStopId);
+              const live = await apiRequest(`buses/live/?${params}`, {
+                signal: controller.signal,
+              });
+              return { route, buses: live.buses || [] };
+            } catch (error) {
+              if (controller.signal.aborted) throw error;
+              return { route, buses: [], error: error.message };
+            }
+          }),
+        );
+        if (active && searchRequestRef.current === requestId) {
+          setSearchResults(refreshedResults);
+          setLastRefresh(new Date());
+          setApiError("");
+        }
+      } catch (error) {
+        if (
+          active &&
+          searchRequestRef.current === requestId &&
+          error.name !== "AbortError"
+        ) {
+          setApiError(`Could not refresh search results: ${error.message}`);
+        }
+      } finally {
+        if (searchAbortRef.current === controller)
+          searchAbortRef.current = null;
+        if (active && searchRequestRef.current === requestId)
+          timer = setTimeout(refreshResults, REFRESH_INTERVAL_MS);
+      }
+    };
+
+    timer = setTimeout(refreshResults, REFRESH_INTERVAL_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller?.abort();
+      if (searchAbortRef.current === controller) searchAbortRef.current = null;
+    };
+  }, [loadingSearch, screen]);
+
   const selectBus = async (route, bus) => {
+    searchRequestRef.current += 1;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
     setSelectedBusId(bus.bus_id);
     try {
       const loaded = await selectRoute(route);
@@ -1314,8 +1651,12 @@ function AppContent() {
   };
 
   return (
-    <ThemeContext.Provider value={isDarkTheme}>
-      <SafeAreaView style={themeStyle(styles.safeArea, isDarkTheme)}>
+    <LanguageContext.Provider value={language}>
+      <ThemeContext.Provider value={isDarkTheme}>
+      <SafeAreaView
+        ref={appRootRef}
+        style={themeStyle(styles.safeArea, isDarkTheme)}
+      >
         <StatusBar
           barStyle={isDarkTheme ? "light-content" : "dark-content"}
           backgroundColor={isDarkTheme ? "#121a16" : "#f4f8f6"}
@@ -1400,7 +1741,7 @@ function AppContent() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setActiveTool("guide")}
+                onPress={openGuide}
                 style={styles.navChip}
               >
                 <Text style={styles.navChipText}>
@@ -1439,7 +1780,10 @@ function AppContent() {
                 </View>
               </View>
 
-              <View style={styles.hero}>
+              <View
+                collapsable={false}
+                style={styles.hero}
+              >
                 <View style={styles.trackerHeading}>
                   <View style={styles.sectionIcon}>
                     <Text style={styles.sectionIconText}>↗</Text>
@@ -1461,6 +1805,7 @@ function AppContent() {
                   onChange={setOriginStopId}
                   loading={loadingStops}
                   onRetry={loadStops}
+                  targetRef={fromStopTargetRef}
                 />
                 <Pressable
                   accessibilityRole="button"
@@ -1481,6 +1826,7 @@ function AppContent() {
                   loading={loadingStops}
                   onRetry={loadStops}
                   containerStyle={styles.stopSelectorAfterSwap}
+                  targetRef={toStopTargetRef}
                 />
                 <View style={styles.searchRow}>
                   <TextInput
@@ -1499,6 +1845,7 @@ function AppContent() {
                       Boolean(originStopId) !== Boolean(destinationStopId)
                     }
                     onPress={searchRoutes}
+                    targetRef={findBusesTargetRef}
                   >
                     Find buses
                   </Button>
@@ -1586,11 +1933,12 @@ function AppContent() {
                     {totalActiveNetworkBuses}
                   </Text>
                 </View>
-                {activeRoutesPreview.map((route) => (
+                {activeRoutesPreview.map((route, index) => (
                   <Pressable
                     accessibilityRole="button"
                     key={route.route_id}
                     onPress={() => openActiveRoute(route)}
+                    targetRef={index === 0 ? activeRouteTargetRef : undefined}
                     style={({ pressed }) => [
                       styles.routeCard,
                       pressed && styles.cardPressed,
@@ -1624,7 +1972,11 @@ function AppContent() {
 
           {screen === "results" && (
             <View style={styles.resultsScreen}>
-              <View style={styles.resultsHeader}>
+              <View
+                collapsable={false}
+                style={styles.resultsHeader}
+                targetRef={resultsFallbackTargetRef}
+              >
                 <View style={styles.introCopy}>
                   <Text style={styles.eyebrow}>YOUR TRIP</Text>
                   <Text style={styles.resultsTitle}>Choose a bus</Text>
@@ -1644,6 +1996,14 @@ function AppContent() {
                   <Text style={styles.backButtonText}>Edit stops</Text>
                 </Pressable>
               </View>
+              <View style={styles.mapCard}>
+                <Text style={styles.fieldLabel}>Live bus map</Text>
+                <TransitMap
+                  buses={resultMapBuses}
+                  stops={resultMapStops}
+                  tileUrl={CONFIGURED_MAP_TILE_URL}
+                />
+              </View>
               {loadingSearch ? (
                 <ActivityIndicator
                   color={isDarkTheme ? "#83c89c" : "#357764"}
@@ -1655,8 +2015,13 @@ function AppContent() {
                 </Text>
               ) : null}
               {searchResults.map(
-                ({ route, buses: routeBuses, error: busError }) => (
-                  <View key={route.route_id} style={styles.resultRouteCard}>
+                ({ route, buses: routeBuses, error: busError }, index) => (
+                  <View
+                    collapsable={false}
+                    key={route.route_id}
+                    style={styles.resultRouteCard}
+                    targetRef={index === 0 ? resultsTargetRef : undefined}
+                  >
                     <View style={styles.resultRouteHeading}>
                       <View style={styles.routeCopy}>
                         <Text style={styles.sectionTitle}>
@@ -1678,30 +2043,61 @@ function AppContent() {
                         {routeBuses.length === 1 ? "bus" : "buses"}
                       </Text>
                     </View>
-                    {routeBuses.map((bus) => (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`View route for bus ${bus.bus_registration}`}
-                        key={bus.bus_id}
-                        onPress={() => selectBus(route, bus)}
-                        style={({ pressed }) => [
-                          styles.resultBusCard,
-                          pressed && styles.cardPressed,
-                        ]}
-                      >
-                        <Text style={styles.activeBusIcon}>🚌</Text>
-                        <View style={styles.activeBusCopy}>
-                          <Text style={styles.activeBusRegistration}>
-                            {bus.bus_registration}
+                    {routeBuses.map((bus) => {
+                      const crowdStatus = getCrowdStatus(bus);
+                      return (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`View route for bus ${bus.bus_registration}`}
+                          key={bus.bus_id}
+                          onPress={() => selectBus(route, bus)}
+                          style={({ pressed }) => [
+                            styles.resultBusCard,
+                            pressed && styles.cardPressed,
+                          ]}
+                        >
+                          <Text style={styles.activeBusIcon}>🚌</Text>
+                          <View style={styles.activeBusCopy}>
+                            <Text style={styles.activeBusRegistration}>
+                              {bus.bus_registration}
+                            </Text>
+                            <Text style={styles.activeBusStop}>
+                              At {bus.current_stop_name}
+                            </Text>
+                            <View
+                              style={[
+                                styles.crowdPill,
+                                crowdStatus?.tone === "yellow" &&
+                                  styles.crowdPillYellow,
+                                crowdStatus?.tone === "orange" &&
+                                  styles.crowdPillOrange,
+                                crowdStatus?.tone === "red" &&
+                                  styles.crowdPillRed,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.crowdPillText,
+                                  crowdStatus?.tone === "yellow" &&
+                                    styles.crowdPillTextYellow,
+                                  crowdStatus?.tone === "orange" &&
+                                    styles.crowdPillTextOrange,
+                                  crowdStatus?.tone === "red" &&
+                                    styles.crowdPillTextRed,
+                                ]}
+                              >
+                                {crowdStatus?.label || "CROWD DATA UNAVAILABLE"}{" "}
+                                · {bus.passenger_count ?? "—"}/
+                                {bus.capacity_total ?? 56}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={styles.resultBusAction}>
+                            View route →
                           </Text>
-                          <Text style={styles.activeBusStop}>
-                            At {bus.current_stop_name} · {bus.crowdedness_label}{" "}
-                            ({bus.passenger_count}/{bus.capacity_total} seats)
-                          </Text>
-                        </View>
-                        <Text style={styles.resultBusAction}>View route →</Text>
-                      </Pressable>
-                    ))}
+                        </Pressable>
+                      );
+                    })}
                     {busError ? (
                       <Text accessibilityRole="alert" style={styles.errorText}>
                         Could not load buses: {busError}
@@ -1754,8 +2150,10 @@ function AppContent() {
                           {selectedRoute.route_name}
                         </Text>
                         <Text style={styles.muted}>
-                          {selectedRoute.stop_count} stops · {buses.length}{" "}
-                          active {buses.length === 1 ? "bus" : "buses"} running
+                          {translateText(
+                            `${selectedRoute.stop_count} stops · ${buses.length} active ${buses.length === 1 ? "bus" : "buses"} running`,
+                            language,
+                          )}
                         </Text>
                       </View>
                       <View style={styles.routeMeta}>
@@ -1788,17 +2186,30 @@ function AppContent() {
                           Your trip: {boardingStop?.stop_name || "Start"} →{" "}
                           {targetEndStop?.stop_name || "Destination"}
                         </Text>
-                        <Text style={styles.fieldLabel}>Route progress</Text>
-                        <RouteProgress
-                          stops={visibleStops}
-                          bus={selectedBus}
-                          sourceStopId={originStopId}
-                          destinationStopId={destinationStopId}
-                          boardingStopId={selectedStopId}
-                          currentStopSequence={currentStopSequence}
-                          stopEtas={stopEtas}
-                          onSelectStop={setSelectedStopId}
-                        />
+                        <View
+                          collapsable={false}
+                          targetRef={routeProgressTargetRef}
+                        >
+                          <Text style={styles.fieldLabel}>Route progress</Text>
+                          <RouteProgress
+                            stops={visibleStops}
+                            bus={selectedBus}
+                            sourceStopId={originStopId}
+                            destinationStopId={destinationStopId}
+                            boardingStopId={selectedStopId}
+                            currentStopSequence={currentStopSequence}
+                            stopEtas={stopEtas}
+                            onSelectStop={setSelectedStopId}
+                          />
+                        </View>
+                        <View style={styles.mapCard}>
+                          <Text style={styles.fieldLabel}>Live bus map</Text>
+                          <TransitMap
+                            buses={selectedMapBuses}
+                            stops={routeDetail.route_stops}
+                            tileUrl={CONFIGURED_MAP_TILE_URL}
+                          />
+                        </View>
 
                         {selectedBus && (
                           <View style={styles.busStatusCard}>
@@ -1858,26 +2269,30 @@ function AppContent() {
                                 </Text>
                               </View>
                             </View>
-                            {selectedBus.crowdedness_level ? (
+                            {selectedCrowdStatus ? (
                               <View
                                 style={[
                                   styles.crowdPill,
-                                  selectedBus.crowdedness_level === "yellow" &&
+                                  selectedCrowdStatus.tone === "yellow" &&
                                     styles.crowdPillYellow,
-                                  selectedBus.crowdedness_level === "red" &&
+                                  selectedCrowdStatus.tone === "orange" &&
+                                    styles.crowdPillOrange,
+                                  selectedCrowdStatus.tone === "red" &&
                                     styles.crowdPillRed,
                                 ]}
                               >
                                 <Text
                                   style={[
                                     styles.crowdPillText,
-                                    selectedBus.crowdedness_level ===
-                                      "yellow" && styles.crowdPillTextYellow,
-                                    selectedBus.crowdedness_level === "red" &&
+                                    selectedCrowdStatus.tone === "yellow" &&
+                                      styles.crowdPillTextYellow,
+                                    selectedCrowdStatus.tone === "orange" &&
+                                      styles.crowdPillTextOrange,
+                                    selectedCrowdStatus.tone === "red" &&
                                       styles.crowdPillTextRed,
                                   ]}
                                 >
-                                  ● {selectedBus.crowdedness_label} (
+                                  ● {selectedCrowdStatus.label} (
                                   {selectedBus.passenger_count ?? 0}/
                                   {selectedBus.capacity_total ?? 56} seats)
                                 </Text>
@@ -1892,7 +2307,10 @@ function AppContent() {
                               </Text>
                               {lastRefresh && (
                                 <Text style={styles.busStatusFooterText}>
-                                  Synced {formatUpdated(lastRefresh)}
+                                  {translateText(
+                                    `Synced ${formatUpdated(lastRefresh)}`,
+                                    language,
+                                  )}
                                 </Text>
                               )}
                             </View>
@@ -2021,12 +2439,17 @@ function AppContent() {
                   <Text style={styles.discoverIcon}>↗</Text>
                   <View style={styles.discoverCopy}>
                     <Text style={styles.discoverName}>
-                      {totalActiveNetworkBuses} active buses across{" "}
-                      {routes.length} routes
+                      {translateText(
+                        `${totalActiveNetworkBuses} active buses across ${routes.length} routes`,
+                        language,
+                      )}
                     </Text>
                     <Text style={styles.discoverCaption}>
                       {lastRefresh
-                        ? `Last synced ${formatUpdated(lastRefresh)} · 10 sec refresh`
+                        ? translateText(
+                            `Last synced ${formatUpdated(lastRefresh)} · 10 sec refresh`,
+                            language,
+                          )
                         : "Connected to TRIXUL PostGIS backend"}
                     </Text>
                   </View>
@@ -2090,7 +2513,7 @@ function AppContent() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setActiveTool("help")}
+                  onPress={openGuide}
                   style={styles.toolCard}
                 >
                   <Text style={styles.toolIcon}>?</Text>
@@ -2199,7 +2622,7 @@ function AppContent() {
               accessibilityState={{ selected: activeBottomTab === "help" }}
               onPress={() => {
                 setActiveBottomTab("help");
-                setActiveTool("help");
+                openGuide();
               }}
               style={styles.bottomNavItem}
             >
@@ -2351,7 +2774,7 @@ function AppContent() {
                   accessibilityRole="button"
                   onPress={() => {
                     setDrawerVisible(false);
-                    setActiveTool("help");
+                    openGuide();
                   }}
                   style={styles.drawerItem}
                 >
@@ -2379,18 +2802,31 @@ function AppContent() {
           animationType="slide"
           onRequestClose={() => setActiveTool("")}
           transparent
-          visible={Boolean(activeTool)}
+          visible={
+            Boolean(activeTool) &&
+            activeTool !== "guide" &&
+            activeTool !== "help"
+          }
         >
           <View style={styles.toolModalBackdrop}>
-            <View style={styles.toolModalCard}>
+            <View
+          style={[
+            styles.toolModalCard,
+            activeTool === "phrasebook" && styles.phrasebookModalCard,
+          ]}
+            >
               <View style={styles.toolModalHeader}>
                 <Text style={styles.toolModalTitle}>
-                  {activeTool === "help"
+              {activeTool === "help" || activeTool === "guide"
                     ? "How to use Swaym Yatri"
                     : activeTool === "theme"
                       ? "Choose a theme"
                       : activeTool === "language"
                         ? "Choose a language"
+                    : activeTool === "phrasebook"
+                      ? "Everyday travel phrases"
+                      : activeTool === "organization"
+                        ? "Choose an organization"
                         : activeTool === "feedback"
                           ? feedbackKind
                           : "Settings"}
@@ -2404,23 +2840,6 @@ function AppContent() {
                   <Text style={styles.modalCloseText}>×</Text>
                 </Pressable>
               </View>
-              {activeTool === "help" ? (
-                <View style={styles.settingsOptions}>
-                  <Text style={styles.toolCopy}>
-                    1. Choose a starting stop and destination (or tap a running
-                    route under Active buses right now).{"\n\n"}2. Tap Find
-                    buses to see matching routes and live crowdedness.{"\n\n"}3.
-                    Select a bus to follow its stop-by-stop timeline, PostGIS
-                    ETAs, and standard trip fare.
-                  </Text>
-                  <Pressable
-                    onPress={() => setActiveTool("")}
-                    style={styles.memberSignInButton}
-                  >
-                    <Text style={styles.memberSignInButtonText}>Got it</Text>
-                  </Pressable>
-                </View>
-              ) : null}
               {activeTool === "theme" ? (
                 <View style={styles.settingsOptions}>
                   <Text style={styles.toolCopy}>
@@ -2481,6 +2900,56 @@ function AppContent() {
                       </Text>
                     </Pressable>
                   ))}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setActiveTool("phrasebook")}
+                    style={styles.settingsRow}
+                  >
+                    <Text style={styles.settingsRowText}>
+                      Everyday travel phrases
+                    </Text>
+                    <Text style={styles.muted}>Open ›</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {activeTool === "phrasebook" ? (
+                <EverydayPhrasebook language={language} />
+              ) : null}
+              {activeTool === "organization" ? (
+                <View style={styles.settingsOptions}>
+                  <Text style={styles.toolCopy}>
+                    Demo only. Choosing an organization is saved on this device
+                    and does not filter or change data from the server.
+                  </Text>
+                  {demoOrganizations.map((value) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: organization === value }}
+                      key={value}
+                      onPress={async () => {
+                        setOrganization(value);
+                        setOrganizationError("");
+                        try {
+                          await AsyncStorage.setItem(ORGANIZATION_KEY, value);
+                        } catch (error) {
+                          setOrganizationError(
+                            `Organization preference could not be saved: ${error.message}`,
+                          );
+                        }
+                      }}
+                      style={styles.settingsRow}
+                    >
+                      <Text style={styles.settingsRowText}>{value}</Text>
+                      <Text style={styles.muted}>
+                        {organization === value ? "Selected" : ""}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {organizationError ? (
+                    <Text accessibilityRole="alert" style={styles.errorText}>
+                      {organizationError}
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
               {activeTool === "settings" ? (
@@ -2507,10 +2976,20 @@ function AppContent() {
                     <Text style={styles.muted}>{language} ›</Text>
                   </Pressable>
                   <Pressable
+                    onPress={() => setActiveTool("organization")}
+                    style={styles.settingsRow}
+                  >
+                    <Text style={styles.settingsRowText}>Organization</Text>
+                    <Text style={styles.muted}>{organization} ›</Text>
+                  </Pressable>
+                  <Pressable
                     onPress={() =>
                       Share.share({
                         title: "Swaym Yatri",
-                        message: "Plan your bus trip with Swaym Yatri.",
+                        message: translateText(
+                          "Plan your bus trip with Swaym Yatri.",
+                          language,
+                        ),
                       })
                     }
                     style={styles.settingsRow}
@@ -2543,7 +3022,9 @@ function AppContent() {
                     <Text style={styles.muted}>›</Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => setActiveTool("help")}
+                    onPress={() => {
+                      openGuide();
+                    }}
                     style={styles.settingsRow}
                   >
                     <Text style={styles.settingsRowText}>
@@ -2611,6 +3092,18 @@ function AppContent() {
             </View>
           </View>
         </Modal>
+        {(activeTool === "guide" || activeTool === "help") && (
+          <HowToUseGuide
+            description={guideDescription}
+            onChangeStep={changeGuideStep}
+            onClose={() => setActiveTool("")}
+            rootRef={appRootRef}
+            step={guideStep}
+            targetKey={guideTargetKey}
+            targetRef={guideTargetRef}
+            title={guideTitle}
+          />
+        )}
         <PhoneLoginModal
           onAuthenticated={() => {
             setAuthenticated(true);
@@ -2620,7 +3113,8 @@ function AppContent() {
           visible={loginVisible}
         />
       </SafeAreaView>
-    </ThemeContext.Provider>
+      </ThemeContext.Provider>
+    </LanguageContext.Provider>
   );
 }
 
@@ -3531,6 +4025,14 @@ const baseStyles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 4,
   },
+  mapCard: {
+    gap: 7,
+    padding: 11,
+    borderColor: "#e6ece7",
+    borderWidth: 1,
+    borderRadius: 12,
+    backgroundColor: "#fff",
+  },
   backButton: {
     minHeight: 42,
     alignItems: "center",
@@ -3683,6 +4185,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#fff",
     padding: 17,
   },
+  phrasebookModalCard: { height: "90%" },
   toolModalHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -3736,9 +4239,11 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 4,
   },
   crowdPillYellow: { backgroundColor: "#fff4df" },
+  crowdPillOrange: { backgroundColor: "#fff0dc" },
   crowdPillRed: { backgroundColor: "#fdecea" },
   crowdPillText: { color: "#1f6b43", fontSize: 10, fontWeight: "800" },
   crowdPillTextYellow: { color: "#8c5a18" },
+  crowdPillTextOrange: { color: "#ad681e" },
   crowdPillTextRed: { color: "#a53024" },
 });
 

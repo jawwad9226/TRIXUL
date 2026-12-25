@@ -31,6 +31,7 @@ function readEnvFile(filePath) {
 
 const expoProjectRoot = path.dirname(require.resolve("./package.json"));
 const localEnv = readEnvFile(path.resolve(expoProjectRoot, ".env"));
+const appEnv = readEnvFile(path.resolve(expoProjectRoot, "..", ".env"));
 
 const apiBaseUrl =
   process.env.API_BASE_URL ||
@@ -39,14 +40,50 @@ const apiBaseUrl =
   process.env.EXPO_PUBLIC_API_URL ||
   localEnv.EXPO_PUBLIC_API_BASE_URL ||
   localEnv.EXPO_PUBLIC_API_URL ||
+  appEnv.API_BASE_URL ||
+  appEnv.EXPO_PUBLIC_API_BASE_URL ||
+  appEnv.EXPO_PUBLIC_API_URL ||
   "";
 
 process.env.EXPO_PUBLIC_API_BASE_URL = apiBaseUrl;
 
-module.exports = ({ config }) => ({
-  ...config,
-  extra: {
-    ...config.extra,
-    apiBaseUrl,
-  },
-});
+const mapTileUrl =
+  process.env.EXPO_PUBLIC_MAP_TILE_URL ||
+  process.env.NEXT_PUBLIC_MAP_TILE_URL ||
+  localEnv.EXPO_PUBLIC_MAP_TILE_URL ||
+  localEnv.NEXT_PUBLIC_MAP_TILE_URL ||
+  appEnv.EXPO_PUBLIC_MAP_TILE_URL ||
+  appEnv.NEXT_PUBLIC_MAP_TILE_URL ||
+  "";
+const androidMapsApiKey =
+  process.env.ANDROID_GOOGLE_MAPS_API_KEY ||
+  localEnv.ANDROID_GOOGLE_MAPS_API_KEY ||
+  appEnv.ANDROID_GOOGLE_MAPS_API_KEY ||
+  "";
+
+module.exports = ({ config }) => {
+  const resolvedConfig = {
+    ...config,
+    plugins: [...(config.plugins || []), "expo-status-bar"],
+    extra: {
+      ...config.extra,
+      apiBaseUrl,
+      mapTileUrl,
+    },
+  };
+
+  if (androidMapsApiKey) {
+    resolvedConfig.android = {
+      ...config.android,
+      config: {
+        ...config.android?.config,
+        googleMaps: {
+          ...config.android?.config?.googleMaps,
+          apiKey: androidMapsApiKey,
+        },
+      },
+    };
+  }
+
+  return resolvedConfig;
+};

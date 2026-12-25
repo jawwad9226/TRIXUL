@@ -1,0 +1,88 @@
+const everydayPhrases = [
+  {
+    id: "route-check",
+    english: "Does this bus go to Pune?",
+    hindi: "ये बस पुणे जाएगी क्या?",
+    marathi: "ही बस पुण्याला जाईल का?",
+    context: "Ask the driver or conductor before boarding.",
+  },
+  {
+    id: "boarding-place",
+    english: "Where can I catch this bus?",
+    hindi: "ये बस कहाँ से मिलेगी?",
+    marathi: "ही बस कुठून मिळेल?",
+    context: "Useful when you are looking for the right bus stop.",
+  },
+  {
+    id: "destination-alert",
+    english: "Please tell me when we reach my stop.",
+    hindi: "मेरा स्टॉप आने पर मुझे बता दीजिए।",
+    marathi: "माझा स्टॉप आल्यावर मला सांगा ना.",
+    context: "Ask someone nearby to let you know when to get off.",
+  },
+  {
+    id: "fare",
+    english: "How much is the fare?",
+    hindi: "किराया कितना होगा?",
+    marathi: "तिकीट किती होईल?",
+    context: "Ask about the ticket price for your trip.",
+  },
+  {
+    id: "upi",
+    english: "Can I pay by UPI?",
+    hindi: "क्या मैं UPI से भुगतान कर सकता हूँ?",
+    marathi: "मी UPI ने पैसे देऊ शकतो का?",
+    context: "Check whether digital payment is accepted.",
+  },
+  {
+    id: "seat",
+    english: "Is this seat available?",
+    hindi: "क्या यह सीट खाली है?",
+    marathi: "ही जागा मोकळी आहे का?",
+    context: "A polite way to check if you can sit here.",
+  },
+  {
+    id: "help",
+    english: "Could you please help me?",
+    hindi: "क्या आप मेरी थोड़ी मदद करेंगे?",
+    marathi: "तुम्ही मला थोडी मदत कराल का?",
+    context: "Use when you need help finding your way.",
+  },
+  {
+    id: "bus-stand",
+    english: "Where is the bus stand?",
+    hindi: "बस स्टैंड कहाँ है?",
+    marathi: "बस स्थानक कुठे आहे?",
+    context: "Ask for directions to the bus station.",
+  },
+  {
+    id: "get-off",
+    english: "I need to get off here.",
+    hindi: "मुझे यहाँ उतरना है।",
+    marathi: "मला इथे उतरायचं आहे.",
+    context: "Let the driver or another passenger know you are getting off.",
+  },
+  {
+    id: "find-stop",
+    english: "Could you show me this stop?",
+    hindi: "क्या आप मुझे यह स्टॉप दिखा देंगे?",
+    marathi: "तुम्ही मला हा थांबा दाखवाल का?",
+    context: "Show the stop name on your phone while asking.",
+  },
+  {
+    id: "running-late",
+    english: "Is the bus running late?",
+    hindi: "क्या बस आने में देर है?",
+    marathi: "बस यायला उशीर होतोय का?",
+    context: "Ask whether the bus is delayed.",
+  },
+  {
+    id: "thank-you",
+    english: "Thank you for your help.",
+    hindi: "मदद के लिए आपका धन्यवाद।",
+    marathi: "मदतीसाठी तुमचे आभार.",
+    context: "A friendly way to thank someone.",
+  },
+];
+
+export default everydayPhrases;
