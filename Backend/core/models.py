@@ -98,13 +98,15 @@ class BusLocation(models.Model):
 class RouteSegmentTravelTime(models.Model):
     """Short-lived operational road travel-time cache (ToS: never feed into ML training)."""
     SOURCE_CHOICES = (
-        ('mappls_route_eta', 'Mappls route_eta'),
-        ('mappls_route_adv', 'Mappls route_adv'),
+        ('mappls_world_car', 'Mappls World Car'),
         ('kinematic', 'Kinematic Fallback'),
     )
     from_stop = models.ForeignKey(Stop, on_delete=models.CASCADE, related_name='outgoing_segment_etas')
     to_stop = models.ForeignKey(Stop, on_delete=models.CASCADE, related_name='incoming_segment_etas')
     duration_seconds = models.PositiveIntegerField()
+    typical_duration_seconds = models.IntegerField(null=True, blank=True)
+    traffic_basis = models.CharField(max_length=32, default='estimated', blank=True)
+    route_congestion_ratio = models.FloatField(null=True, blank=True)
     distance_km = models.FloatField(default=0.0)
     source = models.CharField(max_length=32, choices=SOURCE_CHOICES, default='kinematic')
     fetched_at = models.DateTimeField()

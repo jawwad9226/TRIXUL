@@ -263,5 +263,9 @@ class EtaResponseSerializer(serializers.Serializer):
     eta_source = serializers.CharField()
     traffic_updated_at = serializers.DateTimeField(allow_null=True)
     dwell_seconds_per_stop = serializers.IntegerField()
+    congestion_ratio = serializers.FloatField(allow_null=True, required=False)
+    congestion_scope = serializers.ChoiceField(choices=["leg", "route"], allow_null=True, required=False)
+    traffic_basis = serializers.CharField(allow_null=True, required=False)
+    attribution = serializers.CharField(allow_null=True, required=False)
     upcoming_stops = UpcomingStopEtaSerializer(many=True)
 

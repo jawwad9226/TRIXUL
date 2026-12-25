@@ -2,9 +2,8 @@ import json
 import logging
 import math
 import urllib.error
-import urllib.parse
 import urllib.request
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.gis.db.models.functions import Distance
@@ -19,11 +18,11 @@ logger = logging.getLogger(__name__)
 
 OFF_ROUTE_THRESHOLD_KM = 2.5
 STOP_ARRIVAL_THRESHOLD_KM = 0.2
+MAX_STOPS_PER_CALL = 25
 SEGMENT_CACHE_PREFIX = "trixul:eta:seg"
-LOCK_KEY_PREFIX = "trixul:eta:lock"
+ROUTE_LOCK_PREFIX = "trixul:eta:lock:route"
 COOLDOWN_KEY = "trixul:eta:mappls:cooldown"
-RESOURCE_KEY = "trixul:eta:mappls:resource"
-MAPPLS_PROVIDER = "mappls"
+MAPPLS_PROVIDER = "mappls_world"
 
 
 def _planar_delta_km(lon_a, lat_a, lon_b, lat_b):
@@ -44,8 +43,9 @@ def _planar_dist_km(point_a, point_b):
 class ETAService:
     """
     Unified ETA engine combining directed route-edge GPS snapping,
-    L1/L2 segment-cached Mappls route_eta road times, deterministic stop dwell,
-    atomic daily quota tracking, and kinematic fallback.
+    L1/L2 multi-waypoint segment-cached Mappls World traffic-modelled routing,
+    bus speed calibration, deterministic stop dwell, atomic UTC daily budget,
+    and kinematic fallback.
     """
 
     STALE_THRESHOLD_SECONDS = 180
@@ -133,7 +133,6 @@ class ETAService:
             dist_to_a = _planar_dist_km(bus_point, rs_a.stop.gps_location)
             dist_to_b = _planar_dist_km(bus_point, rs_b.stop.gps_location)
 
-            # Bus at or past edge end stop B
             if dist_to_b < STOP_ARRIVAL_THRESHOLD_KM or (idx == len(ordered_stops) - 2 and t_raw >= 1.0):
                 if idx + 1 >= len(ordered_stops) - 1:
                     return {
@@ -155,7 +154,6 @@ class ETAService:
                     "off_route": False,
                 }
 
-            # Bus approaching first stop A before starting edge 0
             if idx == 0 and t_raw < 0.0 and dist_to_a >= STOP_ARRIVAL_THRESHOLD_KM:
                 return {
                     "current_rs": rs_a,
@@ -177,7 +175,6 @@ class ETAService:
                 "off_route": False,
             }
 
-        # Off-route fallback: snap via PostGIS nearest stop and force kinematic first leg
         closest_rs = (
             RouteStop.objects.filter(route=ordered_stops[0].route)
             .select_related("stop")
@@ -214,14 +211,14 @@ class ETAService:
     @staticmethod
     def _consume_daily_budget():
         """
-        Race-safe daily request counter using timezone.localdate() (active Django TZ).
-        Increments BEFORE the outbound HTTP call so timeouts/retries cannot bypass budget.
+        Race-safe daily request counter aligned to UTC date (matches Mappls World UTC reset).
+        Increments BEFORE the outbound HTTP chunk call so timeouts/retries cannot bypass budget.
         """
         budget = int(getattr(settings, "MAPPLS_DAILY_BUDGET", 1000))
         if budget <= 0:
             return False
 
-        usage_date = timezone.localdate()
+        usage_date = timezone.now().date()
         try:
             with transaction.atomic():
                 ExternalApiUsage.objects.get_or_create(
@@ -240,87 +237,217 @@ class ETAService:
         return updated == 1
 
     @staticmethod
-    def _call_mappls_resource(resource, coords, api_key, timeout_sec):
-        """Perform sanitized Mappls HTTP call without ever logging query string or token."""
-        encoded_key = urllib.parse.quote(api_key, safe="")
-        url = f"https://route.mappls.com/route/direction/{resource}/driving/{coords}?access_token={encoded_key}"
-        req = urllib.request.Request(url, method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-            route0 = payload["routes"][0]
-            duration_sec = max(0, int(round(float(route0["duration"]))))
-            dist_meters = route0.get("distance")
-            distance_km = round(float(dist_meters) / 1000.0, 3) if dist_meters is not None else None
-            return duration_sec, distance_km, None
-        except urllib.error.HTTPError as exc:
-            status_code = getattr(exc, "code", None)
-            logger.warning(
-                "Mappls HTTP failure provider=%s resource=%s status=%s exc=%s",
-                MAPPLS_PROVIDER,
-                resource,
-                status_code,
-                type(exc).__name__,
-            )
-            return None, None, status_code or 500
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-            logger.warning(
-                "Mappls request failure provider=%s resource=%s exc=%s",
-                MAPPLS_PROVIDER,
-                resource,
-                type(exc).__name__,
-            )
-            return None, None, 0
+    def _build_overlapping_chunks(ordered_stops):
+        """Split ordered stops with GPS coordinates into overlapping windows of <= 25 stops."""
+        valid = [rs for rs in ordered_stops if rs.stop and rs.stop.gps_location]
+        if len(valid) < 2:
+            return []
+        chunks = []
+        start = 0
+        while start < len(valid) - 1:
+            end = min(start + MAX_STOPS_PER_CALL, len(valid))
+            chunks.append(valid[start:end])
+            if end == len(valid):
+                break
+            start = end - 1
+        return chunks
 
-    @classmethod
-    def _fetch_mappls_segment(cls, from_stop, to_stop):
+    @staticmethod
+    def _call_mappls_world_chunk(stops_chunk):
         """
-        Query Mappls with strict lon,lat order, smart route_eta -> route_adv fallback,
-        and L1 cooldown protection on 401/403/429/timeout.
+        Call POST {MAPPLS_WORLD_BASE_URL}/routes with X-Mappls-Key header and flat {lat, lng}.
+        Never logs keys, headers, bodies, or raw exception strings.
         """
-        api_key = (getattr(settings, "MAPPLS_API_KEY", "") or "").strip()
+        api_key = (getattr(settings, "MAPPLS_WORLD_API_KEY", "") or "").strip()
         if not api_key:
             return None
 
+        base_url = (getattr(settings, "MAPPLS_WORLD_BASE_URL", "https://api.mappls.world/v1") or "").rstrip("/")
+        profile = (getattr(settings, "MAPPLS_WORLD_PROFILE", "car") or "car").strip()
         timeout_sec = float(getattr(settings, "MAPPLS_TIMEOUT_SECONDS", 2.5))
-        # Mappls Directions strictly expects lon,lat order.
-        coords = (
-            f"{from_stop.gps_location.x},{from_stop.gps_location.y};"
-            f"{to_stop.gps_location.x},{to_stop.gps_location.y}"
+
+        # Confirm UTC RFC 3339 seconds departAt acceptance on first live smoke call.
+        depart_at = datetime.now(dt_timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        body = {
+            "origin": {
+                "lat": stops_chunk[0].stop.gps_location.y,
+                "lng": stops_chunk[0].stop.gps_location.x,
+            },
+            "destination": {
+                "lat": stops_chunk[-1].stop.gps_location.y,
+                "lng": stops_chunk[-1].stop.gps_location.x,
+            },
+            "profile": profile,
+            "alternatives": 0,
+            "departAt": depart_at,
+        }
+        if len(stops_chunk) > 2:
+            body["waypoints"] = [
+                {"lat": rs.stop.gps_location.y, "lng": rs.stop.gps_location.x}
+                for rs in stops_chunk[1:-1]
+            ]
+
+        req = urllib.request.Request(
+            f"{base_url}/routes",
+            data=json.dumps(body).encode("utf-8"),
+            method="POST",
+            headers={
+                "X-Mappls-Key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
         )
 
-        active_resource = cache.get(RESOURCE_KEY) or getattr(settings, "MAPPLS_RESOURCE", "route_eta")
-        if active_resource not in ("route_eta", "route_adv"):
-            active_resource = "route_eta"
-
-        if not cls._consume_daily_budget():
-            return None
-
-        duration_sec, distance_km, err_code = cls._call_mappls_resource(
-            active_resource, coords, api_key, timeout_sec
-        )
-        used_resource = active_resource
-
-        if err_code in (403, 404) and active_resource == "route_eta":
-            if not cls._consume_daily_budget():
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                raw_rem = resp.headers.get("X-RateLimit-Remaining") if getattr(resp, "headers", None) else None
+                if raw_rem is not None:
+                    try:
+                        remaining = int(str(raw_rem).strip())
+                        min_quota = int(getattr(settings, "MAPPLS_MIN_REMAINING_QUOTA", 5))
+                        if remaining < min_quota:
+                            logger.warning(
+                                "Mappls World per-minute quota low provider=%s remaining=%s threshold=%s",
+                                MAPPLS_PROVIDER,
+                                remaining,
+                                min_quota,
+                            )
+                            cache.set(COOLDOWN_KEY, "1", timeout=60)
+                    except (TypeError, ValueError):
+                        pass
+                payload = json.loads(resp.read().decode("utf-8"))
+            route0 = payload["routes"][0]
+            legs = route0.get("legs") or []
+            if len(legs) != len(stops_chunk) - 1:
+                logger.warning(
+                    "Mappls World leg mismatch provider=%s expected=%s got=%s",
+                    MAPPLS_PROVIDER,
+                    len(stops_chunk) - 1,
+                    len(legs),
+                )
                 return None
-            duration_sec, distance_km, err_code = cls._call_mappls_resource(
-                "route_adv", coords, api_key, timeout_sec
+            return route0, profile
+        except urllib.error.HTTPError as exc:
+            status_code = getattr(exc, "code", None)
+            logger.warning(
+                "Mappls World HTTP failure provider=%s status=%s exc=%s",
+                MAPPLS_PROVIDER,
+                status_code,
+                type(exc).__name__,
             )
-            if err_code is None:
-                used_resource = "route_adv"
-                cache.set(RESOURCE_KEY, "route_adv", timeout=3600)
-
-        if err_code is not None:
+            cache.set(COOLDOWN_KEY, "1", timeout=300)
+            return None
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+            logger.warning(
+                "Mappls World request failure provider=%s exc=%s",
+                MAPPLS_PROVIDER,
+                type(exc).__name__,
+            )
             cache.set(COOLDOWN_KEY, "1", timeout=300)
             return None
 
-        source = f"mappls_{used_resource}"
-        return duration_sec, distance_km, source
+    @classmethod
+    def _refresh_route_chunk(cls, route_id, ordered_stops, from_stop_id, now):
+        """
+        Refresh the overlapping <=25-stop chunk containing from_stop_id under a route-level L1 lock,
+        writing all returned legs into L1 and L2 (RouteSegmentTravelTime).
+        """
+        chunks = cls._build_overlapping_chunks(ordered_stops)
+        if not chunks:
+            return False
+
+        target_chunk = None
+        for chunk in chunks:
+            if any(rs.stop.stop_id == from_stop_id for rs in chunk[:-1]):
+                target_chunk = chunk
+                break
+        if target_chunk is None:
+            target_chunk = chunks[0]
+
+        lock_key = f"{ROUTE_LOCK_PREFIX}:{route_id}"
+        if not cache.add(lock_key, "1", timeout=10):
+            return False
+
+        try:
+            if not cls._consume_daily_budget():
+                return False
+
+            fetched = cls._call_mappls_world_chunk(target_chunk)
+            if fetched is None:
+                return False
+
+            route0, profile = fetched
+            route_duration_s = float(route0.get("durationS") or 0)
+            raw_route_typical = route0.get("durationTypicalS")
+            route_congestion_ratio = (
+                round(route_duration_s / float(raw_route_typical), 3)
+                if (raw_route_typical is not None and float(raw_route_typical) > 0 and route_duration_s > 0)
+                else None
+            )
+            traffic_basis = route0.get("trafficBasis") or (
+                "estimated" if route0.get("trafficEstimated") is True else "unknown"
+            )
+            source = f"mappls_world_{profile}"
+            ttl = max(1, int(getattr(settings, "MAPPLS_SEGMENT_CACHE_TTL_SECONDS", 900)))
+            expires_at = now + timedelta(seconds=ttl)
+
+            for leg_idx, leg in enumerate(route0["legs"]):
+                seg_from = target_chunk[leg_idx].stop
+                seg_to = target_chunk[leg_idx + 1].stop
+                duration_sec = max(0, int(round(float(leg["durationS"]))))
+                raw_leg_typical = leg.get("durationTypicalS")
+                # Never fabricate per-leg typical durations by scaling route totals.
+                typical_sec = (
+                    max(0, int(round(float(raw_leg_typical))))
+                    if raw_leg_typical is not None
+                    else None
+                )
+                dist_m = leg.get("distanceM")
+                dist_km = (
+                    round(float(dist_m) / 1000.0, 3)
+                    if dist_m is not None
+                    else round(_planar_dist_km(seg_from.gps_location, seg_to.gps_location), 3)
+                )
+
+                # Short-lived operational cache only (ToS: never feed into ML training).
+                RouteSegmentTravelTime.objects.update_or_create(
+                    from_stop=seg_from,
+                    to_stop=seg_to,
+                    defaults={
+                        "duration_seconds": duration_sec,
+                        "typical_duration_seconds": typical_sec,
+                        "traffic_basis": traffic_basis,
+                        "route_congestion_ratio": route_congestion_ratio,
+                        "distance_km": dist_km,
+                        "source": source,
+                        "fetched_at": now,
+                        "expires_at": expires_at,
+                    },
+                )
+                seg_key = f"{SEGMENT_CACHE_PREFIX}:{seg_from.stop_id}:{seg_to.stop_id}"
+                cache.set(
+                    seg_key,
+                    {
+                        "duration_seconds": duration_sec,
+                        "typical_duration_seconds": typical_sec,
+                        "traffic_basis": traffic_basis,
+                        "route_congestion_ratio": route_congestion_ratio,
+                        "distance_km": dist_km,
+                        "source": source,
+                        "fetched_at": now,
+                        "expires_at_ts": expires_at.timestamp(),
+                    },
+                    timeout=ttl,
+                )
+            return True
+        finally:
+            cache.delete(lock_key)
 
     @classmethod
     def _get_segment_travel_time(
         cls,
+        route_id,
+        ordered_stops,
         from_stop,
         to_stop,
         seg_km_hint,
@@ -330,40 +457,45 @@ class ETAService:
         fetch_state,
     ):
         """
-        Resolve segment travel time via L1 cache -> L2 DB cache -> lazy Mappls refresh
-        with anti-stampede lock, max-stale cap, and kinematic fallback.
+        Resolve segment travel time via L1 cache -> L2 DB cache -> lazy Mappls World route-chunk refresh
+        with route-level anti-stampede lock, max-stale cap, and kinematic fallback.
         """
         now = timezone.now()
-        fallback_dist_km = seg_km_hint if seg_km_hint > 0.0 else _planar_dist_km(
-            from_stop.gps_location, to_stop.gps_location
+        fallback_dist_km = (
+            seg_km_hint
+            if seg_km_hint > 0.0
+            else _planar_dist_km(from_stop.gps_location, to_stop.gps_location)
         )
         kinematic_sec = cls._kinematic_seconds(fallback_dist_km, eff_speed_kmh)
 
         seg_key = f"{SEGMENT_CACHE_PREFIX}:{from_stop.stop_id}:{to_stop.stop_id}"
         l1_hit = cache.get(seg_key)
         if l1_hit and l1_hit.get("expires_at_ts", 0) > now.timestamp():
-            return (
-                l1_hit["duration_seconds"],
-                l1_hit["distance_km"],
-                l1_hit["source"],
-                l1_hit["fetched_at"],
-            )
+            return {
+                "duration_seconds": l1_hit["duration_seconds"],
+                "typical_duration_seconds": l1_hit.get("typical_duration_seconds"),
+                "traffic_basis": l1_hit.get("traffic_basis"),
+                "route_congestion_ratio": l1_hit.get("route_congestion_ratio"),
+                "distance_km": l1_hit["distance_km"],
+                "source": l1_hit["source"],
+                "fetched_at": l1_hit["fetched_at"],
+            }
 
         l2_row = RouteSegmentTravelTime.objects.filter(from_stop=from_stop, to_stop=to_stop).first()
         if l2_row and l2_row.expires_at > now:
             rem_ttl = max(1, int((l2_row.expires_at - now).total_seconds()))
-            cache.set(
-                seg_key,
-                {
-                    "duration_seconds": l2_row.duration_seconds,
-                    "distance_km": l2_row.distance_km,
-                    "source": l2_row.source,
-                    "fetched_at": l2_row.fetched_at,
-                    "expires_at_ts": l2_row.expires_at.timestamp(),
-                },
-                timeout=rem_ttl,
-            )
-            return l2_row.duration_seconds, l2_row.distance_km, l2_row.source, l2_row.fetched_at
+            entry = {
+                "duration_seconds": l2_row.duration_seconds,
+                "typical_duration_seconds": l2_row.typical_duration_seconds,
+                "traffic_basis": l2_row.traffic_basis,
+                "route_congestion_ratio": l2_row.route_congestion_ratio,
+                "distance_km": l2_row.distance_km,
+                "source": l2_row.source,
+                "fetched_at": l2_row.fetched_at,
+                "expires_at_ts": l2_row.expires_at.timestamp(),
+            }
+            cache.set(seg_key, entry, timeout=rem_ttl)
+            return entry
 
         max_stale_sec = int(getattr(settings, "MAPPLS_MAX_STALE_SECONDS", 21600))
         stale_row = None
@@ -374,54 +506,39 @@ class ETAService:
             allow_live_refresh
             and fetch_state["used"] < max_live_fetches
             and bool(getattr(settings, "MAPPLS_ETA_ENABLED", False))
-            and bool((getattr(settings, "MAPPLS_API_KEY", "") or "").strip())
+            and bool((getattr(settings, "MAPPLS_WORLD_API_KEY", "") or "").strip())
             and from_stop.gps_location is not None
             and to_stop.gps_location is not None
             and not cache.get(COOLDOWN_KEY)
         )
 
         if can_refresh:
-            lock_key = f"{LOCK_KEY_PREFIX}:{from_stop.stop_id}:{to_stop.stop_id}"
-            if cache.add(lock_key, "1", timeout=10):
-                try:
-                    fetch_state["used"] += 1
-                    fetched = cls._fetch_mappls_segment(from_stop, to_stop)
-                    if fetched is not None:
-                        duration_sec, mappls_dist_km, source = fetched
-                        dist_to_save = mappls_dist_km if mappls_dist_km is not None else round(fallback_dist_km, 3)
-                        ttl = max(1, int(getattr(settings, "MAPPLS_SEGMENT_CACHE_TTL_SECONDS", 600)))
-                        expires_at = now + timedelta(seconds=ttl)
-                        # Operational cache only (ToS: never feed into ML training).
-                        RouteSegmentTravelTime.objects.update_or_create(
-                            from_stop=from_stop,
-                            to_stop=to_stop,
-                            defaults={
-                                "duration_seconds": duration_sec,
-                                "distance_km": dist_to_save,
-                                "source": source,
-                                "fetched_at": now,
-                                "expires_at": expires_at,
-                            },
-                        )
-                        cache.set(
-                            seg_key,
-                            {
-                                "duration_seconds": duration_sec,
-                                "distance_km": dist_to_save,
-                                "source": source,
-                                "fetched_at": now,
-                                "expires_at_ts": expires_at.timestamp(),
-                            },
-                            timeout=ttl,
-                        )
-                        return duration_sec, dist_to_save, source, now
-                finally:
-                    cache.delete(lock_key)
+            fetch_state["used"] += 1
+            if cls._refresh_route_chunk(route_id, ordered_stops, from_stop.stop_id, now):
+                refreshed = cache.get(seg_key)
+                if refreshed:
+                    return refreshed
 
         if stale_row is not None:
-            return stale_row.duration_seconds, stale_row.distance_km, stale_row.source, stale_row.fetched_at
+            return {
+                "duration_seconds": stale_row.duration_seconds,
+                "typical_duration_seconds": stale_row.typical_duration_seconds,
+                "traffic_basis": stale_row.traffic_basis,
+                "route_congestion_ratio": stale_row.route_congestion_ratio,
+                "distance_km": stale_row.distance_km,
+                "source": stale_row.source,
+                "fetched_at": stale_row.fetched_at,
+            }
 
-        return kinematic_sec, round(fallback_dist_km, 3), "kinematic", None
+        return {
+            "duration_seconds": kinematic_sec,
+            "typical_duration_seconds": None,
+            "traffic_basis": None,
+            "route_congestion_ratio": None,
+            "distance_km": round(fallback_dist_km, 3),
+            "source": "kinematic",
+            "fetched_at": None,
+        }
 
     @staticmethod
     def _combine_sources(sources):
@@ -431,6 +548,37 @@ class ETAService:
         if len(non_empty) == 1:
             return next(iter(non_empty))
         return "mixed"
+
+    @staticmethod
+    def _calibrate_segment_seconds(seg_info, bus_factor):
+        raw_sec = seg_info["duration_seconds"]
+        if str(seg_info["source"]).startswith("mappls_world"):
+            return int(round(raw_sec * bus_factor))
+        return raw_sec
+
+    @staticmethod
+    def _derive_congestion(seg_records):
+        mappls_segs = [s for s in seg_records if str(s["source"]).startswith("mappls_world")]
+        if not mappls_segs:
+            return None, None, None
+
+        basis = next((s.get("traffic_basis") for s in mappls_segs if s.get("traffic_basis")), "unknown")
+
+        leg_typs = [s for s in mappls_segs if s.get("typical_duration_seconds") and s["typical_duration_seconds"] > 0]
+        if len(leg_typs) == len(mappls_segs):
+            raw_sum = sum(s["duration_seconds"] for s in leg_typs)
+            typ_sum = sum(s["typical_duration_seconds"] for s in leg_typs)
+            ratio = round(raw_sum / typ_sum, 3) if typ_sum > 0 else None
+            return ratio, ("leg" if ratio is not None else None), basis
+
+        route_ratio = next(
+            (s["route_congestion_ratio"] for s in mappls_segs if s.get("route_congestion_ratio") is not None),
+            None,
+        )
+        if route_ratio is not None:
+            return round(float(route_ratio), 3), "route", basis
+
+        return None, None, basis
 
     @classmethod
     def compute_bus_eta(
@@ -493,6 +641,7 @@ class ETAService:
 
         eff_speed = cls._effective_speed(speed_kmh)
         dwell_seconds = int(getattr(settings, "ETA_BASE_DWELL_SECONDS", 60))
+        bus_factor = float(getattr(settings, "ETA_BUS_SPEED_FACTOR", 1.15))
 
         if not stops:
             return {
@@ -513,6 +662,10 @@ class ETAService:
                 "eta_source": "kinematic",
                 "traffic_updated_at": None,
                 "dwell_seconds_per_stop": dwell_seconds,
+                "congestion_ratio": None,
+                "congestion_scope": None,
+                "traffic_basis": None,
+                "attribution": None,
                 "upcoming_stops": [],
             }
 
@@ -524,6 +677,7 @@ class ETAService:
 
         upcoming_stops = []
         used_sources = []
+        used_segments = []
         traffic_timestamps = []
 
         if next_rs is not None and next_idx is not None:
@@ -537,7 +691,9 @@ class ETAService:
                 first_src = "kinematic"
             else:
                 seg_km = max(abs(next_rs.distance_km - current_rs.distance_km), 0.1)
-                seg_sec, seg_dist_km, seg_src, seg_fetched_at = cls._get_segment_travel_time(
+                seg_info = cls._get_segment_travel_time(
+                    shift.route.route_id,
+                    stops,
                     current_rs.stop,
                     next_rs.stop,
                     seg_km,
@@ -546,15 +702,17 @@ class ETAService:
                     max_live_fetches,
                     fetch_state,
                 )
+                used_segments.append(seg_info)
+                bus_seg_sec = cls._calibrate_segment_seconds(seg_info, bus_factor)
                 first_dist_km = snap["remaining_km"]
                 first_sec = (
                     0
                     if first_dist_km < STOP_ARRIVAL_THRESHOLD_KM
-                    else int(round(seg_sec * snap["remaining_ratio"]))
+                    else int(round(bus_seg_sec * snap["remaining_ratio"]))
                 )
-                first_src = seg_src
-                if seg_fetched_at:
-                    traffic_timestamps.append(seg_fetched_at)
+                first_src = seg_info["source"]
+                if seg_info["fetched_at"]:
+                    traffic_timestamps.append(seg_info["fetched_at"])
 
             first_eta_min = 0 if first_dist_km < STOP_ARRIVAL_THRESHOLD_KM else math.ceil(first_sec / 60.0)
             used_sources.append(first_src)
@@ -575,7 +733,9 @@ class ETAService:
                     prev_rs = stops[idx - 1]
                     curr_target_rs = stops[idx]
                     seg_km = max(abs(curr_target_rs.distance_km - prev_rs.distance_km), 0.1)
-                    seg_sec, seg_dist_km, seg_src, seg_fetched_at = cls._get_segment_travel_time(
+                    seg_info = cls._get_segment_travel_time(
+                        shift.route.route_id,
+                        stops,
                         prev_rs.stop,
                         curr_target_rs.stop,
                         seg_km,
@@ -584,11 +744,13 @@ class ETAService:
                         max_live_fetches,
                         fetch_state,
                     )
-                    cum_sec += dwell_seconds + seg_sec
-                    cum_dist_km += seg_dist_km
-                    used_sources.append(seg_src)
-                    if seg_fetched_at:
-                        traffic_timestamps.append(seg_fetched_at)
+                    used_segments.append(seg_info)
+                    bus_seg_sec = cls._calibrate_segment_seconds(seg_info, bus_factor)
+                    cum_sec += dwell_seconds + bus_seg_sec
+                    cum_dist_km += seg_info["distance_km"]
+                    used_sources.append(seg_info["source"])
+                    if seg_info["fetched_at"]:
+                        traffic_timestamps.append(seg_info["fetched_at"])
 
                     upcoming_stops.append({
                         "stop_id": curr_target_rs.stop.stop_id,
@@ -597,10 +759,9 @@ class ETAService:
                         "distance_km": round(cum_dist_km, 3),
                         "eta_minutes": math.ceil(cum_sec / 60.0) if cum_sec > 0 else 0,
                         "estimated_arrival_iso": (now + timedelta(seconds=cum_sec)).isoformat(),
-                        "eta_source": seg_src,
+                        "eta_source": seg_info["source"],
                     })
 
-        # Resolve top-level target fields (requested stop_id or default next stop / terminus)
         passed = False
         if target_stop_id is not None:
             target_entry = next((u for u in upcoming_stops if u["stop_id"] == target_stop_id), None)
@@ -628,7 +789,6 @@ class ETAService:
             top_eta_minutes = first_up["eta_minutes"]
             top_source = cls._combine_sources(used_sources)
         else:
-            # At terminus
             top_stop_id = current_rs.stop.stop_id if current_rs else None
             top_dist_km = 0.0
             top_eta_minutes = 0 if current_rs else None
@@ -636,6 +796,8 @@ class ETAService:
 
         traffic_updated_at = max(traffic_timestamps) if traffic_timestamps else None
         overall_source = cls._combine_sources(used_sources) if upcoming_stops else top_source
+        congestion_ratio, congestion_scope, traffic_basis = cls._derive_congestion(used_segments)
+        attribution = "ETA powered by Mappls" if str(overall_source).startswith("mappls_world") else None
 
         return {
             "shift": shift,
@@ -656,5 +818,9 @@ class ETAService:
             "eta_source": overall_source,
             "traffic_updated_at": traffic_updated_at,
             "dwell_seconds_per_stop": dwell_seconds,
+            "congestion_ratio": congestion_ratio,
+            "congestion_scope": congestion_scope,
+            "traffic_basis": traffic_basis,
+            "attribution": attribution,
             "upcoming_stops": upcoming_stops,
         }

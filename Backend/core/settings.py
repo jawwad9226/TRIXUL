@@ -191,14 +191,18 @@ SIMPLE_JWT = {
 }
 
 # ============================================================
-# STAGE 5.1 — Unified ETA & Segment-Cached Mappls Adapter
+# STAGE 5.1 — Unified ETA & Segment-Cached Mappls World Adapter
 # ============================================================
-MAPPLS_API_KEY = os.environ.get('MAPPLS_API_KEY', '')
+MAPPLS_WORLD_API_KEY = os.environ.get('MAPPLS_WORLD_API_KEY', '')
+MAPPLS_WORLD_BASE_URL = os.environ.get('MAPPLS_WORLD_BASE_URL', 'https://api.mappls.world/v1')
 MAPPLS_ETA_ENABLED = os.environ.get('MAPPLS_ETA_ENABLED', 'False').lower() == 'true'
-MAPPLS_RESOURCE = os.environ.get('MAPPLS_RESOURCE', 'route_eta')
-MAPPLS_SEGMENT_CACHE_TTL_SECONDS = int(os.environ.get('MAPPLS_SEGMENT_CACHE_TTL_SECONDS', '600'))
+MAPPLS_WORLD_PROFILE = os.environ.get('MAPPLS_WORLD_PROFILE', 'car')
+MAPPLS_SEGMENT_CACHE_TTL_SECONDS = int(os.environ.get('MAPPLS_SEGMENT_CACHE_TTL_SECONDS', '900'))
 MAPPLS_MAX_STALE_SECONDS = int(os.environ.get('MAPPLS_MAX_STALE_SECONDS', '21600'))
 MAPPLS_DAILY_BUDGET = int(os.environ.get('MAPPLS_DAILY_BUDGET', '1000'))
+# X-RateLimit-Remaining tracks the 60 req/min window (verified live: 59 after 1 call); guard against 429 bursts.
+MAPPLS_MIN_REMAINING_QUOTA = int(os.environ.get('MAPPLS_MIN_REMAINING_QUOTA', '5'))
 MAPPLS_TIMEOUT_SECONDS = float(os.environ.get('MAPPLS_TIMEOUT_SECONDS', '2.5'))
+ETA_BUS_SPEED_FACTOR = float(os.environ.get('ETA_BUS_SPEED_FACTOR', '1.15'))
 ETA_BASE_DWELL_SECONDS = int(os.environ.get('ETA_BASE_DWELL_SECONDS', '60'))
 ETA_FALLBACK_SPEED_KMH = float(os.environ.get('ETA_FALLBACK_SPEED_KMH', '35.0'))

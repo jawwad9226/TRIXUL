@@ -1624,6 +1624,10 @@ class PublicTransitService:
             "eta_source": eta_info["eta_source"],
             "traffic_updated_at": eta_info["traffic_updated_at"],
             "dwell_seconds_per_stop": eta_info["dwell_seconds_per_stop"],
+            "congestion_ratio": eta_info["congestion_ratio"],
+            "congestion_scope": eta_info["congestion_scope"],
+            "traffic_basis": eta_info["traffic_basis"],
+            "attribution": eta_info["attribution"],
             "upcoming_stops": eta_info["upcoming_stops"],
         }, 200
 
