@@ -1,11 +1,31 @@
 "use client"
 
 import Link from "next/link"
+import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
 import RouteProgress from "@/components/RouteProgress"
 
 const RECENT_SEARCHES_KEY = "swaym-yatri:recent-searches"
+const LiveBusMap = dynamic(() => import("@/components/LiveBusMap"), {
+  ssr: false,
+  loading: () => <p className="live-map-loading">Loading live map…</p>,
+})
+const SEARCH_REFRESH_INTERVAL_MS = 10_000
+
+function getCrowdTier(bus) {
+  if (bus?.passenger_count == null) {
+    return { label: "UNKNOWN", className: "unknown" }
+  }
+  const passengerCount = Number(bus?.passenger_count)
+  if (!Number.isFinite(passengerCount) || passengerCount < 0) {
+    return { label: "UNKNOWN", className: "unknown" }
+  }
+  if (passengerCount <= 35) return { label: "LOW", className: "low" }
+  if (passengerCount <= 45) return { label: "MODERATE", className: "moderate" }
+  if (passengerCount <= 56) return { label: "FULL", className: "full" }
+  return { label: "OVERLOAD", className: "overload" }
+}
 
 function formatUpdated(value) {
   if (!value) return "Not checked yet"
@@ -104,6 +124,9 @@ export default function TransitDashboard() {
   const [searchResults, setSearchResults] = useState([])
   const [recentSearches, setRecentSearches] = useState([])
   const searchRequestRef = useRef(0)
+  const searchControllerRef = useRef(null)
+  const searchResultsRef = useRef(searchResults)
+  searchResultsRef.current = searchResults
 
   const refreshLiveBuses = useCallback(async (routeId, activeBoardingId, destinationId, routeStops) => {
     const liveResult = await apiGet("/api/v1/public/buses/live/", {
@@ -186,6 +209,79 @@ export default function TransitDashboard() {
     }
   }, [])
 
+  useEffect(() => () => {
+    searchRequestRef.current += 1
+    searchControllerRef.current?.abort()
+  }, [])
+
+  useEffect(() => {
+    if (screen !== "results" || searching || !searchResults.length) {
+      return undefined
+    }
+
+    const requestId = searchRequestRef.current
+    let active = true
+    let timerId
+    let controller
+
+    async function refreshResults() {
+      const currentResults = searchResultsRef.current
+      if (!active || searchRequestRef.current !== requestId) return
+
+      controller = new AbortController()
+      try {
+        const updates = await Promise.all(currentResults.map(async (item) => {
+          try {
+            const live = await apiGet(
+              "/api/v1/public/buses/live/",
+              { route_id: item.route.route_id, destination_stop_id: destination },
+              controller.signal,
+            )
+            const refreshedBuses = await Promise.all((live.buses || []).map(async (bus) => {
+              if (!origin) return { bus, eta: bus, etaError: "", etaLoading: false }
+              try {
+                const eta = await apiGet(
+                  `/api/v1/public/buses/${encodeURIComponent(bus.bus_id)}/eta/`,
+                  { stop_id: origin },
+                  controller.signal,
+                )
+                return { bus, eta, etaError: "", etaLoading: false }
+              } catch (requestError) {
+                if (controller.signal.aborted) throw requestError
+                return { bus, eta: null, etaError: requestError.message, etaLoading: false }
+              }
+            }))
+            return { routeId: item.route.route_id, buses: refreshedBuses, error: "" }
+          } catch (requestError) {
+            if (controller.signal.aborted) return null
+            return { routeId: item.route.route_id, error: requestError.message }
+          }
+        }))
+
+        if (!active || controller.signal.aborted || searchRequestRef.current !== requestId) return
+        setSearchResults((current) => current.map((item) => {
+          const update = updates.find((result) => result?.routeId === item.route.route_id)
+          if (!update) return item
+          return update.error
+            ? { ...item, loading: false, error: update.error }
+            : { ...item, buses: update.buses, loading: false, error: "" }
+        }))
+        setLastSync(new Date())
+      } finally {
+        if (active && searchRequestRef.current === requestId) {
+          timerId = window.setTimeout(refreshResults, SEARCH_REFRESH_INTERVAL_MS)
+        }
+      }
+    }
+
+    timerId = window.setTimeout(refreshResults, SEARCH_REFRESH_INTERVAL_MS)
+    return () => {
+      active = false
+      window.clearTimeout(timerId)
+      controller?.abort()
+    }
+  }, [screen, searching, origin, destination, searchResults.length])
+
   useEffect(() => {
     if (screen !== "route" || !route?.route_id) return undefined
     const intervalId = window.setInterval(() => {
@@ -197,6 +293,7 @@ export default function TransitDashboard() {
 
   const selectedBus = buses.find((bus) => bus.bus_id === selectedBusId) || null
   const selectedEta = etaByBus[selectedBusId]
+  const selectedCrowdTier = getCrowdTier(selectedBus)
   const selectedJourney = getJourneyProgress(
     selectedBus,
     route?.route_stops || [],
@@ -275,6 +372,16 @@ export default function TransitDashboard() {
       .sort((left, right) => getArrivalTimestamp(left.eta) - getArrivalTimestamp(right.eta)),
     [searchResults],
   )
+  const searchMapData = useMemo(() => {
+    const routeStops = searchResults.flatMap(({ route: item }) => item.stops || item.route_stops || [])
+    const uniqueStops = Array.from(
+      new Map(routeStops.filter((stop) => stop.stop_id).map((stop) => [stop.stop_id, stop])).values(),
+    )
+    const mapBuses = searchResults.flatMap(({ route: item, buses: routeBuses }) => (
+      routeBuses.map(({ bus }) => ({ ...bus, route_name: item.route_name }))
+    ))
+    return { stops: uniqueStops, buses: mapBuses }
+  }, [searchResults])
   const totalActiveNetworkBuses = useMemo(
     () => routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0),
     [routes],
@@ -351,18 +458,19 @@ export default function TransitDashboard() {
     )))
   }
 
-  async function loadSearchBusEta(routeId, busId, originId, requestId) {
+  async function loadSearchBusEta(routeId, busId, originId, requestId, signal) {
     let update
     try {
       const eta = await apiGet(`/api/v1/public/buses/${encodeURIComponent(busId)}/eta/`, {
         stop_id: originId,
-      })
+      }, signal)
       update = { eta, etaError: "", etaLoading: false }
     } catch (requestError) {
+      if (signal.aborted) return
       update = { eta: null, etaError: requestError.message, etaLoading: false }
     }
 
-    if (searchRequestRef.current !== requestId) return
+    if (signal.aborted || searchRequestRef.current !== requestId) return
     setSearchResults((current) => current.map((item) => (
       item.route.route_id === routeId
         ? {
@@ -380,6 +488,9 @@ export default function TransitDashboard() {
       setError("Choose both a starting stop and destination, or clear both.")
       return
     }
+    searchControllerRef.current?.abort()
+    const controller = new AbortController()
+    searchControllerRef.current = controller
     const requestId = ++searchRequestRef.current
     setOrigin(originId)
     setDestination(destinationId)
@@ -394,7 +505,7 @@ export default function TransitDashboard() {
       const result = await apiGet("/api/v1/public/routes/", {
         origin_stop_id: originId,
         destination_stop_id: destinationId,
-      })
+      }, controller.signal)
       const matches = result.routes || []
       setSearchResults(matches.map((item) => ({
         route: item,
@@ -408,7 +519,7 @@ export default function TransitDashboard() {
           const live = await apiGet("/api/v1/public/buses/live/", {
             route_id: item.route_id,
             destination_stop_id: destinationId,
-          })
+          }, controller.signal)
           const buses = (live.buses || []).map((bus) => ({
             bus,
             eta: originId ? null : bus,
@@ -422,10 +533,11 @@ export default function TransitDashboard() {
           })
           if (originId) {
             buses.forEach(({ bus }) => {
-              void loadSearchBusEta(item.route_id, bus.bus_id, originId, requestId)
+              void loadSearchBusEta(item.route_id, bus.bus_id, originId, requestId, controller.signal)
             })
           }
         } catch (requestError) {
+          if (controller.signal.aborted) return
           updateSearchRoute(item.route_id, requestId, {
             buses: [],
             loading: false,
@@ -437,13 +549,18 @@ export default function TransitDashboard() {
         saveRecentSearch(originId, destinationId)
       }
     } catch (requestError) {
-      if (searchRequestRef.current === requestId) setError(requestError.message)
+      if (!controller.signal.aborted && searchRequestRef.current === requestId) {
+        setError(requestError.message)
+      }
     } finally {
       if (searchRequestRef.current === requestId) setSearching(false)
     }
   }
 
   async function openActiveRoute(routeItem) {
+    searchControllerRef.current?.abort()
+    const controller = new AbortController()
+    searchControllerRef.current = controller
     const requestId = ++searchRequestRef.current
     setOrigin("")
     setDestination("")
@@ -455,14 +572,20 @@ export default function TransitDashboard() {
     setSelectedBusId("")
     setSearchResults([])
     try {
-      const live = await apiGet("/api/v1/public/buses/live/", { route_id: routeItem.route_id })
+      const live = await apiGet(
+        "/api/v1/public/buses/live/",
+        { route_id: routeItem.route_id },
+        controller.signal,
+      )
       if (searchRequestRef.current !== requestId) return
       setSearchResults([{
         route: routeItem,
         buses: (live.buses || []).map((bus) => ({ bus, eta: bus })),
       }])
     } catch (requestError) {
-      if (searchRequestRef.current === requestId) setError(requestError.message)
+      if (!controller.signal.aborted && searchRequestRef.current === requestId) {
+        setError(requestError.message)
+      }
     } finally {
       if (searchRequestRef.current === requestId) setSearching(false)
     }
@@ -473,7 +596,16 @@ export default function TransitDashboard() {
     void executeSearch(origin, destination)
   }
 
+  function showSearch() {
+    searchRequestRef.current += 1
+    searchControllerRef.current?.abort()
+    setSearching(false)
+    setScreen("search")
+  }
+
   async function selectBus(routeItem, bus) {
+    searchRequestRef.current += 1
+    searchControllerRef.current?.abort()
     setSelectedBusId(bus.bus_id)
     setError("")
     try {
@@ -524,7 +656,7 @@ export default function TransitDashboard() {
           <span className="brand-mark">s</span><span>Swaym Yatri</span>
         </Link>
         <nav className="dashboard-nav" aria-label="Main navigation">
-          <a className="nav-active" href="#bus-tracker" onClick={() => setScreen("search")}>Live Tracker</a>
+          <a className="nav-active" href="#bus-tracker" onClick={showSearch}>Live Tracker</a>
           {screen === "route" && route && <a href="#journey-summary">Fare & Fleet</a>}
         </nav>
         {authenticated ? (
@@ -673,7 +805,7 @@ export default function TransitDashboard() {
                   {stops.find((stop) => stop.stop_id === destination)?.stop_name || "Any destination"}
                 </p>
               </div>
-              <button className="results-back-button" onClick={() => setScreen("search")} type="button">Edit stops</button>
+              <button className="results-back-button" onClick={showSearch} type="button">Edit stops</button>
             </div>
             {searching ? <p className="search-results-message" role="status">Finding routes and active buses…</p> : null}
             {!searching && searchResults.length === 0 && !error ? (
@@ -685,29 +817,36 @@ export default function TransitDashboard() {
                   Could not load buses for {item.route_name}: {busError}
                 </p>
               ))}
-              {sortedSearchBuses.map(({ route: item, bus, arrivalTime, etaLoading }) => (
-                <button
-                  aria-label={`Track bus ${bus.bus_registration} on ${item.route_name}, ${arrivalTime ? `arriving at ${arrivalTime}` : etaLoading ? "checking arrival time" : "arrival time unavailable"}, ${bus.passenger_count ?? 0} of ${bus.capacity_total ?? 56} seats occupied`}
-                  className="search-bus-option"
-                  key={`${bus.route_id ?? item.route_id}-${bus.bus_id}`}
-                  onClick={() => selectBus(item, bus)}
-                  type="button"
-                >
-                  <span className="search-bus-icon" aria-hidden="true">🚌</span>
-                  <span className="search-bus-copy">
-                    <b>{bus.bus_registration}</b>
-                    <small>{item.route_name} · {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} seats</small>
-                  </span>
-                  <span className="search-bus-arrival">
-                    {arrivalTime
-                      ? <><b>{arrivalTime}</b><small>Arrival</small></>
-                      : <small>{etaLoading ? "Checking ETA…" : "ETA unavailable"}</small>}
-                  </span>
-                </button>
-              ))}
+              {sortedSearchBuses.map(({ route: item, bus, arrivalTime, etaLoading }) => {
+                const crowdTier = getCrowdTier(bus)
+                return (
+                  <button
+                    aria-label={`Track bus ${bus.bus_registration} on ${item.route_name}, ${arrivalTime ? `arriving at ${arrivalTime}` : etaLoading ? "checking arrival time" : "arrival time unavailable"}, crowd status ${crowdTier.label}, ${bus.passenger_count ?? 0} of ${bus.capacity_total ?? 56} seats occupied`}
+                    className="search-bus-option"
+                    key={`${bus.route_id ?? item.route_id}-${bus.bus_id}`}
+                    onClick={() => selectBus(item, bus)}
+                    type="button"
+                  >
+                    <span className="search-bus-icon" aria-hidden="true">🚌</span>
+                    <span className="search-bus-copy">
+                      <b>{bus.bus_registration}</b>
+                      <small>{item.route_name} · {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} seats</small>
+                      <span className={`crowd-tier crowd-tier-${crowdTier.className}`}>{crowdTier.label}</span>
+                    </span>
+                    <span className="search-bus-arrival">
+                      {arrivalTime
+                        ? <><b>{arrivalTime}</b><small>Arrival</small></>
+                        : <small>{etaLoading ? "Checking ETA…" : "ETA unavailable"}</small>}
+                    </span>
+                  </button>
+                )
+              })}
               {!searching && searchResults.length > 0 && sortedSearchBuses.length === 0 && !searchResults.some((item) => item.error) ? (
                 <p className="search-results-message">No active buses are available for this trip right now.</p>
               ) : null}
+              {searchResults.length > 0 && (
+                <LiveBusMap stops={searchMapData.stops} buses={searchMapData.buses} />
+              )}
             </div>
           </section>
         )}
@@ -804,21 +943,19 @@ export default function TransitDashboard() {
                       </div>
                     </div>
 
-                    {selectedBus.crowdedness_level && (
-                      <div className="crowd-box">
-                        <div className="crowd-box-head">
-                          <span className={`crowd-pill crowd-pill-${selectedBus.crowdedness_level}`}>
-                            <i aria-hidden="true" /> {selectedBus.crowdedness_label}
-                          </span>
-                          <span className="crowd-count">
-                            <b>{selectedBus.passenger_count ?? 0}</b> / {selectedBus.capacity_total ?? 56} seats
-                          </span>
-                        </div>
-                        <div className="crowd-meter" aria-label={`Bus occupancy ${occupancyPct}%`}>
-                          <div className={`crowd-meter-fill crowd-meter-${selectedBus.crowdedness_level}`} style={{ width: `${occupancyPct}%` }} />
-                        </div>
+                    <div className="crowd-box">
+                      <div className="crowd-box-head">
+                        <span className={`crowd-tier crowd-tier-${selectedCrowdTier.className}`}>
+                          {selectedCrowdTier.label}
+                        </span>
+                        <span className="crowd-count">
+                          <b>{selectedBus.passenger_count ?? 0}</b> / {selectedBus.capacity_total ?? 56} seats
+                        </span>
                       </div>
-                    )}
+                      <div className="crowd-meter" aria-label={`Bus occupancy ${occupancyPct}%`}>
+                        <div className={`crowd-meter-fill crowd-meter-${selectedCrowdTier.className}`} style={{ width: `${occupancyPct}%` }} />
+                      </div>
+                    </div>
 
                     <div className="bus-status-footer">
                       <span>Speed <b>{selectedBus.speed_kmh} km/h</b></span>
@@ -834,25 +971,30 @@ export default function TransitDashboard() {
                       <b>{buses.length > 1 ? "All active buses on this route" : "Active bus on this route"}</b>
                       <small>Tap a vehicle to inspect live telemetry</small>
                     </div>
-                    {buses.map((bus) => (
-                      <button
-                        aria-pressed={bus.bus_id === selectedBusId}
-                        className={`active-bus-card ${bus.bus_id === selectedBusId ? "active-bus-card-selected" : ""}`}
-                        key={bus.bus_id}
-                        onClick={() => setSelectedBusId(bus.bus_id)}
-                        type="button"
-                      >
-                        <span className="active-bus-icon" aria-hidden="true">🚌</span>
-                        <span className="active-bus-copy">
-                          <b>{bus.bus_registration}</b>
-                          <small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total})</small>
-                        </span>
-                        <span className="bus-select-indicator">{bus.bus_id === selectedBusId ? "Tracking" : "Inspect"}</span>
-                      </button>
-                    ))}
+                    {buses.map((bus) => {
+                      const crowdTier = getCrowdTier(bus)
+                      return (
+                        <button
+                          aria-pressed={bus.bus_id === selectedBusId}
+                          className={`active-bus-card ${bus.bus_id === selectedBusId ? "active-bus-card-selected" : ""}`}
+                          key={bus.bus_id}
+                          onClick={() => setSelectedBusId(bus.bus_id)}
+                          type="button"
+                        >
+                          <span className="active-bus-icon" aria-hidden="true">🚌</span>
+                          <span className="active-bus-copy">
+                            <b>{bus.bus_registration}</b>
+                            <small>At {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} passengers</small>
+                            <span className={`crowd-tier crowd-tier-${crowdTier.className}`}>{crowdTier.label}</span>
+                          </span>
+                          <span className="bus-select-indicator">{bus.bus_id === selectedBusId ? "Tracking" : "Inspect"}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
+              <LiveBusMap stops={route.route_stops || []} buses={buses} />
             </div>
           </>
         )}
@@ -926,7 +1068,7 @@ export default function TransitDashboard() {
       </footer>
 
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-        <a href="#bus-tracker" onClick={() => setScreen("search")}><span aria-hidden="true">↗</span><small>Tracker</small></a>
+        <a href="#bus-tracker" onClick={showSearch}><span aria-hidden="true">↗</span><small>Tracker</small></a>
         <a href={screen === "route" ? "#journey-summary" : "#bus-tracker"}><span aria-hidden="true">₹</span><small>Fares</small></a>
         <Link href="/login"><span aria-hidden="true">✦</span><small>{authenticated ? "Account" : "Sign in"}</small></Link>
       </nav>

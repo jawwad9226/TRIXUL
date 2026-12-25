@@ -16,6 +16,7 @@
 2. **Configure `Swaym-Yatri/.env`:**
    ```env
    API_BASE_URL=http://localhost:8000
+   NEXT_PUBLIC_MAP_TILE_URL=https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
    ```
    *(For live deployment testing, set `API_BASE_URL=https://trixul.onrender.com`.)*
 3. **Run the Commuter PWA:**
@@ -167,8 +168,8 @@ Keep digital boarding pass QR payloads in this exact structure so offline ETM ve
 ## 6. Ordered Remaining Stage 4 Checklist
 
 - [ ] **(a) Reduce per-stop 10s `/eta/` fan-out:** Replace per-stop parallel `/eta/` polling in route detail view once Backend Stage 5 unified `ETAService` exposes consolidated stop ETAs.
-- [ ] **(b) Auto-poll search `results` screen:** Keep active bus availability and ETAs fresh while the commuter views search results (not only inside single-bus detail view).
-- [ ] **(c) Render 4-tier `crowd_status` badge:** Display `LOW` (`<=35`), `MODERATE` (`36–45`), `FULL` (`46–56`), and `OVERLOAD` (`>=57`) badges directly on commuter bus cards.
-- [ ] **(d) Live Map Tracking:** Install `leaflet` in `Swaym-Yatri/` and render active buses + route stops via `next/dynamic(..., { ssr: false })`.
+- [x] **(b) Auto-poll search `results` screen:** Refresh active bus availability and ETAs every 10 seconds; cancel stale searches and abort in-flight work when leaving or unmounting.
+- [x] **(c) Render 4-tier `crowd_status` badge:** Derive and display `LOW` (`<=35`), `MODERATE` (`36–45`), `FULL` (`46–56`), and `OVERLOAD` (`>=57`) badges on commuter bus cards and route detail.
+- [x] **(d) Live Map Tracking:** Install `leaflet` in `Swaym-Yatri/` and render backend bus/stop coordinates via `next/dynamic(..., { ssr: false })`; configure tiles with `NEXT_PUBLIC_MAP_TILE_URL`.
 - [ ] **(e) Digital QR Boarding Pass UI:** Generate and display scannable QR codes using the locked schema in Section 5.
 - [ ] **(f) Lost & Found Tab:** Commuter item-report form linked to `route_id` / `bus_id` / approximate boarding time (pending public backend endpoint contract).
