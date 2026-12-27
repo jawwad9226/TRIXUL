@@ -5,6 +5,9 @@
  */
 import client from './client'
 
+// ── Admin Auth ───────────────────────────────────────────────────────────────
+export const adminLogin = (payload) => client.post('/api/v1/admin/auth/login/', payload)
+
 // ── Fleet Telemetry ──────────────────────────────────────────────────────────
 export const fetchFleet = () => client.get('/api/v1/admin/fleet/')
 

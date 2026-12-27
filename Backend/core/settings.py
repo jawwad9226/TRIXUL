@@ -178,6 +178,12 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'core.authentication.EmployeeJWTAuthentication',
     ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        'admin_login': os.environ.get('ADMIN_LOGIN_THROTTLE_RATE', '10/min'),
+    },
 }
 
 SIMPLE_JWT = {

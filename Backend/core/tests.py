@@ -1,22 +1,30 @@
 import io
 import json
+import os
 import urllib.error
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.gis.geos import Point
 from django.core.cache import cache
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import override_settings
+from django.urls import URLPattern, URLResolver, get_resolver
 from django.utils import timezone
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.test import APITestCase
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
+from .authentication import EmployeeJWTAuthentication
 from .eta_service import COOLDOWN_KEY, MAPPLS_PROVIDER, ROUTE_LOCK_PREFIX
 from .models import (
     Bus,
     BusLocation,
     Employee,
     ExternalApiUsage,
+    FareRule,
     Incident,
     Route,
     RouteSegmentTravelTime,
@@ -439,3 +447,308 @@ class Stage51MapplsWorldEtaAndResolveTests(APITestCase):
         )
         self.assertEqual(ack_to_res.status_code, 200)
         self.assertEqual(ack_to_res.data["incident_status"], "RESOLVED")
+
+
+def _iter_url_patterns(patterns, prefix=""):
+    for entry in patterns:
+        raw = f"{prefix}{entry.pattern}"
+        if isinstance(entry, URLResolver):
+            yield from _iter_url_patterns(entry.url_patterns, raw)
+        elif isinstance(entry, URLPattern):
+            yield raw, entry
+
+
+class P0AdminAuthAndRbacTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.admin_password = "StrongAdminPassword!2026"
+        self.conductor = Employee.objects.create(
+            emp_id="cond-rbac-1",
+            name="RBAC Conductor",
+            role="Conductor",
+            contact="9000000011",
+        )
+        self.conductor_other = Employee.objects.create(
+            emp_id="cond-rbac-2",
+            name="Other Conductor",
+            role="Conductor",
+            contact="9000000012",
+        )
+        self.admin = Employee.objects.create(
+            emp_id="admin-rbac-1",
+            name="RBAC Admin",
+            role="Admin",
+            contact="9000000013",
+            password=make_password(self.admin_password),
+        )
+        self.admin_no_pw = Employee.objects.create(
+            emp_id="admin-nopw-1",
+            name="Unconfigured Admin",
+            role="Admin",
+            contact="9000000014",
+            password=None,
+        )
+        self.bus = Bus.objects.create(
+            bus_id="bus-rbac-1",
+            registration_number="MH-30-RB-0001",
+            capacity_total=56,
+        )
+        self.bus2 = Bus.objects.create(
+            bus_id="bus-rbac-2",
+            registration_number="MH-30-RB-0002",
+            capacity_total=56,
+        )
+        self.stop1 = Stop.objects.create(
+            stop_id="STP-RBAC-1",
+            stop_name="RBAC Stop 1",
+            gps_location=Point(77.0, 20.7, srid=4326),
+        )
+        self.stop2 = Stop.objects.create(
+            stop_id="STP-RBAC-2",
+            stop_name="RBAC Stop 2",
+            gps_location=Point(77.1, 20.7, srid=4326),
+        )
+        self.route = Route.objects.create(route_id="route-rbac-1", route_name="RBAC Route")
+        RouteStop.objects.create(route=self.route, stop=self.stop1, sequence=1, distance_km=0.0)
+        RouteStop.objects.create(route=self.route, stop=self.stop2, sequence=2, distance_km=10.4)
+        FareRule.objects.create(route=self.route, base_fare="10.00", per_km_rate="1.50")
+        self.shift = Shift.objects.create(
+            shift_id="shift-rbac-1",
+            emp=self.conductor,
+            bus=self.bus,
+            route=self.route,
+            status="Active",
+        )
+        self.incident = Incident.objects.create(
+            incident_id="INC-RBAC-1",
+            shift=self.shift,
+            severity="SOS",
+            message="RBAC SOS test",
+            status="OPEN",
+            timestamp=timezone.now(),
+        )
+
+    def tearDown(self):
+        cache.clear()
+
+    def _auth_header(self, employee):
+        token = str(RefreshToken.for_user(employee).access_token)
+        return f"Bearer {token}"
+
+    def _concrete_admin_path(self, raw_pattern):
+        return (
+            "/"
+            + raw_pattern.replace("<str:shift_id>", self.shift.shift_id)
+            .replace("<str:incident_id>", self.incident.incident_id)
+            .replace("<str:route_id>", self.route.route_id)
+            .replace("<str:stop_id>", self.stop1.stop_id)
+        )
+
+    def test_all_admin_routes_require_authentication_dynamically(self):
+        admin_routes = []
+        for raw, entry in _iter_url_patterns(get_resolver().url_patterns):
+            if raw.startswith("api/v1/admin/") and raw != "api/v1/admin/auth/login/":
+                admin_routes.append((raw, entry))
+
+        self.assertGreaterEqual(len(admin_routes), 15)
+
+        for raw, entry in admin_routes:
+            view_cls = getattr(entry.callback, "view_class", None)
+            self.assertIsNotNone(view_cls, f"Missing CBV for {raw}")
+            methods = [m for m in ("get", "post", "put", "patch", "delete") if hasattr(view_cls, m)]
+            self.assertTrue(methods, f"No HTTP handlers found on {view_cls.__name__}")
+            path = self._concrete_admin_path(raw)
+            for method in methods:
+                resp = getattr(self.client, method)(path)
+                self.assertEqual(
+                    resp.status_code,
+                    401,
+                    f"Expected 401 for unauthenticated {method.upper()} {path}, got {resp.status_code}",
+                )
+
+        # Stage 1-2 ETM routes also require auth
+        for method, path in (
+            ("get", f"/api/v1/routes/{self.route.route_id}/"),
+            ("post", "/api/v1/telemetry/heartbeat/"),
+            ("post", "/api/v1/ticketing/issue/"),
+            ("post", "/api/v1/sync/batch/"),
+            ("get", f"/api/v1/ticketing/shift/{self.shift.shift_id}/summary/"),
+        ):
+            resp = getattr(self.client, method)(path)
+            self.assertEqual(resp.status_code, 401, f"Expected 401 for {method.upper()} {path}")
+
+        # Public routes remain AllowAny
+        self.assertEqual(self.client.get("/api/v1/health/").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/public/stops/").status_code, 200)
+
+    def test_passwordless_login_rejects_admin_and_allows_conductor(self):
+        cond_resp = self.client.post("/api/v1/auth/login/", {"emp_id": self.conductor.emp_id}, format="json")
+        self.assertEqual(cond_resp.status_code, 200)
+        self.assertIn("access", cond_resp.data)
+        self.assertIn("refresh", cond_resp.data)
+
+        admin_resp = self.client.post("/api/v1/auth/login/", {"emp_id": self.admin.emp_id}, format="json")
+        self.assertEqual(admin_resp.status_code, 403)
+
+    def test_admin_login_validation_refresh_and_rate_limit(self):
+        bad_pw = self.client.post(
+            "/api/v1/admin/auth/login/",
+            {"emp_id": self.admin.emp_id, "password": "wrong-password"},
+            format="json",
+        )
+        self.assertEqual(bad_pw.status_code, 401)
+
+        cond_attempt = self.client.post(
+            "/api/v1/admin/auth/login/",
+            {"emp_id": self.conductor.emp_id, "password": self.admin_password},
+            format="json",
+        )
+        self.assertEqual(cond_attempt.status_code, 401)
+
+        nopw_attempt = self.client.post(
+            "/api/v1/admin/auth/login/",
+            {"emp_id": self.admin_no_pw.emp_id, "password": self.admin_password},
+            format="json",
+        )
+        self.assertEqual(nopw_attempt.status_code, 401)
+
+        ok_resp = self.client.post(
+            "/api/v1/admin/auth/login/",
+            {"emp_id": self.admin.emp_id, "password": self.admin_password},
+            format="json",
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertIn("access", ok_resp.data)
+        self.assertIn("refresh", ok_resp.data)
+        self.assertEqual(ok_resp.data["employee"]["role"], "Admin")
+        self.assertEqual(ok_resp.data["employee"]["emp_id"], self.admin.emp_id)
+
+        refresh_resp = self.client.post(
+            "/api/v1/auth/refresh/",
+            {"refresh": ok_resp.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refresh_resp.status_code, 200)
+        self.assertIn("access", refresh_resp.data)
+
+        # Verify ScopedRateThrottle ('admin_login': '10/min') throttles excessive attempts
+        # Already sent 4 requests to /api/v1/admin/auth/login/ in this test; send 7 more -> >=1 hit 429
+        statuses = [
+            self.client.post(
+                "/api/v1/admin/auth/login/",
+                {"emp_id": self.admin.emp_id, "password": "wrong-password"},
+                format="json",
+            ).status_code
+            for _ in range(8)
+        ]
+        self.assertIn(429, statuses)
+
+    def test_authentication_rejects_falsy_emp_claim(self):
+        auth = EmployeeJWTAuthentication()
+        empty_token = AccessToken()
+        with self.assertRaises(AuthenticationFailed):
+            auth.get_user(empty_token)
+
+    def test_conductor_rbac_allowed_shared_and_forbidden_admin_only(self):
+        cond_hdr = self._auth_header(self.conductor)
+
+        # 6 ETM-shared /api/v1/admin/* handlers
+        self.assertEqual(self.client.get("/api/v1/admin/fleet/", HTTP_AUTHORIZATION=cond_hdr).status_code, 200)
+        self.assertEqual(
+            self.client.get("/api/v1/admin/dispatch-options/", HTTP_AUTHORIZATION=cond_hdr).status_code,
+            200,
+        )
+        self.assertEqual(self.client.get("/api/v1/admin/incidents/", HTTP_AUTHORIZATION=cond_hdr).status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/admin/incidents/",
+                {
+                    "shift_id": self.shift.shift_id,
+                    "severity": "SOS",
+                    "message": "Conductor SOS",
+                    "latitude": 20.7,
+                    "longitude": 77.0,
+                },
+                format="json",
+                HTTP_AUTHORIZATION=cond_hdr,
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/admin/fare-controls/", HTTP_AUTHORIZATION=cond_hdr).status_code,
+            200,
+        )
+
+        # Conductor cannot dispatch a shift for another employee
+        other_shift_resp = self.client.post(
+            "/api/v1/admin/shifts/",
+            {"emp_id": self.conductor_other.emp_id, "bus_id": self.bus2.bus_id, "route_id": self.route.route_id},
+            format="json",
+            HTTP_AUTHORIZATION=cond_hdr,
+        )
+        self.assertEqual(other_shift_resp.status_code, 403)
+
+        # Conductor omitting emp_id creates shift bound to request.user.emp_id
+        own_shift_resp = self.client.post(
+            "/api/v1/admin/shifts/",
+            {"bus_id": self.bus2.bus_id, "route_id": self.route.route_id},
+            format="json",
+            HTTP_AUTHORIZATION=cond_hdr,
+        )
+        self.assertEqual(own_shift_resp.status_code, 201)
+        created_shift = Shift.objects.get(shift_id=own_shift_resp.data["shift_id"])
+        self.assertEqual(created_shift.emp_id, self.conductor.emp_id)
+
+        # Admin-only endpoints reject Conductor with 403
+        admin_only_checks = (
+            ("get", "/api/v1/admin/shifts/", None),
+            ("post", f"/api/v1/admin/shifts/{self.shift.shift_id}/close/", None),
+            ("post", f"/api/v1/admin/shifts/{self.shift.shift_id}/reassign-bus/", {"new_bus_id": self.bus2.bus_id}),
+            ("get", "/api/v1/admin/revenue/", None),
+            ("patch", f"/api/v1/admin/incidents/{self.incident.incident_id}/acknowledge/", None),
+            ("patch", f"/api/v1/admin/incidents/{self.incident.incident_id}/resolve/", None),
+            ("get", "/api/v1/admin/routes/", None),
+            ("post", "/api/v1/admin/routes/create/", {}),
+            ("put", f"/api/v1/admin/routes/{self.route.route_id}/", {"route_name": "Nope"}),
+            ("delete", f"/api/v1/admin/routes/{self.route.route_id}/", None),
+            ("get", "/api/v1/admin/stops/", None),
+            ("post", "/api/v1/admin/stops/", {}),
+            ("put", f"/api/v1/admin/stops/{self.stop1.stop_id}/", {"stop_name": "Nope"}),
+            ("post", "/api/v1/admin/fare-controls/", {"route_id": "ALL", "discount_percentage": "5.00"}),
+        )
+        for method, path, payload in admin_only_checks:
+            kwargs = {"HTTP_AUTHORIZATION": cond_hdr}
+            if payload is not None:
+                kwargs["format"] = "json"
+                resp = getattr(self.client, method)(path, payload, **kwargs)
+            else:
+                resp = getattr(self.client, method)(path, **kwargs)
+            self.assertEqual(resp.status_code, 403, f"Expected 403 for Conductor {method.upper()} {path}, got {resp.status_code}")
+
+        # Admin JWT succeeds on Admin-only endpoints
+        admin_hdr = self._auth_header(self.admin)
+        self.assertEqual(self.client.get("/api/v1/admin/shifts/", HTTP_AUTHORIZATION=admin_hdr).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/admin/revenue/", HTTP_AUTHORIZATION=admin_hdr).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/admin/routes/", HTTP_AUTHORIZATION=admin_hdr).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/admin/stops/", HTTP_AUTHORIZATION=admin_hdr).status_code, 200)
+
+    def test_create_admin_management_command(self):
+        with patch.dict(os.environ, {"TRIXUL_ADMIN_EMP_ID": "admin-cli-1", "TRIXUL_ADMIN_PASSWORD": "short"}, clear=False):
+            with self.assertRaises(CommandError):
+                call_command("create_admin")
+
+        with patch.dict(os.environ, {"TRIXUL_ADMIN_EMP_ID": self.conductor.emp_id, "TRIXUL_ADMIN_PASSWORD": "ValidPassword!123"}, clear=False):
+            with self.assertRaises(CommandError):
+                call_command("create_admin")
+
+        with patch.dict(os.environ, {"TRIXUL_ADMIN_EMP_ID": "admin-cli-1", "TRIXUL_ADMIN_PASSWORD": "ValidPassword!123"}, clear=False):
+            call_command("create_admin")
+            created = Employee.objects.get(emp_id="admin-cli-1")
+            self.assertEqual(created.role, "Admin")
+            self.assertTrue(check_password("ValidPassword!123", created.password))
+
+        # Idempotent password update
+        with patch.dict(os.environ, {"TRIXUL_ADMIN_EMP_ID": "admin-cli-1", "TRIXUL_ADMIN_PASSWORD": "UpdatedPassword!456"}, clear=False):
+            call_command("create_admin")
+            created.refresh_from_db()
+            self.assertTrue(check_password("UpdatedPassword!456", created.password))

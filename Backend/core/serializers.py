@@ -1,6 +1,27 @@
+from django.contrib.auth.hashers import check_password
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.tokens import RefreshToken
 from .models import Employee, Route, Stop, RouteStop, Shift
+
+
+def _mint_employee_tokens(employee):
+    refresh = RefreshToken.for_user(employee)
+    refresh['user_id'] = employee.emp_id  # Keep user_id alongside emp_id claim
+    return {
+        'access': str(refresh.access_token),
+        'refresh': str(refresh),
+    }
+
+
+def _employee_payload(employee):
+    return {
+        'id': employee.emp_id,
+        'emp_id': employee.emp_id,
+        'name': employee.name,
+        'role': employee.role,
+    }
+
 
 class ConductorAuthSerializer(serializers.Serializer):
     # Accept multiple possible key names just in case the frontend sends something different
@@ -11,15 +32,18 @@ class ConductorAuthSerializer(serializers.Serializer):
     def validate(self, attrs):
         # Extract whichever ID the frontend actually sent
         supplied_id = attrs.get('emp_id') or attrs.get('employee_id') or attrs.get('username')
-        
+
         try:
             employee = Employee.objects.get(emp_id=supplied_id)
         except Employee.DoesNotExist:
             raise serializers.ValidationError("Invalid Employee ID")
 
-        # Generate standard JWT tokens
-        refresh = RefreshToken.for_user(employee)
-        refresh['user_id'] = employee.emp_id  # Force the token to use emp_id
+        if employee.role == 'Admin':
+            raise PermissionDenied("Admin accounts must authenticate via /api/v1/admin/auth/login/.")
+        if not getattr(employee, 'is_active', True):
+            raise AuthenticationFailed("Employee account is inactive.")
+
+        tokens = _mint_employee_tokens(employee)
 
         # Fetch active shift if one exists for this conductor
         active_shift = Shift.objects.filter(emp=employee, status='Active').select_related('bus', 'route').first()
@@ -34,15 +58,32 @@ class ConductorAuthSerializer(serializers.Serializer):
             }
 
         return {
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-            'employee': {
-                'id': employee.emp_id,
-                'emp_id': employee.emp_id,
-                'name': employee.name,
-                'role': employee.role
-            },
+            **tokens,
+            'employee': _employee_payload(employee),
             'shift': shift_info
+        }
+
+
+class AdminAuthSerializer(serializers.Serializer):
+    emp_id = serializers.CharField(max_length=50)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        emp_id = (attrs.get('emp_id') or '').strip()
+        password = attrs.get('password') or ''
+
+        employee = Employee.objects.filter(emp_id=emp_id).first()
+        if not employee or employee.role != 'Admin' or not employee.password:
+            raise AuthenticationFailed("Invalid admin credentials.")
+        if not check_password(password, employee.password):
+            raise AuthenticationFailed("Invalid admin credentials.")
+        if not getattr(employee, 'is_active', True):
+            raise AuthenticationFailed("Employee account is inactive.")
+
+        tokens = _mint_employee_tokens(employee)
+        return {
+            **tokens,
+            'employee': _employee_payload(employee),
         }
 
 
@@ -65,7 +106,7 @@ class TicketIssueSerializer(serializers.Serializer):
 
 
 class ShiftCreateSerializer(serializers.Serializer):
-    emp_id = serializers.CharField(max_length=50)
+    emp_id = serializers.CharField(max_length=50, required=False, allow_blank=True, allow_null=True)
     bus_id = serializers.CharField(max_length=50)
     route_id = serializers.CharField(max_length=50)
 

@@ -3,10 +3,11 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.views import APIView
-from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
-from .authentication import EmployeeJWTAuthentication
+from rest_framework.throttling import ScopedRateThrottle
+from .permissions import IsAdminEmployee, IsConductorOrAdmin
 from .services import (
     RouteService, TelemetryService, TicketingService,
     AdminFleetService, AdminShiftService, AdminRevenueService, AdminIncidentService,
@@ -14,7 +15,7 @@ from .services import (
     PublicAuthService, PublicTransitService,
 )
 from .serializers import (
-    HeartbeatSerializer, TicketIssueSerializer, ConductorAuthSerializer,
+    HeartbeatSerializer, TicketIssueSerializer, ConductorAuthSerializer, AdminAuthSerializer,
     ShiftCreateSerializer, IncidentCreateSerializer,
     BatchTicketSyncSerializer, FareControlSerializer,
     OtpRequestSerializer, OtpVerifySerializer,
@@ -44,30 +45,50 @@ class CustomTokenRefreshSerializer(serializers.Serializer):
 
 class CustomTokenRefreshView(TokenViewBase):
     authentication_classes = []
-    permission_classes = []
+    permission_classes = [AllowAny]
     serializer_class = CustomTokenRefreshSerializer
 
 
 class ConductorLoginView(APIView):
-    # THIS IS THE MAGIC FIX FOR THE 401 ERROR:
-    authentication_classes = [] 
-    permission_classes = []
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
     def post(self, request):
         serializer = ConductorAuthSerializer(data=request.data)
         if serializer.is_valid():
-            # The serializer is now handling the token logic, we just return the data
             return Response(serializer.validated_data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_401_UNAUTHORIZED)
 
+
+class AdminLoginView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'admin_login'
+
+    def get_authenticate_header(self, request):
+        return 'Bearer realm="api"'
+
+    def post(self, request):
+        """POST /api/v1/admin/auth/login/ — Password-verified login for Admin accounts only."""
+        serializer = AdminAuthSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.validated_data, status=status.HTTP_200_OK)
+
+
 class RouteInitializationView(APIView):
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
+
     def get(self, request, route_id):
         data = RouteService.get_route_initialization_data(route_id)
         if not data:
             return Response({"error": "Route not found"}, status=status.HTTP_404_NOT_FOUND)
         return Response(data, status=status.HTTP_200_OK)
 
+
 class TelemetryHeartbeatView(APIView):
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
+
     def post(self, request):
         serializer = HeartbeatSerializer(data=request.data)
         if serializer.is_valid():
@@ -77,7 +98,10 @@ class TelemetryHeartbeatView(APIView):
             return Response(result, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
 class TicketIssueView(APIView):
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
+
     def post(self, request):
         serializer = TicketIssueSerializer(data=request.data)
         if serializer.is_valid():
@@ -89,8 +113,7 @@ class TicketIssueView(APIView):
 
 
 class BatchTicketSyncView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
 
     def post(self, request):
         """POST /api/v1/sync/batch/ — Stage 1 & 2 Batch Ingestion for offline ETM sync"""
@@ -104,8 +127,7 @@ class BatchTicketSyncView(APIView):
 
 
 class ShiftTicketSummaryView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
 
     def get(self, request, shift_id):
         """GET /api/v1/ticketing/shift/<shift_id>/summary/ — Live shift tickets & cash/UPI reconciliation"""
@@ -117,13 +139,11 @@ class ShiftTicketSummaryView(APIView):
 
 
 # ============================================================
-# STAGE 3 — Admin Command Center Views
-# All are open (authentication_classes=[]) for dev; lock down in prod.
+# STAGE 3 — Admin Command Center Views (Fail-Closed RBAC)
 # ============================================================
 
 class AdminFleetView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
 
     def get(self, request):
         """GET /api/v1/admin/fleet/ — All active buses with live GPS + stats"""
@@ -131,8 +151,7 @@ class AdminFleetView(APIView):
 
 
 class AdminDispatchOptionsView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
 
     def get(self, request):
         """GET /api/v1/admin/dispatch-options/ — Conductors, Buses, Routes for dispatch"""
@@ -140,27 +159,46 @@ class AdminDispatchOptionsView(APIView):
 
 
 class AdminShiftView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [IsAuthenticated(), IsAdminEmployee()]
+        return [IsAuthenticated(), IsConductorOrAdmin()]
 
     def get(self, request):
-        """GET /api/v1/admin/shifts/ — List all shifts"""
+        """GET /api/v1/admin/shifts/ — List all shifts (Admin only)"""
         return Response(AdminShiftService.list_shifts(), status=status.HTTP_200_OK)
 
     def post(self, request):
-        """POST /api/v1/admin/shifts/ — Create a new shift (assign conductor + bus + route)"""
+        """POST /api/v1/admin/shifts/ — Create shift (Conductors scoped to own emp_id)"""
         serializer = ShiftCreateSerializer(data=request.data)
-        if serializer.is_valid():
-            result = AdminShiftService.create_shift(serializer.validated_data)
-            if result.get("status") == "error":
-                return Response(result, status=status.HTTP_400_BAD_REQUEST)
-            return Response(result, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        payload = dict(serializer.validated_data)
+        supplied_emp_id = (payload.get("emp_id") or "").strip()
+        if getattr(request.user, "role", None) == "Conductor":
+            if supplied_emp_id and supplied_emp_id != request.user.emp_id:
+                return Response(
+                    {"status": "error", "message": "Conductors can only dispatch shifts for themselves."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            payload["emp_id"] = request.user.emp_id
+        elif not supplied_emp_id:
+            return Response(
+                {"status": "error", "message": "emp_id is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        else:
+            payload["emp_id"] = supplied_emp_id
+
+        result = AdminShiftService.create_shift(payload)
+        if result.get("status") == "error":
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        return Response(result, status=status.HTTP_201_CREATED)
 
 
 class AdminShiftCloseView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def post(self, request, shift_id):
         """POST /api/v1/admin/shifts/<shift_id>/close/ — Close an active shift"""
@@ -171,8 +209,7 @@ class AdminShiftCloseView(APIView):
 
 
 class AdminRevenueView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def get(self, request):
         """GET /api/v1/admin/revenue/ — Revenue summary (cash/UPI split, per route, per conductor)"""
@@ -180,8 +217,7 @@ class AdminRevenueView(APIView):
 
 
 class AdminIncidentView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsConductorOrAdmin]
 
     def get(self, request):
         """GET /api/v1/admin/incidents/ — All incidents, newest first"""
@@ -198,20 +234,8 @@ class AdminIncidentView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class IsAdminEmployee(BasePermission):
-    message = "Admin role required to perform this action."
-
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and getattr(request.user, "is_authenticated", False)
-            and getattr(request.user, "role", None) == "Admin"
-        )
-
-
 class AdminIncidentAcknowledgeView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def patch(self, request, incident_id):
         """PATCH /api/v1/admin/incidents/<incident_id>/acknowledge/ — Acknowledge an incident"""
@@ -222,7 +246,6 @@ class AdminIncidentAcknowledgeView(APIView):
 
 
 class AdminIncidentResolveView(APIView):
-    authentication_classes = [EmployeeJWTAuthentication]
     permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def patch(self, request, incident_id):
@@ -232,8 +255,7 @@ class AdminIncidentResolveView(APIView):
 
 
 class AdminShiftReassignBusView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def post(self, request, shift_id):
         """POST /api/v1/admin/shifts/<shift_id>/reassign-bus/ — Mid-shift bus swap"""
@@ -248,8 +270,7 @@ class AdminShiftReassignBusView(APIView):
 
 
 class AdminRouteListView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def get(self, request):
         """GET /api/v1/admin/routes/ — All routes with stops and fare rules"""
@@ -257,8 +278,7 @@ class AdminRouteListView(APIView):
 
 
 class AdminRouteCreateView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def post(self, request):
         """POST /api/v1/admin/routes/ — Create a new route with stops and fare rule"""
@@ -273,8 +293,7 @@ class AdminRouteCreateView(APIView):
 
 
 class AdminRouteDetailView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def put(self, request, route_id):
         """PUT /api/v1/admin/routes/<route_id>/ — Update route details, stops, and fare rules"""
@@ -292,8 +311,7 @@ class AdminRouteDetailView(APIView):
 
 
 class AdminStopListView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def get(self, request):
         """GET /api/v1/admin/stops/ — All registered GPS stops"""
@@ -316,8 +334,7 @@ class AdminStopListView(APIView):
 
 
 class AdminStopDetailView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    permission_classes = [IsAuthenticated, IsAdminEmployee]
 
     def put(self, request, stop_id):
         """PUT /api/v1/admin/stops/<stop_id>/ — Update stop name or coordinates"""
@@ -330,8 +347,10 @@ class AdminStopDetailView(APIView):
 
 
 class AdminFareControlView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [IsAuthenticated(), IsConductorOrAdmin()]
+        return [IsAuthenticated(), IsAdminEmployee()]
 
     def get(self, request):
         """GET /api/v1/admin/fare-controls/ — List all dynamic fare controls & discounts"""
