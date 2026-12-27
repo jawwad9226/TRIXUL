@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import path
 from .views import (
     RouteInitializationView, TelemetryHeartbeatView, TicketIssueView, ConductorLoginView,
-    CustomTokenRefreshView,
+    AdminLoginView, CustomTokenRefreshView,
     AdminFleetView, AdminShiftView, AdminShiftCloseView, AdminRevenueView, AdminIncidentView,
     AdminDispatchOptionsView, AdminIncidentAcknowledgeView, AdminIncidentResolveView, AdminShiftReassignBusView,
     AdminRouteListView, AdminRouteCreateView, AdminRouteDetailView, AdminStopListView, AdminStopDetailView,
@@ -26,6 +26,7 @@ urlpatterns = [
     path('api/v1/ticketing/shift/<str:shift_id>/summary/', ShiftTicketSummaryView.as_view(), name='shift_ticket_summary'),
 
     # ── Admin Command Center (Stage 3) ─────────────────────────────────────────
+    path('api/v1/admin/auth/login/', AdminLoginView.as_view(), name='admin_login'),
     path('api/v1/admin/fleet/', AdminFleetView.as_view(), name='admin_fleet'),
     path('api/v1/admin/dispatch-options/', AdminDispatchOptionsView.as_view(), name='admin_dispatch_options'),
     path('api/v1/admin/shifts/', AdminShiftView.as_view(), name='admin_shifts'),

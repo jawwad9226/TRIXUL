@@ -9,6 +9,8 @@ class Employee(models.Model):
     name = models.CharField(max_length=255)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
     contact = models.CharField(max_length=50)
+    # Nullable PBKDF2 hash used for Admin login; Conductors remain passwordless (null).
+    password = models.CharField(max_length=128, null=True, blank=True)
 
 class Bus(models.Model):
     bus_id = models.CharField(max_length=50, primary_key=True)

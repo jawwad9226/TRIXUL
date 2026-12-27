@@ -16,6 +16,7 @@ import {
   Bus,
   Activity,
   Route as RouteIcon,
+  LogOut,
 } from 'lucide-react'
 import { useRevenue } from '../hooks/useRevenue'
 import { useFleetData } from '../hooks/useFleetData'
@@ -29,7 +30,7 @@ const NAV = [
   { to: '/routes',    label: 'Route Manager',    icon: RouteIcon },
 ]
 
-export default function Layout({ children, hasOpenSOS }) {
+export default function Layout({ children, hasOpenSOS, adminUser, onLogout }) {
   const { data: revenueData, error: revError } = useRevenue()
   const { summary, error: fleetError } = useFleetData()
 
@@ -87,16 +88,30 @@ export default function Layout({ children, hasOpenSOS }) {
         </div>
 
         {/* Depot Manager Status Footer */}
-        <div className="p-4 border-t border-slate-700 bg-slate-900/40">
+        <div className="p-4 border-t border-slate-700 bg-slate-900/40 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center text-white text-xs font-bold">
-              DM
+            <div className="w-9 h-9 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+              {(adminUser?.name || 'DM').slice(0, 2).toUpperCase()}
             </div>
             <div className="overflow-hidden">
-              <p className="text-xs font-semibold text-white truncate">Depot Manager</p>
-              <p className="text-[11px] text-slate-400">Maharashtra Operational Grid</p>
+              <p className="text-xs font-semibold text-white truncate">
+                {adminUser?.name || 'Depot Manager'}
+              </p>
+              <p className="text-[11px] text-slate-400 truncate">
+                {adminUser?.emp_id ? `${adminUser.emp_id} · Admin` : 'Maharashtra Operational Grid'}
+              </p>
             </div>
           </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          )}
         </div>
       </aside>
 
