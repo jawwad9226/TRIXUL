@@ -16,6 +16,9 @@
 2. **Configure `Swaym-Yatri/.env`:**
    ```env
    API_BASE_URL=http://localhost:8000
+   NEXT_PUBLIC_MAP_TILE_URL=https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
+   # Optional: override tile attribution if using a non-OpenStreetMap tile provider
+   # NEXT_PUBLIC_MAP_ATTRIBUTION=
    ```
    *(For live deployment testing, set `API_BASE_URL=https://trixul.onrender.com`.)*
 3. **Run the Commuter PWA:**
@@ -201,9 +204,9 @@ Keep digital boarding pass QR payloads in this exact structure so offline ETM ve
 
 ## 6. Ordered Remaining Stage 4 Checklist
 
-- [ ] **(a) Reduce per-stop 10s `/eta/` fan-out & render attribution:** Backend now returns `upcoming_stops`, `congestion_ratio`/`congestion_scope`, and `attribution` in `GET /api/v1/public/buses/<bus_id>/eta/` (without requiring `?stop_id=`). Replace per-stop parallel `/eta/` calls in `TransitDashboard.jsx` with 1 request per active bus and render `attribution` (`"ETA powered by Mappls"`) when provided.
-- [ ] **(b) Auto-poll search `results` screen:** Keep active bus availability and ETAs fresh while the commuter views search results (not only inside single-bus detail view).
-- [ ] **(c) Render 4-tier `crowd_status` badge:** Display `LOW` (`<=35`), `MODERATE` (`36–45`), `FULL` (`46–56`), and `OVERLOAD` (`>=57`) badges directly on commuter bus cards.
-- [ ] **(d) Live Map Tracking:** Install `leaflet` in `Swaym-Yatri/` and render active buses + route stops via `next/dynamic(..., { ssr: false })`.
+- [x] **(a) Reduce per-stop 10s `/eta/` fan-out & render attribution:** `TransitDashboard.jsx` now calls `GET /api/v1/public/buses/<bus_id>/eta/` once per active bus (no `?stop_id=`), populates `stopEtas` from `upcoming_stops[]`, labels `traffic_basis: "estimated"` / `eta_source: "kinematic"` / route-level `congestion_ratio` honestly, and renders `attribution` (`"ETA powered by Mappls"`) only when non-empty.
+- [x] **(b) Auto-poll search `results` screen:** Polls active buses and single-call ETAs every 10s with `AbortController` and `searchRequestRef` stale-request cleanup.
+- [x] **(c) Render 4-tier `crowd_status` badge:** Prefers backend `crowd_status` (`LOW`, `MODERATE`, `FULL`, `OVERLOAD`), falling back to `passenger_count` thresholds (`<=35`, `36–45`, `46–56`, `>=57`).
+- [x] **(d) Live Map Tracking & `is_stale` honesty:** Dynamic Leaflet map (`next/dynamic(..., { ssr: false })`) with `isolation: isolate`, configurable `NEXT_PUBLIC_MAP_TILE_URL` (and optional `NEXT_PUBLIC_MAP_ATTRIBUTION`), empty-GPS fallback, and stale-signal honesty across `LiveBusMap.jsx`, `RouteProgress.jsx`, `LiveBadge`, search cards, and route detail.
 - [ ] **(e) Digital QR Boarding Pass UI:** Generate and display scannable QR codes using the locked schema in Section 5.
-- [ ] **(f) Lost & Found Tab:** Commuter item-report form linked to `route_id` / `bus_id` / approximate boarding time (pending public backend endpoint contract).
+- [ ] **(f) Lost & Found Tab:** Commuter item-report form linked to `route_id` / `bus_id` / approximate boarding time (awaiting public backend endpoint contract).
