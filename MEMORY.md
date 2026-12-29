@@ -65,6 +65,15 @@
 
 ---
 
+## Stage 6 — Multi-Tenant SaaS (PROPOSED)
+
+- **Decision (Plan Now, Build in Stage 6):** Shared PostgreSQL schema + `organization_id` FK + Row-Level Security (`app.current_org_id`) + unified `/api/v1/public/*` read layer (rejecting schema-per-tenant / `django-tenants` so migrations stay fast, PostGIS stays clean, and commuters see MSRTC + private operators together).
+- **Roles & Integrity:** `SUPER_ADMIN` (separate `/api/v1/super-admin/*` realm, aggregates only by default), `ORG_ADMIN` (server-enforced `organization_id` from JWT), `CONDUCTOR` (PIN + verified `ETMDevice`, zero `/api/v1/admin/*` access), global read-only Public Commuter (`operator_name` + `operator_type`). Tenant-isolated tables include `Employee`, `ETMDevice`, `Bus`, `Route`, `RouteStop`, `FareRule`, `Shift`, `Ticket`, `BusLocation`, `Incident`, `ExternalApiUsage`; `Stop` stays shared globally (optional nullable `organization_id`). Use UUID PKs or org-scoped unique keys, 3-layer isolation (JWT+device, `require_org(user)` + shift/bus/conductor/route org-match invariant, PostgreSQL RLS + append-only ledger).
+- **Full Spec:** See [ARCHITECTURE.md](ARCHITECTURE.md).
+- **Stage 5 Guardrail (Now):** Zero schema/code rewrite — just parameterize Stage 5 services by `route_id` with no hardcoded `"06"`, fares, or single-operator assumptions in `Backend/ai_engine/`.
+
+---
+
 ## Operational Hygiene & Active Notes
 
 - **Secrets & DB Branch:** `Backend/.env` targets Neon `dev` and `Backend/ml_data/.env.ml` holds ML API keys; both are untracked and gitignored. **Open manual user task:** scrub commented `main` DB URL and admin credential notes from `Backend/.env` lines 20–24 and rotate password if exposed.
