@@ -1,11 +1,86 @@
 "use client"
 
 import Link from "next/link"
+import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
 import RouteProgress from "@/components/RouteProgress"
 
 const RECENT_SEARCHES_KEY = "swaym-yatri:recent-searches"
+const LiveBusMap = dynamic(() => import("@/components/LiveBusMap"), {
+  ssr: false,
+  loading: () => <p className="live-map-loading">Loading live map…</p>,
+})
+const SEARCH_REFRESH_INTERVAL_MS = 10_000
+
+const CROWD_TIER_LABELS = new Set(["LOW", "MODERATE", "FULL", "OVERLOAD"])
+
+function getCrowdTier(bus) {
+  const status = typeof bus?.crowd_status === "string" ? bus.crowd_status.trim().toUpperCase() : ""
+  if (CROWD_TIER_LABELS.has(status)) {
+    return { label: status, className: status.toLowerCase() }
+  }
+  if (bus?.passenger_count == null) {
+    return { label: "UNKNOWN", className: "unknown" }
+  }
+  const passengerCount = Number(bus.passenger_count)
+  if (!Number.isFinite(passengerCount) || passengerCount < 0) {
+    return { label: "UNKNOWN", className: "unknown" }
+  }
+  if (passengerCount <= 35) return { label: "LOW", className: "low" }
+  if (passengerCount <= 45) return { label: "MODERATE", className: "moderate" }
+  if (passengerCount <= 56) return { label: "FULL", className: "full" }
+  return { label: "OVERLOAD", className: "overload" }
+}
+
+function formatRelativeAge(value) {
+  if (!value) return ""
+  const timestamp = new Date(value).getTime()
+  if (!Number.isFinite(timestamp)) return ""
+  const diffMinutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000))
+  if (diffMinutes < 1) return "just now"
+  if (diffMinutes < 60) return `${diffMinutes}m ago`
+  const diffHours = Math.floor(diffMinutes / 60)
+  if (diffHours < 24) return `${diffHours}h ago`
+  return `${Math.floor(diffHours / 24)}d ago`
+}
+
+function formatTrafficNote(eta) {
+  if (!eta) return ""
+  const parts = []
+  if (eta.eta_source === "kinematic") {
+    parts.push("Estimated (kinematic)")
+  } else if (eta.traffic_basis === "estimated") {
+    parts.push("Modelled traffic ETA")
+  }
+  const ratio = eta.congestion_ratio != null ? Number(eta.congestion_ratio) : Number.NaN
+  if (Number.isFinite(ratio)) {
+    if (eta.congestion_scope === "route") {
+      parts.push(`Route ratio ${ratio.toFixed(2)}× (route-level)`)
+    } else if (eta.congestion_scope === "leg") {
+      parts.push(`Leg ratio ${ratio.toFixed(2)}×`)
+    }
+  }
+  return parts.join(" · ")
+}
+
+function pickUpcomingStopEta(etaPayload, targetStopId) {
+  if (!etaPayload || !targetStopId) return null
+  if (Array.isArray(etaPayload.upcoming_stops)) {
+    const match = etaPayload.upcoming_stops.find((stop) => stop.stop_id === targetStopId)
+    if (match) {
+      return {
+        ...etaPayload,
+        ...match,
+        target_stop_id: targetStopId,
+      }
+    }
+  }
+  if (etaPayload.stop_id === targetStopId && etaPayload.eta_minutes != null) {
+    return { ...etaPayload, target_stop_id: targetStopId }
+  }
+  return null
+}
 
 function formatUpdated(value) {
   if (!value) return "Not checked yet"
@@ -17,10 +92,30 @@ function formatUpdated(value) {
 }
 
 function LiveBadge({ staleCount, totalBuses }) {
-  const label = totalBuses > 0 && staleCount === totalBuses ? "LAST KNOWN GPS" : "LIVE TELEMETRY"
+  if (totalBuses === 0) {
+    return (
+      <span className="data-pill data-pill-muted">
+        <i /> NO ACTIVE BUSES
+      </span>
+    )
+  }
+  if (staleCount === totalBuses) {
+    return (
+      <span className="data-pill data-pill-stale">
+        <i /> STALE SIGNAL
+      </span>
+    )
+  }
+  if (staleCount > 0) {
+    return (
+      <span className="data-pill data-pill-mixed">
+        <i /> {totalBuses - staleCount} LIVE · {staleCount} STALE
+      </span>
+    )
+  }
   return (
-    <span className={`data-pill ${totalBuses > 0 && staleCount === totalBuses ? "data-pill-stale" : "data-pill-live"}`}>
-      <i /> {label}
+    <span className="data-pill data-pill-live">
+      <i /> LIVE TELEMETRY
     </span>
   )
 }
@@ -56,6 +151,15 @@ function getJourneyProgress(bus, routeStops, boardingStopId, destinationStopId) 
 }
 
 function formatArrivalTime(eta) {
+  if (eta?.estimated_arrival_iso) {
+    const isoTimestamp = new Date(eta.estimated_arrival_iso).getTime()
+    if (Number.isFinite(isoTimestamp)) {
+      return new Intl.DateTimeFormat("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(new Date(isoTimestamp))
+    }
+  }
   if (eta?.eta_minutes == null) return ""
   const updatedAt = eta.last_updated_at ? new Date(eta.last_updated_at).getTime() : Date.now()
   if (!Number.isFinite(updatedAt)) return ""
@@ -66,6 +170,10 @@ function formatArrivalTime(eta) {
 }
 
 function getArrivalTimestamp(eta) {
+  if (eta?.estimated_arrival_iso) {
+    const isoTimestamp = new Date(eta.estimated_arrival_iso).getTime()
+    if (Number.isFinite(isoTimestamp)) return isoTimestamp
+  }
   if (eta?.eta_minutes == null) return Number.POSITIVE_INFINITY
   const updatedAt = eta.last_updated_at ? new Date(eta.last_updated_at).getTime() : Date.now()
   return Number.isFinite(updatedAt)
@@ -94,7 +202,6 @@ export default function TransitDashboard() {
   const [destination, setDestination] = useState("")
   const [boardingStopId, setBoardingStopId] = useState("")
   const [etaByBus, setEtaByBus] = useState({})
-  const [stopEtas, setStopEtas] = useState({})
   const [authenticated, setAuthenticated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [searching, setSearching] = useState(false)
@@ -104,12 +211,22 @@ export default function TransitDashboard() {
   const [searchResults, setSearchResults] = useState([])
   const [recentSearches, setRecentSearches] = useState([])
   const searchRequestRef = useRef(0)
+  const searchControllerRef = useRef(null)
+  const routeControllerRef = useRef(null)
+  const searchResultsRef = useRef(searchResults)
+  searchResultsRef.current = searchResults
 
   const refreshLiveBuses = useCallback(async (routeId, activeBoardingId, destinationId, routeStops) => {
+    routeControllerRef.current?.abort()
+    const controller = new AbortController()
+    routeControllerRef.current = controller
+
     const liveResult = await apiGet("/api/v1/public/buses/live/", {
       route_id: routeId,
       destination_stop_id: destinationId,
-    })
+    }, controller.signal)
+    if (controller.signal.aborted) return
+
     const activeBuses = liveResult.buses || []
     setBuses(activeBuses)
     setSelectedBusId((currentId) => (
@@ -118,22 +235,31 @@ export default function TransitDashboard() {
         : activeBuses[0]?.bus_id || ""
     ))
     setLastSync(new Date())
-    if (activeBoardingId && activeBuses.length) {
+    if (activeBuses.length) {
       const entries = await Promise.all(activeBuses.map(async (bus) => {
         const journey = getJourneyProgress(bus, routeStops, activeBoardingId, destinationId)
-        if (!journey.targetStopId) {
-          return [bus.bus_id, { ...journey, eta_minutes: null }]
-        }
         try {
-          const eta = await apiGet(`/api/v1/public/buses/${encodeURIComponent(bus.bus_id)}/eta/`, {
-            stop_id: journey.targetStopId,
-          })
-          return [bus.bus_id, { ...eta, target_stop_id: journey.targetStopId }]
+          const etaPayload = await apiGet(
+            `/api/v1/public/buses/${encodeURIComponent(bus.bus_id)}/eta/`,
+            undefined,
+            controller.signal,
+          )
+          const targetEta = pickUpcomingStopEta(etaPayload, journey.targetStopId)
+          return [bus.bus_id, {
+            ...etaPayload,
+            eta_minutes: targetEta ? targetEta.eta_minutes : null,
+            estimated_arrival_iso: targetEta ? targetEta.estimated_arrival_iso : null,
+            distance_km: targetEta ? targetEta.distance_km : etaPayload.distance_km,
+            target_stop_id: journey.targetStopId,
+          }]
         } catch (requestError) {
+          if (controller.signal.aborted) return null
           return [bus.bus_id, { error: requestError.message, target_stop_id: journey.targetStopId }]
         }
       }))
-      setEtaByBus(Object.fromEntries(entries))
+      if (!controller.signal.aborted) {
+        setEtaByBus(Object.fromEntries(entries.filter(Boolean)))
+      }
     } else {
       setEtaByBus({})
     }
@@ -186,17 +312,108 @@ export default function TransitDashboard() {
     }
   }, [])
 
+  useEffect(() => () => {
+    searchRequestRef.current += 1
+    searchControllerRef.current?.abort()
+    routeControllerRef.current?.abort()
+  }, [])
+
+  useEffect(() => {
+    if (screen !== "results" || searching || !searchResults.length) {
+      return undefined
+    }
+
+    const requestId = searchRequestRef.current
+    let active = true
+    let timerId
+    let controller
+
+    async function refreshResults() {
+      const currentResults = searchResultsRef.current
+      if (!active || searchRequestRef.current !== requestId) return
+
+      controller = new AbortController()
+      try {
+        const updates = await Promise.all(currentResults.map(async (item) => {
+          try {
+            const live = await apiGet(
+              "/api/v1/public/buses/live/",
+              { route_id: item.route.route_id, destination_stop_id: destination },
+              controller.signal,
+            )
+            const refreshedBuses = await Promise.all((live.buses || []).map(async (bus) => {
+              if (!origin) return { bus, eta: bus, etaError: "", etaLoading: false }
+              try {
+                const etaPayload = await apiGet(
+                  `/api/v1/public/buses/${encodeURIComponent(bus.bus_id)}/eta/`,
+                  undefined,
+                  controller.signal,
+                )
+                const stopEta = pickUpcomingStopEta(etaPayload, origin)
+                return { bus, eta: stopEta || { ...etaPayload, eta_minutes: null, estimated_arrival_iso: null }, etaError: "", etaLoading: false }
+              } catch (requestError) {
+                if (controller.signal.aborted) throw requestError
+                return { bus, eta: null, etaError: requestError.message, etaLoading: false }
+              }
+            }))
+            return { routeId: item.route.route_id, buses: refreshedBuses, error: "" }
+          } catch (requestError) {
+            if (controller.signal.aborted) return null
+            return { routeId: item.route.route_id, error: requestError.message }
+          }
+        }))
+
+        if (!active || controller.signal.aborted || searchRequestRef.current !== requestId) return
+        setSearchResults((current) => current.map((item) => {
+          const update = updates.find((result) => result?.routeId === item.route.route_id)
+          if (!update) return item
+          return update.error
+            ? { ...item, loading: false, error: update.error }
+            : { ...item, buses: update.buses, loading: false, error: "" }
+        }))
+        setLastSync(new Date())
+      } finally {
+        if (active && searchRequestRef.current === requestId) {
+          timerId = window.setTimeout(refreshResults, SEARCH_REFRESH_INTERVAL_MS)
+        }
+      }
+    }
+
+    timerId = window.setTimeout(refreshResults, SEARCH_REFRESH_INTERVAL_MS)
+    return () => {
+      active = false
+      window.clearTimeout(timerId)
+      controller?.abort()
+    }
+  }, [screen, searching, origin, destination, searchResults.length])
+
   useEffect(() => {
     if (screen !== "route" || !route?.route_id) return undefined
     const intervalId = window.setInterval(() => {
       refreshLiveBuses(route.route_id, boardingStopId, destination, route.route_stops)
-        .catch((requestError) => setError(requestError.message))
+        .catch((requestError) => {
+          if (requestError?.name !== "AbortError") setError(requestError.message)
+        })
     }, 10000)
-    return () => window.clearInterval(intervalId)
+    return () => {
+      window.clearInterval(intervalId)
+      routeControllerRef.current?.abort()
+    }
   }, [screen, route?.route_id, route?.route_stops, boardingStopId, destination, refreshLiveBuses])
 
   const selectedBus = buses.find((bus) => bus.bus_id === selectedBusId) || null
   const selectedEta = etaByBus[selectedBusId]
+  const selectedIsStale = Boolean(selectedBus?.is_stale || selectedEta?.is_stale)
+  const selectedLastSeenAge = formatRelativeAge(selectedBus?.last_updated_at || selectedEta?.last_updated_at)
+  const selectedTrafficNote = formatTrafficNote(selectedEta)
+  const selectedAttribution = typeof selectedEta?.attribution === "string" && selectedEta.attribution.trim()
+    ? selectedEta.attribution.trim()
+    : ""
+  const selectedHasCoords = Number.isFinite(Number(selectedBus?.latitude))
+    && Number.isFinite(Number(selectedBus?.longitude))
+    && selectedBus?.latitude != null
+    && selectedBus?.longitude != null
+  const selectedCrowdTier = getCrowdTier(selectedBus)
   const selectedJourney = getJourneyProgress(
     selectedBus,
     route?.route_stops || [],
@@ -206,16 +423,19 @@ export default function TransitDashboard() {
   const arrivalTime = formatArrivalTime(selectedEta)
   const etaTargetStop = route?.route_stops?.find((stop) => stop.stop_id === selectedEta?.target_stop_id)
   const arrivalDetail = selectedEta?.eta_minutes != null && etaTargetStop
-    ? `About ${formatEtaDuration(selectedEta.eta_minutes)} to ${etaTargetStop.stop_name}`
+    ? `${selectedIsStale ? "Est. (stale GPS) · " : ""}About ${formatEtaDuration(selectedEta.eta_minutes)} to ${etaTargetStop.stop_name}`
     : ""
   const arrivalValue = arrivalTime
-    || (selectedJourney.state === "arrived"
+    ? (selectedIsStale ? `Est. ${arrivalTime}` : arrivalTime)
+    : (selectedJourney.state === "arrived"
       ? "Arrived at destination"
       : selectedJourney.state === "passed"
         ? "Destination passed"
         : selectedJourney.state === "at_source"
-          ? "At your boarding stop"
-          : "Awaiting live ETA")
+          ? (selectedIsStale ? "Last seen at boarding stop" : "At your boarding stop")
+          : selectedEta?.error
+            ? "ETA unavailable"
+            : "Awaiting live ETA")
 
   const routeOriginIndex = route?.route_stops?.findIndex((stop) => stop.stop_id === origin) ?? -1
   const routeDestinationIndex = route?.route_stops?.findIndex((stop) => stop.stop_id === destination) ?? -1
@@ -275,6 +495,25 @@ export default function TransitDashboard() {
       .sort((left, right) => getArrivalTimestamp(left.eta) - getArrivalTimestamp(right.eta)),
     [searchResults],
   )
+  const searchMapData = useMemo(() => {
+    const routeStops = searchResults.flatMap(({ route: item }) => item.stops || item.route_stops || [])
+    const uniqueStops = Array.from(
+      new Map(routeStops.filter((stop) => stop.stop_id).map((stop) => [stop.stop_id, stop])).values(),
+    )
+    const mapBuses = searchResults.flatMap(({ route: item, buses: routeBuses }) => (
+      routeBuses.map(({ bus }) => ({ ...bus, route_name: item.route_name }))
+    ))
+    return { stops: uniqueStops, buses: mapBuses }
+  }, [searchResults])
+  const searchAttribution = useMemo(() => {
+    for (const item of searchResults) {
+      for (const entry of item.buses || []) {
+        const attr = typeof entry?.eta?.attribution === "string" ? entry.eta.attribution.trim() : ""
+        if (attr) return attr
+      }
+    }
+    return ""
+  }, [searchResults])
   const totalActiveNetworkBuses = useMemo(
     () => routes.reduce((sum, item) => sum + (item.active_bus_count || 0), 0),
     [routes],
@@ -285,44 +524,23 @@ export default function TransitDashboard() {
   )
   const adminDiscountPct = Number(route?.fare_rule?.discount_percentage || 0)
 
-  useEffect(() => {
-    if (screen !== "route" || !selectedBus || !route?.route_stops?.length) {
-      setStopEtas({})
-      return undefined
+  const stopEtas = useMemo(() => {
+    if (!selectedBus || !selectedEta) return {}
+    if (selectedEta.error) {
+      const errorStops = route?.route_stops?.slice(visibleStartIndex, routeEndIndex + 1) || []
+      return Object.fromEntries(errorStops.map((stop) => [stop.stop_id, { error: selectedEta.error }]))
     }
-
-    const routeStops = route.route_stops
-    const busStopIndex = routeStops.findIndex((stop) => stop.stop_id === selectedBus.current_stop_id)
-    const segmentStops = routeStops.slice(visibleStartIndex, routeEndIndex + 1)
-    if (busStopIndex < 0) {
-      setStopEtas(Object.fromEntries(segmentStops.map((stop) => [stop.stop_id, { error: "Bus position pending" }])))
-      return undefined
-    }
-
-    const upcomingStops = segmentStops.filter(
-      (stop) => routeStops.findIndex((routeStop) => routeStop.stop_id === stop.stop_id) > busStopIndex,
-    )
-    if (!upcomingStops.length) {
-      setStopEtas({})
-      return undefined
-    }
-
-    let active = true
-    setStopEtas({})
-    Promise.all(upcomingStops.map(async (stop) => {
-      try {
-        const eta = await apiGet(`/api/v1/public/buses/${encodeURIComponent(selectedBus.bus_id)}/eta/`, {
-          stop_id: stop.stop_id,
-        })
-        return [stop.stop_id, { ...eta, arrival_time: formatArrivalTime(eta) }]
-      } catch (requestError) {
-        return [stop.stop_id, { error: requestError.message }]
-      }
-    })).then((entries) => {
-      if (active) setStopEtas(Object.fromEntries(entries))
-    })
-    return () => { active = false }
-  }, [screen, selectedBus, route?.route_stops, visibleStartIndex, routeEndIndex])
+    const upcoming = Array.isArray(selectedEta.upcoming_stops) ? selectedEta.upcoming_stops : []
+    return Object.fromEntries(upcoming.map((stop) => [
+      stop.stop_id,
+      {
+        ...stop,
+        is_stale: Boolean(selectedEta.is_stale || selectedBus.is_stale),
+        last_updated_at: selectedEta.last_updated_at || selectedBus.last_updated_at,
+        arrival_time: formatArrivalTime({ ...stop, last_updated_at: selectedEta.last_updated_at }),
+      },
+    ]))
+  }, [selectedBus, selectedEta, route?.route_stops, visibleStartIndex, routeEndIndex])
 
   function persistRecentSearches(next) {
     setRecentSearches(next)
@@ -351,18 +569,26 @@ export default function TransitDashboard() {
     )))
   }
 
-  async function loadSearchBusEta(routeId, busId, originId, requestId) {
+  async function loadSearchBusEta(routeId, busId, originId, requestId, signal) {
     let update
     try {
-      const eta = await apiGet(`/api/v1/public/buses/${encodeURIComponent(busId)}/eta/`, {
-        stop_id: originId,
-      })
-      update = { eta, etaError: "", etaLoading: false }
+      const etaPayload = await apiGet(
+        `/api/v1/public/buses/${encodeURIComponent(busId)}/eta/`,
+        undefined,
+        signal,
+      )
+      const stopEta = pickUpcomingStopEta(etaPayload, originId)
+      update = {
+        eta: stopEta || { ...etaPayload, eta_minutes: null, estimated_arrival_iso: null },
+        etaError: "",
+        etaLoading: false,
+      }
     } catch (requestError) {
+      if (signal.aborted) return
       update = { eta: null, etaError: requestError.message, etaLoading: false }
     }
 
-    if (searchRequestRef.current !== requestId) return
+    if (signal.aborted || searchRequestRef.current !== requestId) return
     setSearchResults((current) => current.map((item) => (
       item.route.route_id === routeId
         ? {
@@ -380,6 +606,9 @@ export default function TransitDashboard() {
       setError("Choose both a starting stop and destination, or clear both.")
       return
     }
+    searchControllerRef.current?.abort()
+    const controller = new AbortController()
+    searchControllerRef.current = controller
     const requestId = ++searchRequestRef.current
     setOrigin(originId)
     setDestination(destinationId)
@@ -394,7 +623,7 @@ export default function TransitDashboard() {
       const result = await apiGet("/api/v1/public/routes/", {
         origin_stop_id: originId,
         destination_stop_id: destinationId,
-      })
+      }, controller.signal)
       const matches = result.routes || []
       setSearchResults(matches.map((item) => ({
         route: item,
@@ -408,7 +637,7 @@ export default function TransitDashboard() {
           const live = await apiGet("/api/v1/public/buses/live/", {
             route_id: item.route_id,
             destination_stop_id: destinationId,
-          })
+          }, controller.signal)
           const buses = (live.buses || []).map((bus) => ({
             bus,
             eta: originId ? null : bus,
@@ -422,10 +651,11 @@ export default function TransitDashboard() {
           })
           if (originId) {
             buses.forEach(({ bus }) => {
-              void loadSearchBusEta(item.route_id, bus.bus_id, originId, requestId)
+              void loadSearchBusEta(item.route_id, bus.bus_id, originId, requestId, controller.signal)
             })
           }
         } catch (requestError) {
+          if (controller.signal.aborted) return
           updateSearchRoute(item.route_id, requestId, {
             buses: [],
             loading: false,
@@ -437,13 +667,18 @@ export default function TransitDashboard() {
         saveRecentSearch(originId, destinationId)
       }
     } catch (requestError) {
-      if (searchRequestRef.current === requestId) setError(requestError.message)
+      if (!controller.signal.aborted && searchRequestRef.current === requestId) {
+        setError(requestError.message)
+      }
     } finally {
       if (searchRequestRef.current === requestId) setSearching(false)
     }
   }
 
   async function openActiveRoute(routeItem) {
+    searchControllerRef.current?.abort()
+    const controller = new AbortController()
+    searchControllerRef.current = controller
     const requestId = ++searchRequestRef.current
     setOrigin("")
     setDestination("")
@@ -455,14 +690,20 @@ export default function TransitDashboard() {
     setSelectedBusId("")
     setSearchResults([])
     try {
-      const live = await apiGet("/api/v1/public/buses/live/", { route_id: routeItem.route_id })
+      const live = await apiGet(
+        "/api/v1/public/buses/live/",
+        { route_id: routeItem.route_id },
+        controller.signal,
+      )
       if (searchRequestRef.current !== requestId) return
       setSearchResults([{
         route: routeItem,
         buses: (live.buses || []).map((bus) => ({ bus, eta: bus })),
       }])
     } catch (requestError) {
-      if (searchRequestRef.current === requestId) setError(requestError.message)
+      if (!controller.signal.aborted && searchRequestRef.current === requestId) {
+        setError(requestError.message)
+      }
     } finally {
       if (searchRequestRef.current === requestId) setSearching(false)
     }
@@ -473,7 +714,16 @@ export default function TransitDashboard() {
     void executeSearch(origin, destination)
   }
 
+  function showSearch() {
+    searchRequestRef.current += 1
+    searchControllerRef.current?.abort()
+    setSearching(false)
+    setScreen("search")
+  }
+
   async function selectBus(routeItem, bus) {
+    searchRequestRef.current += 1
+    searchControllerRef.current?.abort()
     setSelectedBusId(bus.bus_id)
     setError("")
     try {
@@ -481,10 +731,12 @@ export default function TransitDashboard() {
       setSelectedBusId(bus.bus_id)
       setScreen("route")
     } catch (requestError) {
-      setError(requestError.message)
-      setRoute(null)
-      setBuses([])
-      setScreen("results")
+      if (requestError?.name !== "AbortError") {
+        setError(requestError.message)
+        setRoute(null)
+        setBuses([])
+        setScreen("results")
+      }
     }
   }
 
@@ -494,7 +746,7 @@ export default function TransitDashboard() {
     try {
       await refreshLiveBuses(route.route_id, stopId, destination, route.route_stops)
     } catch (requestError) {
-      setError(requestError.message)
+      if (requestError?.name !== "AbortError") setError(requestError.message)
     }
   }
 
@@ -524,7 +776,7 @@ export default function TransitDashboard() {
           <span className="brand-mark">s</span><span>Swaym Yatri</span>
         </Link>
         <nav className="dashboard-nav" aria-label="Main navigation">
-          <a className="nav-active" href="#bus-tracker" onClick={() => setScreen("search")}>Live Tracker</a>
+          <a className="nav-active" href="#bus-tracker" onClick={showSearch}>Live Tracker</a>
           {screen === "route" && route && <a href="#journey-summary">Fare & Fleet</a>}
         </nav>
         {authenticated ? (
@@ -673,7 +925,7 @@ export default function TransitDashboard() {
                   {stops.find((stop) => stop.stop_id === destination)?.stop_name || "Any destination"}
                 </p>
               </div>
-              <button className="results-back-button" onClick={() => setScreen("search")} type="button">Edit stops</button>
+              <button className="results-back-button" onClick={showSearch} type="button">Edit stops</button>
             </div>
             {searching ? <p className="search-results-message" role="status">Finding routes and active buses…</p> : null}
             {!searching && searchResults.length === 0 && !error ? (
@@ -685,29 +937,44 @@ export default function TransitDashboard() {
                   Could not load buses for {item.route_name}: {busError}
                 </p>
               ))}
-              {sortedSearchBuses.map(({ route: item, bus, arrivalTime, etaLoading }) => (
-                <button
-                  aria-label={`Track bus ${bus.bus_registration} on ${item.route_name}, ${arrivalTime ? `arriving at ${arrivalTime}` : etaLoading ? "checking arrival time" : "arrival time unavailable"}, ${bus.passenger_count ?? 0} of ${bus.capacity_total ?? 56} seats occupied`}
-                  className="search-bus-option"
-                  key={`${bus.route_id ?? item.route_id}-${bus.bus_id}`}
-                  onClick={() => selectBus(item, bus)}
-                  type="button"
-                >
-                  <span className="search-bus-icon" aria-hidden="true">🚌</span>
-                  <span className="search-bus-copy">
-                    <b>{bus.bus_registration}</b>
-                    <small>{item.route_name} · {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} seats</small>
-                  </span>
-                  <span className="search-bus-arrival">
-                    {arrivalTime
-                      ? <><b>{arrivalTime}</b><small>Arrival</small></>
-                      : <small>{etaLoading ? "Checking ETA…" : "ETA unavailable"}</small>}
-                  </span>
-                </button>
-              ))}
+              {sortedSearchBuses.map(({ route: item, bus, eta, arrivalTime, etaLoading }) => {
+                const crowdTier = getCrowdTier(bus)
+                const isStale = Boolean(bus.is_stale || eta?.is_stale)
+                const age = formatRelativeAge(bus.last_updated_at || eta?.last_updated_at)
+                const trafficNote = formatTrafficNote(eta)
+                return (
+                  <button
+                    aria-label={`Track bus ${bus.bus_registration} on ${item.route_name}, ${arrivalTime ? `${isStale ? "estimated arrival (stale GPS)" : "arriving at"} ${arrivalTime}` : etaLoading ? "checking arrival time" : "arrival time unavailable"}, ${isStale ? `stale GPS${age ? ` ${age}` : ""}, ` : ""}crowd status ${crowdTier.label}, ${bus.passenger_count ?? 0} of ${bus.capacity_total ?? 56} seats occupied`}
+                    className={`search-bus-option${isStale ? " search-bus-option-stale" : ""}`}
+                    key={`${bus.route_id ?? item.route_id}-${bus.bus_id}`}
+                    onClick={() => selectBus(item, bus)}
+                    type="button"
+                  >
+                    <span className="search-bus-icon" aria-hidden="true">🚌</span>
+                    <span className="search-bus-copy">
+                      <b>{bus.bus_registration}</b>
+                      <small>{item.route_name} · {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} seats</small>
+                      <span className="badge-row">
+                        <span className={`crowd-tier crowd-tier-${crowdTier.className}`}>{crowdTier.label}</span>
+                        {isStale && <span className="stale-pill">Stale GPS{age ? ` · ${age}` : ""}</span>}
+                      </span>
+                      {trafficNote && <small className="eta-meta">{trafficNote}</small>}
+                    </span>
+                    <span className="search-bus-arrival">
+                      {arrivalTime
+                        ? <><b>{isStale ? `Est. ${arrivalTime}` : arrivalTime}</b><small>{isStale ? "Est. (stale GPS)" : "Arrival"}</small></>
+                        : <small>{etaLoading ? "Checking ETA…" : "ETA unavailable"}</small>}
+                    </span>
+                  </button>
+                )
+              })}
+              {searchAttribution && <small className="eta-attribution">{searchAttribution}</small>}
               {!searching && searchResults.length > 0 && sortedSearchBuses.length === 0 && !searchResults.some((item) => item.error) ? (
                 <p className="search-results-message">No active buses are available for this trip right now.</p>
               ) : null}
+              {searchResults.length > 0 && (
+                <LiveBusMap stops={searchMapData.stops} buses={searchMapData.buses} />
+              )}
             </div>
           </section>
         )}
@@ -785,15 +1052,17 @@ export default function TransitDashboard() {
                         <small>Active Vehicle · {selectedBus.bus_id}</small>
                         <b>{selectedBus.bus_registration}</b>
                       </div>
-                      <span className={`bus-status-badge ${selectedBus.is_stale ? "bus-status-stale" : ""}`}>
-                        {selectedBus.is_stale ? "Last known GPS" : "Live GPS"}
+                      <span className={`bus-status-badge ${selectedIsStale ? "bus-status-stale" : ""}`}>
+                        {selectedIsStale ? `Stale GPS${selectedLastSeenAge ? ` · ${selectedLastSeenAge}` : ""}` : "Live GPS"}
                       </span>
                     </div>
 
-                    <div className="bus-status-arrival">
+                    <div className={`bus-status-arrival${selectedIsStale ? " bus-status-arrival-stale" : ""}`}>
                       <small>{selectedJourney.label}</small>
                       <b>{arrivalValue}</b>
                       {arrivalDetail && <span className="bus-status-arrival-detail">{arrivalDetail}</span>}
+                      {selectedTrafficNote && <span className="eta-meta">{selectedTrafficNote}</span>}
+                      {selectedAttribution && <span className="eta-attribution">{selectedAttribution}</span>}
                     </div>
 
                     <div className="bus-status-location">
@@ -804,25 +1073,23 @@ export default function TransitDashboard() {
                       </div>
                     </div>
 
-                    {selectedBus.crowdedness_level && (
-                      <div className="crowd-box">
-                        <div className="crowd-box-head">
-                          <span className={`crowd-pill crowd-pill-${selectedBus.crowdedness_level}`}>
-                            <i aria-hidden="true" /> {selectedBus.crowdedness_label}
-                          </span>
-                          <span className="crowd-count">
-                            <b>{selectedBus.passenger_count ?? 0}</b> / {selectedBus.capacity_total ?? 56} seats
-                          </span>
-                        </div>
-                        <div className="crowd-meter" aria-label={`Bus occupancy ${occupancyPct}%`}>
-                          <div className={`crowd-meter-fill crowd-meter-${selectedBus.crowdedness_level}`} style={{ width: `${occupancyPct}%` }} />
-                        </div>
+                    <div className="crowd-box">
+                      <div className="crowd-box-head">
+                        <span className={`crowd-tier crowd-tier-${selectedCrowdTier.className}`}>
+                          {selectedCrowdTier.label}
+                        </span>
+                        <span className="crowd-count">
+                          <b>{selectedBus.passenger_count ?? 0}</b> / {selectedBus.capacity_total ?? 56} seats
+                        </span>
                       </div>
-                    )}
+                      <div className="crowd-meter" aria-label={`Bus occupancy ${occupancyPct}%`}>
+                        <div className={`crowd-meter-fill crowd-meter-${selectedCrowdTier.className}`} style={{ width: `${occupancyPct}%` }} />
+                      </div>
+                    </div>
 
                     <div className="bus-status-footer">
-                      <span>Speed <b>{selectedBus.speed_kmh} km/h</b></span>
-                      <span>GPS {selectedBus.latitude.toFixed(3)}, {selectedBus.longitude.toFixed(3)}</span>
+                      <span>Speed <b>{Number.isFinite(Number(selectedBus.speed_kmh)) && selectedBus.speed_kmh != null ? `${selectedBus.speed_kmh} km/h` : "—"}</b></span>
+                      <span>GPS {selectedHasCoords ? `${Number(selectedBus.latitude).toFixed(3)}, ${Number(selectedBus.longitude).toFixed(3)}` : "unavailable"}</span>
                       {lastSync && <span>Synced {formatUpdated(lastSync)}</span>}
                     </div>
                   </section>
@@ -832,27 +1099,37 @@ export default function TransitDashboard() {
                   <div className="active-bus-list">
                     <div className="active-bus-heading">
                       <b>{buses.length > 1 ? "All active buses on this route" : "Active bus on this route"}</b>
-                      <small>Tap a vehicle to inspect live telemetry</small>
+                      <small>Tap a vehicle to inspect telemetry</small>
                     </div>
-                    {buses.map((bus) => (
-                      <button
-                        aria-pressed={bus.bus_id === selectedBusId}
-                        className={`active-bus-card ${bus.bus_id === selectedBusId ? "active-bus-card-selected" : ""}`}
-                        key={bus.bus_id}
-                        onClick={() => setSelectedBusId(bus.bus_id)}
-                        type="button"
-                      >
-                        <span className="active-bus-icon" aria-hidden="true">🚌</span>
-                        <span className="active-bus-copy">
-                          <b>{bus.bus_registration}</b>
-                          <small>At {bus.current_stop_name} · {bus.crowdedness_label} ({bus.passenger_count}/{bus.capacity_total})</small>
-                        </span>
-                        <span className="bus-select-indicator">{bus.bus_id === selectedBusId ? "Tracking" : "Inspect"}</span>
-                      </button>
-                    ))}
+                    {buses.map((bus) => {
+                      const crowdTier = getCrowdTier(bus)
+                      const isStale = Boolean(bus.is_stale)
+                      const age = formatRelativeAge(bus.last_updated_at)
+                      return (
+                        <button
+                          aria-pressed={bus.bus_id === selectedBusId}
+                          className={`active-bus-card ${bus.bus_id === selectedBusId ? "active-bus-card-selected" : ""}${isStale ? " active-bus-card-stale" : ""}`}
+                          key={bus.bus_id}
+                          onClick={() => setSelectedBusId(bus.bus_id)}
+                          type="button"
+                        >
+                          <span className="active-bus-icon" aria-hidden="true">🚌</span>
+                          <span className="active-bus-copy">
+                            <b>{bus.bus_registration}</b>
+                            <small>At {bus.current_stop_name} · {bus.passenger_count ?? 0}/{bus.capacity_total ?? 56} passengers</small>
+                            <span className="badge-row">
+                              <span className={`crowd-tier crowd-tier-${crowdTier.className}`}>{crowdTier.label}</span>
+                              {isStale && <span className="stale-pill">Stale GPS{age ? ` · ${age}` : ""}</span>}
+                            </span>
+                          </span>
+                          <span className="bus-select-indicator">{bus.bus_id === selectedBusId ? "Tracking" : "Inspect"}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
+              <LiveBusMap stops={route.route_stops || []} buses={buses} />
             </div>
           </>
         )}
@@ -926,7 +1203,7 @@ export default function TransitDashboard() {
       </footer>
 
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-        <a href="#bus-tracker" onClick={() => setScreen("search")}><span aria-hidden="true">↗</span><small>Tracker</small></a>
+        <a href="#bus-tracker" onClick={showSearch}><span aria-hidden="true">↗</span><small>Tracker</small></a>
         <a href={screen === "route" ? "#journey-summary" : "#bus-tracker"}><span aria-hidden="true">₹</span><small>Fares</small></a>
         <Link href="/login"><span aria-hidden="true">✦</span><small>{authenticated ? "Account" : "Sign in"}</small></Link>
       </nav>
