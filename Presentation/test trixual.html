@@ -262,22 +262,44 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
 .r-row strong { text-align: right; word-break: break-word; }
 .r-ok { text-align: center; font-weight: 800; color: #059669; border-top: 1px dashed #94a3b8; margin-top: .24rem; padding-top: .18rem; }
 
-/* Floating AI Live Revenue Window */
-.rev-float { width: 378px; max-width: 94vw; background: rgba(13,21,38,.96); backdrop-filter: blur(16px); border: 1.5px solid rgba(16,185,129,.68); border-radius: 18px; padding: 1.05rem 1.15rem; box-shadow: 0 28px 70px rgba(0,0,0,.78), 0 0 40px rgba(16,185,129,.22); display: none; flex-direction: column; gap: .7rem; }
-.rev-float.show { display: flex; animation: floatIn .56s var(--pop) forwards; }
-@keyframes floatIn { 0% { opacity: 0; transform: translateY(28px) scale(.86); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-.rf-top { display: flex; justify-content: space-between; align-items: center; }
-.ai-badge { display: inline-flex; align-items: center; gap: .4rem; font-size: .61rem; font-weight: 800; color: var(--cyan); background: rgba(34,211,238,.12); border: 1px solid rgba(34,211,238,.42); padding: .2rem .58rem; border-radius: 999px; }
-.rf-big { font-family: var(--mono); font-size: 1.85rem; font-weight: 900; color: var(--green-b); font-variant-numeric: tabular-nums; }
-.rf-delta { background: rgba(16,185,129,.22); color: #a7f3d0; font-size: .69rem; font-weight: 800; padding: .18rem .52rem; border-radius: 999px; animation: chipPop .45s var(--pop); }
-.split-track { height: 10px; border-radius: 999px; background: #1e293b; overflow: hidden; display: flex; }
-.sp-cash { background: #f59e0b; transition: width .75s var(--spring); }
-.sp-upi { background: #3b82f6; transition: width .75s var(--spring); }
-.rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-.rf-box { background: rgba(21,32,54,.92); border: 1px solid var(--b1); border-radius: 10px; padding: .5rem .66rem; }
-.rf-box span { font-size: .59rem; color: var(--tx3); font-weight: 700; text-transform: uppercase; }
-.rf-box strong { display: block; font-size: .9rem; font-family: var(--mono); margin-top: 2px; }
-.rf-tx { background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.35); border-radius: 10px; padding: .54rem .7rem; font-size: .69rem; display: flex; justify-content: space-between; align-items: center; }
+/* Shift Sync Summary Panel (Revenue + Occupancy Matrix) */
+.rev-float { width: 396px; max-width: 94vw; background: #101827; border: 1px solid #2b384e; border-radius: 12px; padding: 0; overflow: hidden; box-shadow: 0 20px 48px rgba(0,0,0,.58); display: none; flex-direction: column; }
+.rev-float.show { display: flex; animation: floatIn .42s var(--spring) forwards; }
+@keyframes floatIn { 0% { opacity: 0; transform: translateY(16px) scale(.97); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+.rf-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .7rem .95rem; background: #162032; border-bottom: 1px solid #263348; }
+.rf-title { font-size: .8rem; font-weight: 800; color: #f1f5f9; letter-spacing: .1px; }
+.rf-sub { font-size: .61rem; color: #94a3b8; margin-top: 1px; font-family: var(--mono); }
+.rf-status { display: inline-flex; align-items: center; gap: .34rem; font-size: .61rem; font-weight: 700; color: #34d399; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.28); padding: .18rem .5rem; border-radius: 6px; white-space: nowrap; }
+.rf-status-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
+.rf-body { padding: .82rem .95rem; display: flex; flex-direction: column; gap: .78rem; }
+.rf-sec { display: flex; flex-direction: column; gap: .42rem; }
+.rf-sec + .rf-sec { padding-top: .72rem; border-top: 1px solid #1f2b40; }
+.rf-sec-lbl { display: flex; justify-content: space-between; align-items: center; font-size: .6rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .55px; }
+.rf-rev-row { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.rf-big { font-family: var(--mono); font-size: 1.52rem; font-weight: 800; color: #f8fafc; font-variant-numeric: tabular-nums; }
+.rf-delta { background: rgba(16,185,129,.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,.28); font-family: var(--mono); font-size: .66rem; font-weight: 700; padding: .12rem .42rem; border-radius: 6px; }
+.split-track { height: 7px; border-radius: 4px; background: #1e293b; overflow: hidden; display: flex; }
+.sp-cash { background: #d97706; transition: width .75s var(--spring); }
+.sp-upi { background: #2563eb; transition: width .75s var(--spring); }
+.rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.rf-box { background: #0c1320; border: 1px solid #1f2b40; border-radius: 7px; padding: .42rem .58rem; }
+.rf-box span { font-size: .56rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+.rf-box strong { display: block; font-size: .84rem; font-family: var(--mono); color: #e2e8f0; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.occ-matrix { display: flex; flex-direction: column; gap: .4rem; }
+.occ-zone-track { display: grid; grid-template-columns: 35fr 10fr 11fr 8fr; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; position: relative; background: #1e293b; }
+.oz-low { background: rgba(44,109,79,.45); }
+.oz-mod { background: rgba(217,136,59,.45); }
+.oz-full { background: rgba(234,88,12,.45); }
+.oz-over { background: rgba(197,59,44,.45); }
+.occ-marker { position: absolute; top: -2px; bottom: -2px; width: 3px; border-radius: 2px; background: #f8fafc; box-shadow: 0 0 0 1px #0f172a; transition: left .7s var(--spring); }
+.occ-zone-legend { display: flex; justify-content: space-between; font-size: .52rem; color: #64748b; font-family: var(--mono); }
+.crowd-tag { font-size: .56rem; font-weight: 800; padding: .14rem .42rem; border-radius: 5px; letter-spacing: .25px; text-transform: uppercase; }
+.crowd-tag.low { background: rgba(44,109,79,.28); color: #6ee7b7; border: 1px solid rgba(52,211,153,.35); }
+.crowd-tag.mod { background: rgba(217,136,59,.22); color: #fcd34d; border: 1px solid rgba(251,191,36,.35); }
+.crowd-tag.full { background: rgba(234,88,12,.22); color: #fdba74; border: 1px solid rgba(251,146,60,.35); }
+.crowd-tag.over { background: rgba(197,59,44,.24); color: #fca5a5; border: 1px solid rgba(248,113,113,.38); }
+.rf-tx { background: #0c1320; border: 1px solid #1f2b40; border-radius: 7px; padding: .44rem .6rem; font-size: .65rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.rf-foot { padding: .52rem .95rem; background: #0c1320; border-top: 1px solid #1f2b40; font-size: .6rem; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; }
 
 /* Swayam Yatra Continuation */
 .sy-stage { min-height: calc(100vh - 54px); display: flex; align-items: center; justify-content: center; gap: 2.1rem; padding: .6rem 1rem; flex-wrap: wrap; background: radial-gradient(circle at 50% 35%, #0c2c2c, #070d19 72%); }
@@ -366,18 +388,36 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
 .sy-occ-top { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin-bottom: .28rem; }
 .sy-occ-lbl { font-size: .62rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: .3px; }
 .sy-occ-bar { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-bottom: .52rem; }
-.sy-occ-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #10b981, #f59e0b); transition: width .6s var(--spring); }
-.sy-occ-fill.high { background: linear-gradient(90deg, #f59e0b, #ef4444); }
-.rush-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .32rem; align-items: end; height: 52px; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
-.rush-col { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; justify-content: flex-end; }
-.rush-bar { width: 100%; max-width: 28px; border-radius: 4px 4px 2px 2px; transition: height .55s var(--spring); }
-.rush-bar.low { background: #10b981; }
-.rush-bar.mod { background: #f59e0b; }
-.rush-bar.high { background: #ef4444; }
-.rush-lbl { font-size: .53rem; font-weight: 700; color: #64748b; }
-.rush-pill { font-size: .54rem; font-weight: 800; padding: .12rem .4rem; border-radius: 999px; background: #fee2e2; color: #b91c1c; }
-.rush-pill.mod { background: #fef3c7; color: #92400e; }
-.rush-pill.low { background: #d1fae5; color: #065f46; }
+.sy-occ-fill { height: 100%; border-radius: 999px; background: #2c6d4f; transition: width .6s var(--spring); }
+.rush-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; align-items: end; height: 64px; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
+.rush-col { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 100%; justify-content: flex-end; }
+.rush-bar { width: 100%; max-width: 30px; border-radius: 4px 4px 2px 2px; transition: height .55s var(--spring); }
+.rush-bar.low { background: #2c6d4f; }
+.rush-bar.mod { background: #d9883b; }
+.rush-bar.full { background: #ea580c; }
+.rush-bar.high { background: #c53b2c; }
+.rush-tier { font-size: .46rem; font-weight: 800; text-transform: uppercase; letter-spacing: .2px; }
+.rush-tier.low { color: #1b653d; } .rush-tier.mod { color: #8c5a18; } .rush-tier.full { color: #9a3412; } .rush-tier.high { color: #a53024; }
+.rush-lbl { font-size: .52rem; font-weight: 700; color: #64748b; }
+.sy-crowd-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .54rem; font-weight: 800; padding: .16rem .42rem; border-radius: 999px; white-space: nowrap; }
+.sy-crowd-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.sy-crowd-pill.green { background: #e8f5ed; color: #1b653d; }
+.sy-crowd-pill.yellow { background: #fff4df; color: #8c5a18; }
+.sy-crowd-pill.orange { background: #ffedd5; color: #9a3412; }
+.sy-crowd-pill.red { background: #fdecea; color: #a53024; }
+.sy-occ-fill.green { background: #2c6d4f; }
+.sy-occ-fill.yellow { background: #d9883b; }
+.sy-occ-fill.orange { background: #ea580c; }
+.sy-occ-fill.red { background: #c53b2c; }
+.sy-fare-chip { font-size: .58rem; font-weight: 800; color: #1b653d; background: #e8f5ed; border: 1px solid #b7dfc6; padding: .16rem .44rem; border-radius: 6px; font-family: var(--mono); white-space: nowrap; }
+.sy-sfield { display: flex; align-items: center; gap: .38rem; padding: .28rem .38rem; border-radius: 7px; border: 1.5px solid transparent; transition: all .28s var(--spring); }
+.sy-sfield.foc { border-color: #059669; background: #ecfdf5; }
+.sy-sfield span.ph { color: #94a3b8; font-weight: 600; }
+.sy-results { display: flex; flex-direction: column; transition: opacity .3s ease; }
+.sy-results-item { transition: opacity .38s var(--spring), transform .38s var(--spring); }
+.sy-results-item.hid { opacity: 0; transform: translateY(10px); pointer-events: none; }
+.sy-searching { display: none; font-size: .64rem; font-weight: 700; color: #059669; padding: .55rem .2rem; text-align: center; }
+.sy-searching.show { display: block; }
 
 /* Bottom Presenter Bar */
 .p-bar { position: fixed; bottom: 0; left: 0; right: 0; height: 54px; background: rgba(9,14,26,.95); backdrop-filter: blur(16px); border-top: 1px solid rgba(59,130,246,.35); display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: 0 1.1rem; z-index: 4500; }
@@ -613,7 +653,7 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
         <div>
           <div class="brand">
             <div class="brand-title"><span class="brand-wave">∿</span> TRIXUL</div>
-            <div class="brand-sub">Smart Bus Command Center</div>
+            <div class="brand-sub">Admin Command Center</div>
           </div>
           <div class="nav-lbl">Operations</div>
           <nav class="nav-list">
@@ -632,7 +672,7 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
         <header class="hud-bar">
           <div class="hud-head">
             <h1><span style="color:#3b82f6;">∿</span> Command Center HUD</h1>
-            <p>Fleet Monitoring &amp; Dispatch • Akola Hub</p>
+            <p>Real-Time Fleet &amp; Revenue Operations</p>
           </div>
           <div class="hud-kpis">
             <div class="kpi kpi-rev">
@@ -905,7 +945,7 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
         <div class="etm-viewport">
         <div class="etm-pos"><span>ETM-POS-04 • 4G</span><span id="etm-clock">18:56 | 96%</span></div>
         <div class="etm-hdr">
-          <div><div style="font-size:.88rem;font-weight:900;">TRIXUL ETM</div><div style="font-size:.55rem;opacity:.85;">Smart Ticketing Terminal</div></div>
+          <div><div style="font-size:.84rem;font-weight:900;letter-spacing:.2px;">TRIXUL SMART ETM</div><div style="font-size:.53rem;opacity:.86;letter-spacing:.35px;">AFC SYSTEM</div></div>
           <span class="etm-tag" id="etm-tag">LOCKED</span>
         </div>
 
@@ -985,32 +1025,58 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
         </div>
       </div>
 
-      <!-- Floating AI-Synced Live Revenue Window (Act 4) -->
+      <!-- Shift Sync Summary Panel (Revenue + Occupancy Matrix) -->
       <aside class="rev-float" id="rev-float">
-        <div class="rf-top">
-          <span class="ai-badge"><span class="dot-live" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan);"></span> LIVE REVENUE SYNC</span>
-          <span class="rf-delta" id="rf-delta">+₹0.00</span>
+        <div class="rf-head">
+          <div>
+            <div class="rf-title">Shift Sync Summary</div>
+            <div class="rf-sub">ETM-POS-04 → Command Center</div>
+          </div>
+          <span class="rf-status"><span class="rf-status-dot"></span>Synced</span>
         </div>
-        <div>
-          <div style="font-size:.6rem;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.5px;">Updated Fleet Revenue Today</div>
-          <div class="rf-big" id="rf-total">₹17,028.25</div>
+        <div class="rf-body">
+          <div class="rf-sec">
+            <div class="rf-sec-lbl"><span>Revenue Ledger</span><span>SHIFT-241688</span></div>
+            <div class="rf-rev-row">
+              <div class="rf-big" id="rf-total">₹17,028.25</div>
+              <span class="rf-delta" id="rf-delta">+₹0.00</span>
+            </div>
+            <div class="split-track"><div class="sp-cash" id="rf-bcash" style="width:65.0%;"></div><div class="sp-upi" id="rf-bupi" style="width:35.0%;"></div></div>
+            <div class="rf-grid">
+              <div class="rf-box"><span>Cash Collected</span><strong id="rf-cash">₹11,069.14</strong></div>
+              <div class="rf-box"><span>UPI Settled</span><strong id="rf-upi">₹5,959.11</strong></div>
+            </div>
+          </div>
+
+          <div class="rf-sec">
+            <div class="rf-sec-lbl">
+              <span>Occupancy Matrix</span>
+              <span class="crowd-tag mod" id="rf-crowd-tag">MODERATE</span>
+            </div>
+            <div class="occ-matrix">
+              <div class="occ-zone-track">
+                <div class="oz-low"></div><div class="oz-mod"></div><div class="oz-full"></div><div class="oz-over"></div>
+                <div class="occ-marker" id="rf-occ-marker" style="left:59.4%;"></div>
+              </div>
+              <div class="occ-zone-legend"><span>0 LOW</span><span>35</span><span>45</span><span>56</span><span>64</span></div>
+            </div>
+            <div class="rf-grid">
+              <div class="rf-box"><span>Bus Load (56 cap)</span><strong id="rf-load">38 / 56</strong></div>
+              <div class="rf-box"><span>Seated Free (45)</span><strong id="rf-free">7 Seats</strong></div>
+            </div>
+          </div>
+
+          <div class="rf-tx">
+            <div>
+              <strong style="display:block;color:#e2e8f0;" id="rf-tx-t">—</strong>
+              <span style="color:#94a3b8;font-size:.6rem;" id="rf-tx-s">No ticket issued yet</span>
+            </div>
+            <span style="color:#34d399;font-size:.62rem;font-weight:800;white-space:nowrap;">Committed</span>
+          </div>
         </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:.63rem;color:var(--tx2);margin-bottom:.25rem;"><span>Cash Share</span><span>UPI Share</span></div>
-          <div class="split-track"><div class="sp-cash" id="rf-bcash" style="width:65.0%;"></div><div class="sp-upi" id="rf-bupi" style="width:35.0%;"></div></div>
-        </div>
-        <div class="rf-grid">
-          <div class="rf-box"><span>Cash Total</span><strong style="color:#fbbf24;" id="rf-cash">₹11,069.14</strong></div>
-          <div class="rf-box"><span>UPI Settled</span><strong style="color:#60a5fa;" id="rf-upi">₹5,959.11</strong></div>
-          <div class="rf-box"><span>Bus Seat Load</span><strong style="color:#34d399;" id="rf-load">38 / 45</strong></div>
-          <div class="rf-box"><span>Seats Free</span><strong id="rf-free">7 Seats</strong></div>
-        </div>
-        <div class="rf-tx">
-          <div><strong style="display:block;" id="rf-tx-t">—</strong><span style="color:#94a3b8;font-size:.63rem;" id="rf-tx-s">No ticket issued yet</span></div>
-          <span style="color:#34d399;font-weight:900;">✓ SYNCED</span>
-        </div>
-        <div style="font-size:.65rem;color:var(--tx2);line-height:1.35;border-top:1px solid rgba(148,163,184,.15);padding-top:.44rem;">
-          Synced to <strong>Swayam Yatra</strong> • <strong id="rf-note" style="color:#e2e8f0;">7 seats free</strong>
+        <div class="rf-foot">
+          <span>Updated Admin &amp; Swayam Yatra</span>
+          <strong style="color:#e2e8f0;" id="rf-note">7 seated free</strong>
         </div>
       </aside>
     </div>
@@ -1035,7 +1101,7 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
               <div class="sy-logo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></div>
               <div>
                 <div style="font-size:1rem;font-weight:900;color:#065f46;line-height:1.05;">Swayam Yatra</div>
-                <div style="font-size:.55rem;color:#64748b;font-weight:700;">Live Transit App</div>
+                <div style="font-size:.55rem;color:#64748b;font-weight:700;">Common User App</div>
               </div>
             </div>
             <span style="font-size:.6rem;font-weight:800;color:#059669;background:#d1fae5;padding:.2rem .48rem;border-radius:999px;white-space:nowrap;">Shegaon</span>
@@ -1043,67 +1109,84 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
 
           <!-- User App Screen 1: Search & Matching Buses -->
           <div class="sy-scr active" id="sy-view-search">
-            <div class="sy-search">
-              <div class="ico-inline"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><circle cx="12" cy="12" r="5"/></svg> Shegaon</div>
-              <div style="height:1px;background:#e2e8f0;"></div>
-              <div class="ico-inline"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Bhusawal / Pune</div>
-            </div>
-            <div style="font-size:.6rem;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin:.18rem 0 .38rem;">Available Buses</div>
-
-            <div class="sy-card pri clk" id="sy-card-1" onclick="openSyDetail(0)">
-              <div class="sy-bname" id="sy-b1-title">MH-30-AB-1234 • Akola → Pune</div>
-              <div class="sy-bpath" id="sy-b1-path">Via Shegaon → Nandura → Malkapur → Bhusawal → Jalgaon</div>
-              <div class="sy-badges">
-                <span class="sy-b live">6 min away</span>
-                <span class="sy-b warn" id="sy-seats">7 Seats Free</span>
+            <div class="sy-search" style="gap:.26rem;padding:.4rem .48rem;">
+              <div class="sy-sfield" id="sy-f-from">
+                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><circle cx="12" cy="12" r="5"/></svg>
+                <span id="sy-val-from">Shegaon</span>
               </div>
-              <div class="sy-tap-hint">View live status &amp; rush ›</div>
+              <div style="height:1px;background:#e2e8f0;margin:0 .25rem;"></div>
+              <div class="sy-sfield" id="sy-f-to">
+                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span id="sy-val-to">Bhusawal</span>
+              </div>
             </div>
 
-            <div class="sy-card clk" id="sy-card-2" onclick="openSyDetail(1)">
-              <div class="sy-bname">MH-30-AY-1234 • Relief Shuttle</div>
-              <div class="sy-bpath">Akola → Shegaon → Malkapur → Bhusawal</div>
-              <div class="sy-badges">
-                <span class="sy-b live">12 min away</span>
-                <span class="sy-b">33 Seats Free</span>
+            <div class="sy-searching" id="sy-searching">Checking live buses on route...</div>
+
+            <div class="sy-results" id="sy-results">
+              <div class="sy-results-item" id="sy-res-hdr" style="font-size:.58rem;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin:.12rem 0 .34rem;">Available Buses (2)</div>
+
+              <div class="sy-card pri clk sy-results-item" id="sy-card-1" onclick="openSyDetail(0)">
+                <div class="sy-bname" id="sy-b1-title">MH-30-AB-1234 • Akola → Pune</div>
+                <div class="sy-bpath" id="sy-b1-path">Via Shegaon → Nandura → Malkapur → Bhusawal → Jalgaon</div>
+                <div class="sy-badges" style="align-items:center;">
+                  <span class="sy-b live">6 min away</span>
+                  <span class="sy-crowd-pill yellow" id="sy-seats"><i></i> Few Seats Left</span>
+                  <span class="sy-fare-chip" id="sy-fare-1">₹90 est.</span>
+                </div>
+                <div class="sy-tap-hint">View live status &amp; rush ›</div>
               </div>
-              <div class="sy-tap-hint">View live status &amp; rush ›</div>
+
+              <div class="sy-card clk sy-results-item" id="sy-card-2" onclick="openSyDetail(1)">
+                <div class="sy-bname">MH-30-AY-1234 • Relief Shuttle</div>
+                <div class="sy-bpath">Akola → Shegaon → Malkapur → Bhusawal</div>
+                <div class="sy-badges" style="align-items:center;">
+                  <span class="sy-b live">12 min away</span>
+                  <span class="sy-crowd-pill green"><i></i> Seats Available</span>
+                  <span class="sy-fare-chip">₹90 est.</span>
+                </div>
+                <div class="sy-tap-hint">View live status &amp; rush ›</div>
+              </div>
             </div>
           </div>
 
-          <!-- User App Screen 2: Selected Bus Live Status, Occupancy & Expected Rush -->
+          <!-- User App Screen 2: Selected Bus Live Status, Expected Fare & 4-Tier Crowd-Sense -->
           <div class="sy-scr" id="sy-view-detail">
             <button class="sy-back" type="button" onclick="showSyList()">‹ Back to buses</button>
-            <div class="sy-card pri" style="margin-bottom:.48rem;">
+            <div class="sy-card pri" style="margin-bottom:.44rem;padding:.56rem .64rem;">
               <div class="sy-bname" id="syd-title">MH-30-AB-1234 • Akola → Pune</div>
-              <div class="sy-bpath" id="syd-path">Via Shegaon → Nandura → Malkapur → Bhusawal → Jalgaon</div>
-              <div class="sy-badges">
+              <div class="sy-bpath" id="syd-path" style="margin:.12rem 0 .3rem;">Via Shegaon → Nandura → Malkapur → Bhusawal</div>
+              <div class="sy-badges" style="align-items:center;">
                 <span class="sy-b live" id="syd-eta">6 min away</span>
-                <span class="sy-b warn" id="syd-free">7 Seats Free</span>
+                <span class="sy-fare-chip" id="syd-fare">₹90.00 standard fare</span>
               </div>
             </div>
 
-            <div class="sy-tl" style="margin-bottom:.48rem;">
-              <div class="sy-st done"><div class="sy-dot"></div><div style="font-size:.7rem;font-weight:800;">Akola Hub</div><div style="font-size:.57rem;color:#64748b;">Departed • On time</div></div>
-              <div class="sy-st now"><div class="sy-dot"></div><div style="font-size:.7rem;font-weight:800;color:#1d4ed8;">Shegaon <span class="sy-bus-bob" id="syd-bob">6 min</span></div><div style="font-size:.57rem;color:#64748b;" id="syd-stop-note">Approaching boarding stop</div></div>
-              <div class="sy-st"><div class="sy-dot"></div><div style="font-size:.7rem;font-weight:800;" id="syd-next">Malkapur → Bhusawal</div><div style="font-size:.57rem;color:#64748b;">Normal traffic</div></div>
+            <div class="sy-tl" style="margin-bottom:.44rem;padding:.52rem .66rem .46rem 1.7rem;">
+              <div class="sy-st done" style="margin-bottom:.4rem;"><div class="sy-dot"></div><div style="font-size:.68rem;font-weight:800;">Akola Hub</div><div style="font-size:.55rem;color:#64748b;">Departed • On time</div></div>
+              <div class="sy-st now" style="margin-bottom:.4rem;"><div class="sy-dot"></div><div style="font-size:.68rem;font-weight:800;color:#1d4ed8;">Shegaon <span class="sy-bus-bob" id="syd-bob">6 min</span></div><div style="font-size:.55rem;color:#64748b;" id="syd-stop-note">Approaching boarding stop</div></div>
+              <div class="sy-st"><div class="sy-dot"></div><div style="font-size:.68rem;font-weight:800;" id="syd-next">Malkapur → Bhusawal</div><div style="font-size:.55rem;color:#64748b;" id="syd-fare-note">Concessions apply on ETM</div></div>
             </div>
 
-            <div class="sy-occ-card">
-              <div class="sy-occ-top">
-                <span class="sy-occ-lbl">Current Occupancy</span>
-                <strong style="font-size:.66rem;font-family:var(--mono);color:#0f172a;" id="syd-occ-txt">38 / 45 (84%)</strong>
+            <div class="sy-occ-card" style="padding:.54rem .64rem;margin-bottom:.44rem;">
+              <div class="sy-occ-top" style="margin-bottom:.24rem;">
+                <span class="sy-crowd-pill yellow" id="syd-crowd-pill"><i></i> Few Seats Left</span>
+                <strong style="font-size:.62rem;font-family:var(--mono);color:#0f172a;" id="syd-occ-txt">42 / 56</strong>
               </div>
-              <div class="sy-occ-bar"><div class="sy-occ-fill" id="syd-occ-fill" style="width:84%;"></div></div>
+              <div class="sy-occ-bar" style="margin-bottom:.16rem;"><div class="sy-occ-fill yellow" id="syd-occ-fill" style="width:75%;"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:.51rem;color:#64748b;margin-bottom:.42rem;">
+                <span id="syd-seat-sub">3 seated free • 11 standing</span>
+                <span id="syd-tier-code" style="font-family:var(--mono);font-weight:700;">MODERATE (36–45)</span>
+              </div>
 
-              <div class="sy-occ-top" style="margin-bottom:.25rem;">
-                <span class="sy-occ-lbl">Expected Rush</span>
-                <span class="rush-pill" id="syd-rush-pill">High • Next 20 min</span>
+              <div class="sy-occ-top" style="margin-bottom:.2rem;">
+                <span class="sy-occ-lbl" style="font-size:.57rem;">Expected Rush</span>
+                <span style="font-size:.51rem;color:#64748b;font-weight:700;">Forecast</span>
               </div>
               <div class="rush-grid" id="syd-rush-grid"></div>
             </div>
 
-            <button class="bell-btn" id="sy-bell" onclick="activateBell()"><span class="bell-ico ico-inline"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Set 5-Min Arrival Alert</button>
+            <button class="bell-btn" id="sy-bell" style="padding:.52rem;font-size:.72rem;" onclick="activateBell()"><span class="bell-ico ico-inline"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Set 5-Min Arrival Alert</button>
             <div class="sy-toast" id="sy-toast">5-min arrival alert enabled.</div>
           </div>
         </div>
@@ -1133,7 +1216,7 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
 <!-- BOTTOM PRESENTER BAR -->
 <footer class="p-bar">
   <div class="p-left">
-    <span class="p-badge" id="p-badge">01 / 10</span>
+    <span class="p-badge" id="p-badge">01 / 12</span>
     <div class="p-txt"><span class="p-t" id="p-t">System Architecture</span><span class="p-d" id="p-d">Admin Dashboard, ETM App, User Platform &amp; Django Backend Core.</span></div>
   </div>
 </footer>
@@ -1146,16 +1229,18 @@ const DEFAULT_ROUTES = () => [
   { id:'ROUTE-105', name:'Akola – Bhusawal Short-Trip', active:false, baseLoad:0, stops:['Akola','Shegaon','Nandura','Malkapur','Bhusawal'] }
 ];
 const STEPS = [
-  { tag:'01 / 10', t:'System Architecture', d:'Admin Dashboard, ETM App, User Platform & Django Backend Core.' },
-  { tag:'02 / 10', t:'Live Dashboard', d:'Active shifts, occupancy thresholds, revenue & fare controls.' },
-  { tag:'03 / 10', t:'AI Strategic Advisory', d:'Corridor demand analysis and optimized route recommendation.' },
-  { tag:'04 / 10', t:'Relief Dispatch', d:'Deploys standby bus MH-30-AY-1234 to balance corridor load.' },
-  { tag:'05 / 10', t:'Route Manager', d:'Updates ROUTE-101 stops and syncs downstream modules.' },
-  { tag:'06 / 10', t:'Shift Dispatcher', d:'Pairs vehicle, crew & ETM terminal before dispatch.' },
-  { tag:'07 / 10', t:'ETM Login', d:'Conductor authentication via Employee ID and PIN.' },
-  { tag:'08 / 10', t:'Shift Acceptance', d:'Reviews assigned shift, route & stops on ETM terminal.' },
-  { tag:'09 / 10', t:'Smart Ticketing & Sync', d:'Stop selection, passenger fare, payment, receipt & live sync.' },
-  { tag:'10 / 10', t:'Swayam Yatra', d:'Route search, live bus status, occupancy & expected rush.' }
+  { tag:'01 / 12', t:'System Architecture', d:'Admin Command Center, ETM App, Swayam Yatra & Django Backend Core.' },
+  { tag:'02 / 12', t:'Live Dashboard', d:'Active shifts, occupancy thresholds, revenue & fare controls.' },
+  { tag:'03 / 12', t:'AI Strategic Advisory', d:'Corridor demand analysis and optimized route recommendation.' },
+  { tag:'04 / 12', t:'Relief Dispatch', d:'Deploys standby bus MH-30-AY-1234 to balance corridor load.' },
+  { tag:'05 / 12', t:'Route Manager', d:'Updates ROUTE-101 stops and syncs downstream modules.' },
+  { tag:'06 / 12', t:'Shift Dispatcher', d:'Pairs vehicle, crew & ETM terminal before dispatch.' },
+  { tag:'07 / 12', t:'ETM Login', d:'Conductor authentication via Employee ID and PIN.' },
+  { tag:'08 / 12', t:'Shift Acceptance', d:'Reviews assigned shift, route & stops on ETM terminal.' },
+  { tag:'09 / 12', t:'ETM Ticketing Screen', d:'Ready terminal with synced route stops and fare controls.' },
+  { tag:'10 / 12', t:'Ticket Issuance & Live Sync', d:'Selects stops, passengers & UPI, prints slip, updates revenue & occupancy.' },
+  { tag:'11 / 12', t:'Swayam Yatra — Route Search', d:'Selects boarding & drop stops and displays matching live buses.' },
+  { tag:'12 / 12', t:'Swayam Yatra — Live Bus Details', d:'Shows ETA, expected fare, 4-tier crowd status & expected rush forecast.' }
 ];
 
 let currentStep = 0, timers = [], handoffBusy = false;
@@ -1166,6 +1251,19 @@ let pax = { adult:1, female:1, child:2, senior:0 };
 let routes = DEFAULT_ROUTES(), selRoute = 'ROUTE-101', activeRouteId = 'ROUTE-101';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const getActiveRoute = () => routes.find(r => r.id === activeRouteId) || routes[0];
+const BUS_CAP = 56, SEATED_CAP = 45;
+function crowdTier(load) {
+  if (load <= 35) return { code:'LOW', range:'≤35', cls:'low', pill:'green', label:'Seats Available' };
+  if (load <= 45) return { code:'MODERATE', range:'36–45', cls:'mod', pill:'yellow', label:'Few Seats Left' };
+  if (load <= 56) return { code:'FULL', range:'46–56', cls:'full', pill:'orange', label:'Standing Only' };
+  return { code:'OVERLOAD', range:'≥57', cls:'over', pill:'red', label:'Overloaded' };
+}
+function getCommuterFare() {
+  const s = getActiveRoute().stops;
+  const i1 = s.indexOf('Shegaon'), i2 = s.indexOf('Bhusawal');
+  const hops = (i1 >= 0 && i2 > i1) ? (i2 - i1) : Math.max(1, Math.min(3, s.length - 1));
+  return hops * 30;
+}
 
 const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
 function clearTimers() { timers.forEach(clearTimeout); timers = []; handoffBusy = false; }
@@ -1414,15 +1512,19 @@ function issueTicket() {
   document.getElementById('s1-rev').textContent = fmtINR(revTotal);
   document.getElementById('s1-ltxt').textContent = `${bus1Load} / 45 (${pct}%)`;
   const lb = document.getElementById('s1-lbar'); lb.style.width = `${pct}%`; lb.classList.toggle('high', pct>=90);
-  document.getElementById('sy-seats').textContent = `${free} Seats Free`;
-
+  const ct = crowdTier(bus1Load);
+  const standLeft = Math.max(0, BUS_CAP - Math.max(SEATED_CAP, bus1Load));
   const rf = document.getElementById('rev-float'); rf.classList.remove('show'); void rf.offsetWidth; rf.classList.add('show');
   document.getElementById('rf-delta').textContent = `+₹${total.toFixed(2)}`;
   document.getElementById('rf-tx-t').textContent = `${slipId} • ${seg}`;
-  document.getElementById('rf-tx-s').textContent = `${count} Pax • ${payMode} Instant Settlement`;
-  document.getElementById('rf-load').textContent = `${bus1Load} / 45`;
-  document.getElementById('rf-free').textContent = `${free} Seats`;
-  document.getElementById('rf-note').textContent = `${free} seats free`;
+  document.getElementById('rf-tx-s').textContent = `${count} Pax • ${payMode}`;
+  document.getElementById('rf-load').textContent = `${bus1Load} / ${BUS_CAP}`;
+  document.getElementById('rf-free').textContent = free > 0 ? `${free} Seats` : `${standLeft} Standing`;
+  document.getElementById('rf-note').textContent = free > 0 ? `${free} seated free` : `${standLeft} standing left`;
+  const tag = document.getElementById('rf-crowd-tag');
+  tag.className = `crowd-tag ${ct.cls}`;
+  tag.textContent = ct.code;
+  document.getElementById('rf-occ-marker').style.left = Math.min(98, (bus1Load / 64) * 100).toFixed(1) + '%';
   const cPct = (cashNow/revTotal)*100;
   document.getElementById('rf-bcash').style.width = cPct.toFixed(1)+'%';
   document.getElementById('rf-bupi').style.width = (100-cPct).toFixed(1)+'%';
@@ -1494,7 +1596,7 @@ function openFromArch(target) {
   handoffBusy = true;
   const svg = document.querySelector('.arch-svg');
   const card = document.getElementById('arch-card-' + target);
-  const nextStep = target === 'admin' ? 1 : (target === 'etm' ? 6 : 9);
+  const nextStep = target === 'admin' ? 1 : (target === 'etm' ? 6 : 10);
   if (svg && card && currentStep === 0) {
     svg.classList.add('dimming');
     card.classList.add('focus-open');
@@ -1506,14 +1608,12 @@ function openFromArch(target) {
   }
 }
 
-/* Automated ETM Ticketing Flow (Stop -> Stop -> Pax -> Pay -> Print) */
-function animateTicketingFlow() {
+/* Automated ETM Ticketing Flow (Slow, deliberate step-by-step) */
+function resetEtmTicketingIdle() {
   const fromEl = document.getElementById('etm-from');
   const toEl = document.getElementById('etm-to');
-  const upiBtn = document.getElementById('pay-upi');
   const stops = getActiveRoute().stops;
-  const targetTo = stops.indexOf('Bhusawal') > 0 ? stops.indexOf('Bhusawal') : Math.min(4, stops.length - 1);
-
+  fromEl.classList.remove('glow'); toEl.classList.remove('glow');
   pax = { adult:0, female:0, child:0, senior:0 };
   ['adult','female','child','senior'].forEach(k => document.getElementById('pv-' + k).textContent = '0');
   syncEtmStops(true);
@@ -1523,36 +1623,48 @@ function animateTicketingFlow() {
   calcFare();
   document.getElementById('rcpt-wrap').classList.remove('out');
   document.getElementById('rev-float').classList.remove('show');
+}
+function animateTicketingFlow() {
+  const fromEl = document.getElementById('etm-from');
+  const toEl = document.getElementById('etm-to');
+  const upiBtn = document.getElementById('pay-upi');
+  const stops = getActiveRoute().stops;
+  const targetTo = stops.indexOf('Bhusawal') > 0 ? stops.indexOf('Bhusawal') : Math.min(4, stops.length - 1);
 
-  // 1. Select FROM stop
-  later(() => { fromEl.classList.add('glow'); }, 180);
+  resetEtmTicketingIdle();
+
+  // 1. Highlight FROM stop
+  later(() => { fromEl.classList.add('glow'); }, 350);
   // 2. Select TO stop
-  later(() => { fromEl.classList.remove('glow'); toEl.classList.add('glow'); toEl.value = String(targetTo); calcFare(); }, 760);
-  // 3. Step passengers one by one
+  later(() => { fromEl.classList.remove('glow'); toEl.classList.add('glow'); toEl.value = String(targetTo); calcFare(); }, 1250);
+  // 3. Increment passengers slowly one by one
   const bumpPax = k => {
     pax[k] += 1;
     document.getElementById('pv-' + k).textContent = pax[k];
     const card = document.getElementById('pc-' + k);
     card.classList.add('bump');
-    later(() => card.classList.remove('bump'), 180);
+    later(() => card.classList.remove('bump'), 240);
     calcFare();
   };
-  later(() => { toEl.classList.remove('glow'); bumpPax('adult'); }, 1320);
-  later(() => bumpPax('female'), 1640);
-  later(() => bumpPax('child'), 1960);
-  later(() => bumpPax('child'), 2240);
+  later(() => { toEl.classList.remove('glow'); bumpPax('adult'); }, 2250);
+  later(() => bumpPax('female'), 2950);
+  later(() => bumpPax('child'), 3650);
+  later(() => bumpPax('child'), 4300);
   // 4. Select UPI payment mode
-  later(() => { setPay('UPI'); upiBtn.style.transform = 'scale(1.07)'; later(() => upiBtn.style.transform = '', 180); }, 2620);
-  // 5. Press Print & trigger live sync
-  later(() => issueTicket(), 3100);
+  later(() => { setPay('UPI'); upiBtn.style.transform = 'scale(1.07)'; later(() => upiBtn.style.transform = '', 240); }, 5100);
+  // 5. Print slip & reveal Shift Sync Summary
+  later(() => issueTicket(), 5950);
 }
 
-/* Swayam Yatra Two-Screen Flow & Opening Transition */
+/* Swayam Yatra Two-Screen Flow (Search Step -> Bus Detail Step) */
 let sySelectedBus = 0;
 function updateSyData() {
-  const free = Math.max(0, 45 - bus1Load);
-  const pct = Math.round((bus1Load / 45) * 100);
-  document.getElementById('sy-seats').textContent = `${free} Seats Free`;
+  const ct = crowdTier(bus1Load);
+  const fare = getCommuterFare();
+  const seatsEl = document.getElementById('sy-seats');
+  seatsEl.className = `sy-crowd-pill ${ct.pill}`;
+  seatsEl.innerHTML = `<i></i> ${ct.label}`;
+  document.getElementById('sy-fare-1').textContent = `₹${fare} est.`;
   openSyDetail(sySelectedBus, false);
 }
 function showSyList() {
@@ -1565,29 +1677,38 @@ function openSyDetail(idx, switchView=true) {
   const bus = document.getElementById('disp-bus').value;
   const isRelief = idx === 1;
   const load = isRelief ? 12 : bus1Load;
-  const free = Math.max(0, 45 - load);
-  const pct = Math.round((load / 45) * 100);
+  const seatedFree = Math.max(0, SEATED_CAP - load);
+  const standLeft = Math.max(0, BUS_CAP - Math.max(SEATED_CAP, load));
+  const pct = Math.min(100, Math.round((load / BUS_CAP) * 100));
+  const ct = crowdTier(load);
+  const fare = getCommuterFare();
 
   document.getElementById('syd-title').textContent = isRelief ? 'MH-30-AY-1234 • Relief Shuttle' : `${bus} • ${s[0]} → ${last}`;
   document.getElementById('syd-path').textContent = isRelief ? 'Akola → Shegaon → Malkapur → Bhusawal' : `Via ${s.length > 2 ? s.slice(1, -1).join(' → ') : 'Direct'}`;
   document.getElementById('syd-eta').textContent = isRelief ? '12 min away' : '6 min away';
   document.getElementById('syd-bob').textContent = isRelief ? '12 min' : '6 min';
-  document.getElementById('syd-free').textContent = `${free} Seats Free`;
-  document.getElementById('syd-free').className = isRelief ? 'sy-b' : 'sy-b warn';
+  document.getElementById('syd-fare').textContent = `₹${fare.toFixed(2)} standard fare`;
+  document.getElementById('syd-fare-note').textContent = `Mahila: ₹${(fare * 0.5).toFixed(0)} • Shegaon → Bhusawal`;
   document.getElementById('syd-next').textContent = isRelief ? 'Malkapur → Bhusawal' : `${s[Math.min(3, s.length - 1)]} → ${last}`;
-  document.getElementById('syd-occ-txt').textContent = `${load} / 45 (${pct}%)`;
-  const fill = document.getElementById('syd-occ-fill');
-  fill.style.width = `${pct}%`;
-  fill.classList.toggle('high', pct >= 80);
 
-  const rushPill = document.getElementById('syd-rush-pill');
+  const cp = document.getElementById('syd-crowd-pill');
+  cp.className = `sy-crowd-pill ${ct.pill}`;
+  cp.innerHTML = `<i></i> ${ct.label}`;
+  document.getElementById('syd-occ-txt').textContent = `${load} / ${BUS_CAP}`;
+  const fill = document.getElementById('syd-occ-fill');
+  fill.className = `sy-occ-fill ${ct.pill}`;
+  fill.style.width = `${pct}%`;
+  document.getElementById('syd-seat-sub').textContent = seatedFree > 0 ? `${seatedFree} seated free • ${standLeft} standing` : `Standing only • ${standLeft} left`;
+  document.getElementById('syd-tier-code').textContent = `${ct.code} (${ct.range})`;
+
   const bars = isRelief
-    ? [['Now', 28, 'low'], ['+15m', 42, 'low'], ['+30m', 58, 'mod'], ['+1h', 35, 'low']]
-    : [['Now', Math.min(100, pct), pct >= 80 ? 'high' : 'mod'], ['+15m', 96, 'high'], ['+30m', 66, 'mod'], ['+1h', 38, 'low']];
-  rushPill.textContent = isRelief ? 'Low • Seats Available' : 'High • Peak Next 20 min';
-  rushPill.className = isRelief ? 'rush-pill low' : 'rush-pill';
-  document.getElementById('syd-rush-grid').innerHTML = bars.map(([lbl, h, cls]) =>
-    `<div class="rush-col"><div class="rush-bar ${cls}" style="height:${h}%;"></div><span class="rush-lbl">${lbl}</span></div>`
+    ? [['Now', 26, 'low', 'Low'], ['+15m', 42, 'low', 'Low'], ['+30m', 62, 'mod', 'Mod'], ['+1h', 34, 'low', 'Low']]
+    : [['Now', Math.min(100, pct), ct.cls === 'over' ? 'high' : ct.cls, ct.code === 'MODERATE' ? 'Mod' : ct.code === 'OVERLOAD' ? 'Over' : ct.code === 'FULL' ? 'Full' : 'Low'],
+       ['+15m', 88, 'full', 'Full'],
+       ['+30m', 68, 'mod', 'Mod'],
+       ['+1h', 40, 'low', 'Low']];
+  document.getElementById('syd-rush-grid').innerHTML = bars.map(([lbl, h, cls, tag]) =>
+    `<div class="rush-col"><div class="rush-bar ${cls}" style="height:${h}%;"></div><span class="rush-tier ${cls}">${tag}</span><span class="rush-lbl">${lbl}</span></div>`
   ).join('');
 
   if (switchView) {
@@ -1595,14 +1716,42 @@ function openSyDetail(idx, switchView=true) {
     document.getElementById('sy-view-detail').classList.add('active');
   }
 }
-function openSwayamWithTransition() {
+function runSySearchAnimation() {
+  const fFrom = document.getElementById('sy-f-from'), fTo = document.getElementById('sy-f-to');
+  const vFrom = document.getElementById('sy-val-from'), vTo = document.getElementById('sy-val-to');
+  const srch = document.getElementById('sy-searching');
+  const hdr = document.getElementById('sy-res-hdr');
+  const c1 = document.getElementById('sy-card-1'), c2 = document.getElementById('sy-card-2');
+
+  updateSyData();
+  showSyList();
+  c1.classList.remove('tap');
+  [hdr, c1, c2].forEach(el => el.classList.add('hid'));
+  srch.classList.remove('show');
+  fFrom.classList.remove('foc'); fTo.classList.remove('foc');
+  vFrom.innerHTML = '<span class="ph">Select boarding stop</span>';
+  vTo.innerHTML = '<span class="ph">Select destination</span>';
+
+  // 1. Select FROM stop
+  later(() => { fFrom.classList.add('foc'); }, 350);
+  later(() => { vFrom.textContent = 'Shegaon'; }, 900);
+  // 2. Select TO stop
+  later(() => { fFrom.classList.remove('foc'); fTo.classList.add('foc'); }, 1350);
+  later(() => { vTo.textContent = 'Bhusawal'; }, 1900);
+  // 3. Search & reveal bus cards one by one
+  later(() => { fTo.classList.remove('foc'); srch.classList.add('show'); }, 2350);
+  later(() => { srch.classList.remove('show'); hdr.classList.remove('hid'); }, 3150);
+  later(() => { c1.classList.remove('hid'); }, 3400);
+  later(() => { c2.classList.remove('hid'); }, 3800);
+}
+function openSwayamSearchWithTransition() {
   if (handoffBusy) return;
   handoffBusy = true;
   const ov = document.getElementById('handoff'), fill = document.getElementById('h-fill');
   document.getElementById('h-from-lbl').textContent = 'ETM-POS-04';
   document.getElementById('h-to-lbl').textContent = 'USER APP';
   document.getElementById('h-title').textContent = 'Syncing Live Telemetry...';
-  document.getElementById('h-sub').textContent = 'Publishing seat availability & ETA to Swayam Yatra';
+  document.getElementById('h-sub').textContent = 'Publishing seat load, fares & ETA to Swayam Yatra';
   ov.classList.add('active');
   fill.style.width = '0%';
   later(() => { fill.style.width = '100%'; }, 50);
@@ -1610,19 +1759,9 @@ function openSwayamWithTransition() {
     ov.classList.remove('active');
     handoffBusy = false;
     showScene('scene-swayam');
-    showSyList();
-    const c1 = document.getElementById('sy-card-1');
-    c1.classList.remove('tap');
-    const bb = document.getElementById('sy-bell');
-    bb.classList.remove('ring');
-    bb.innerHTML = '<span class="bell-ico ico-inline"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Set 5-Min Arrival Alert';
-    document.getElementById('sy-toast').classList.remove('show');
-    later(() => c1.classList.add('tap'), 850);
-    later(() => { c1.classList.remove('tap'); openSyDetail(0, true); }, 1180);
-    later(activateBell, 1850);
-  }, 880);
+    runSySearchAnimation();
+  }, 850);
 }
-
 /* Swayam Yatra */
 function activateBell() {
   const b = document.getElementById('sy-bell'); b.classList.add('ring');
@@ -1702,6 +1841,14 @@ function goStep(idx) {
       break;
     case 8:
       syncPreview(); showEtm('etm-ticket','WAYBILL LIVE');
+      if (!ticketPrinted) resetEtmTicketingIdle();
+      else {
+        document.getElementById('rcpt-wrap').classList.remove('out');
+        document.getElementById('rev-float').classList.remove('show');
+      }
+      break;
+    case 9:
+      syncPreview(); showEtm('etm-ticket','WAYBILL LIVE');
       if (!ticketPrinted) {
         animateTicketingFlow();
       } else {
@@ -1709,9 +1856,40 @@ function goStep(idx) {
         document.getElementById('rev-float').classList.add('show');
       }
       break;
-    case 9:
-      if (!ticketPrinted) { syncEtmStops(true); issueTicket(); }
-      openSwayamWithTransition();
+    case 10:
+      if (!ticketPrinted) {
+        pax = { adult:1, female:1, child:2, senior:0 };
+        ['adult','female','child','senior'].forEach(k=>document.getElementById('pv-'+k).textContent=pax[k]);
+        syncEtmStops(true);
+        setPay('UPI');
+        issueTicket();
+      }
+      openSwayamSearchWithTransition();
+      break;
+    case 11:
+      if (!ticketPrinted) {
+        pax = { adult:1, female:1, child:2, senior:0 };
+        ['adult','female','child','senior'].forEach(k=>document.getElementById('pv-'+k).textContent=pax[k]);
+        syncEtmStops(true);
+        setPay('UPI');
+        issueTicket();
+      }
+      showScene('scene-swayam');
+      updateSyData();
+      showSyList();
+      ['sy-res-hdr','sy-card-1','sy-card-2'].forEach(id=>document.getElementById(id).classList.remove('hid'));
+      document.getElementById('sy-searching').classList.remove('show');
+      document.getElementById('sy-val-from').textContent='Shegaon';
+      document.getElementById('sy-val-to').textContent='Bhusawal';
+      const c1 = document.getElementById('sy-card-1');
+      c1.classList.remove('tap');
+      const bb = document.getElementById('sy-bell');
+      bb.classList.remove('ring');
+      bb.innerHTML = '<span class="bell-ico ico-inline"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Set 5-Min Arrival Alert';
+      document.getElementById('sy-toast').classList.remove('show');
+      later(() => c1.classList.add('tap'), 350);
+      later(() => { c1.classList.remove('tap'); openSyDetail(0, true); }, 820);
+      later(activateBell, 1650);
       break;
   }
 }
@@ -1750,9 +1928,12 @@ function resetDemo() {
   document.getElementById('rf-upi').textContent='₹5,959.11';
   document.getElementById('rf-bcash').style.width='65.0%';
   document.getElementById('rf-bupi').style.width='35.0%';
-  document.getElementById('rf-load').textContent='38 / 45';
+  document.getElementById('rf-load').textContent='38 / 56';
   document.getElementById('rf-free').textContent='7 Seats';
-  document.getElementById('rf-note').textContent='7 seats free';
+  document.getElementById('rf-note').textContent='7 seated free';
+  document.getElementById('rf-crowd-tag').className='crowd-tag mod';
+  document.getElementById('rf-crowd-tag').textContent='MODERATE';
+  document.getElementById('rf-occ-marker').style.left='59.4%';
   document.getElementById('rf-tx-t').textContent='—';
   document.getElementById('rf-tx-s').textContent='No ticket issued yet';
 
@@ -1763,7 +1944,7 @@ function resetDemo() {
   renderRM(); syncPreview(); syncEtmStops(true); renderOccupancyChart(); showSyList(); resetArchSvg();
   document.getElementById('rcpt-wrap').classList.remove('out');
   document.getElementById('rev-float').classList.remove('show');
-  document.getElementById('sy-seats').textContent='7 Seats Free';
+  updateSyData();
   document.getElementById('h-fill').style.width='0%';
   goStep(0);
 }
@@ -1781,7 +1962,7 @@ document.addEventListener('keydown', e => {
 
 /* Clock & Init */
 window.addEventListener('DOMContentLoaded', () => {
-  renderRM(); syncPreview(); syncEtmStops(true); renderOccupancyChart(); openSyDetail(0, false); goStep(0);
+  renderRM(); syncPreview(); syncEtmStops(true); renderOccupancyChart(); updateSyData(); goStep(0);
   setInterval(() => {
     const now = new Date();
     const c = document.getElementById('etm-clock'); if (c) c.textContent = now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' | 96%';
