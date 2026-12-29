@@ -1,10 +1,88 @@
+import hashlib
+import hmac
+import logging
+import math
+import secrets
+import time
 import uuid
-from decimal import Decimal
+from datetime import timedelta
+from decimal import Decimal, ROUND_HALF_UP
+from django.conf import settings
 from django.contrib.gis.geos import Point
 from django.contrib.gis.db.models.functions import Distance
+from django.core.cache import cache
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
+from .eta_service import ETAService
 from .models import Route, RouteStop, FareRule, Stop, Shift, BusLocation, Ticket, Incident, Employee, Bus
+
+logger = logging.getLogger(__name__)
+
+
+def _compute_fare_matrix(route_stops, fare_rule):
+    """Shared fare matrix calculation reused by ETM route init and Swaym Yatri public APIs."""
+    if fare_rule:
+        base_fare = fare_rule.base_fare
+        per_km_rate = fare_rule.per_km_rate
+        discount_pct = float(getattr(fare_rule, 'discount_percentage', 0) or 0)
+    else:
+        base_fare = Decimal('10.00')
+        per_km_rate = Decimal('1.50')
+        discount_pct = 0.0
+
+    discount_multiplier = Decimal(str(1.0 - (discount_pct / 100.0))) if discount_pct > 0 else Decimal('1.00')
+    entries = []
+    n = len(route_stops)
+    for i in range(n):
+        for j in range(i + 1, n):
+            rs_from = route_stops[i]
+            rs_to = route_stops[j]
+            distance_diff = abs(Decimal(str(rs_to.distance_km)) - Decimal(str(rs_from.distance_km)))
+            fare = ((base_fare + distance_diff * per_km_rate) * discount_multiplier).quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )
+            entries.append({
+                "from": rs_from.stop.stop_name,
+                "to": rs_to.stop.stop_name,
+                "from_stop_id": rs_from.stop.stop_id,
+                "to_stop_id": rs_to.stop.stop_id,
+                "fare": fare,
+            })
+    return entries, base_fare, per_km_rate, discount_pct
+
+
+def _closest_route_stop(route, point):
+    """Shared PostGIS nearest-stop lookup on a route."""
+    route_stops = list(
+        RouteStop.objects.filter(route=route)
+        .select_related('stop')
+        .annotate(dist=Distance('stop__gps_location', point))
+        .order_by('sequence')
+    )
+    closest_rs = min(route_stops, key=lambda rs: rs.dist.m) if route_stops else None
+    return route_stops, closest_rs
+
+
+def _crowdedness_summary(passenger_count, capacity_total):
+    """Maps live passenger count against 45 seated / 56 total capacity limits."""
+    capacity = capacity_total or 56
+    if passenger_count >= capacity:
+        return "red", "Bus Full"
+    if passenger_count >= 45:
+        return "yellow", "Standing Only"
+    return "green", "Seats Available"
+
+
+def _crowd_status_tier(passenger_count, capacity_total=56):
+    """Maps passenger count to 4-tier Crowd-Sense status against 56-seat limit."""
+    capacity = capacity_total or 56
+    if passenger_count > capacity:
+        return "OVERLOAD"
+    if passenger_count >= 46:
+        return "FULL"
+    if passenger_count >= 36:
+        return "MODERATE"
+    return "LOW"
 
 class RouteService:
     @staticmethod
@@ -74,35 +152,18 @@ class RouteService:
             })
 
         # Calculate fares between all pairs of stops based on FareRule
-        fares_data = []
-        try:
-            fare_rule = FareRule.objects.get(route=route)
-            base_fare = fare_rule.base_fare
-            per_km_rate = fare_rule.per_km_rate
-            discount_pct = float(getattr(fare_rule, 'discount_percentage', 0) or 0)
-        except FareRule.DoesNotExist:
-            base_fare = Decimal('10.00')
-            per_km_rate = Decimal('1.50')
-            discount_pct = 0.0
-
-        n = len(route_stops)
-        discount_multiplier = Decimal(str(1.0 - (discount_pct / 100.0))) if discount_pct > 0 else Decimal('1.00')
-        for i in range(n):
-            for j in range(i + 1, n):
-                rs_from = route_stops[i]
-                rs_to = route_stops[j]
-                
-                distance_diff = abs(Decimal(str(rs_to.distance_km)) - Decimal(str(rs_from.distance_km)))
-                raw_price = base_fare + (distance_diff * per_km_rate)
-                price = raw_price * discount_multiplier
-                
-                fares_data.append({
-                    "from": rs_from.stop.stop_name,
-                    "to": rs_to.stop.stop_name,
-                    "from_stop_id": rs_from.stop.stop_id,
-                    "to_stop_id": rs_to.stop.stop_id,
-                    "price": float(price.quantize(Decimal('0.00')))
-                })
+        fare_rule = FareRule.objects.filter(route=route).first()
+        fare_entries, _, _, discount_pct = _compute_fare_matrix(route_stops, fare_rule)
+        fares_data = [
+            {
+                "from": e["from"],
+                "to": e["to"],
+                "from_stop_id": e["from_stop_id"],
+                "to_stop_id": e["to_stop_id"],
+                "price": float(e["fare"]),
+            }
+            for e in fare_entries
+        ]
 
         # Government / Admin active schemes
         active_yojnas = {
@@ -142,7 +203,20 @@ class TelemetryService:
         if not shift:
             shift = Shift.objects.filter(status='Active').first()
         if not shift:
-            return {"status": "error", "message": "No active shift found"}
+            # Auto-provision active shift so heartbeat telemetry is tracked in PostgreSQL
+            route = Route.objects.first()
+            bus = Bus.objects.first()
+            emp = Employee.objects.filter(role='Conductor').first() or Employee.objects.first()
+            if route and bus and emp:
+                shift = Shift.objects.create(
+                    shift_id=shift_id if (shift_id and shift_id not in ("Unassigned Shift", "Standby / Unassigned")) else f"shift-{str(uuid.uuid4().int)[:6]}",
+                    emp=emp,
+                    bus=bus,
+                    route=route,
+                    status='Active'
+                )
+            else:
+                return {"status": "error", "message": "No active shift found"}
 
         current_location = Point(longitude, latitude, srid=4326)
 
@@ -154,30 +228,24 @@ class TelemetryService:
             timestamp=timestamp
         )
 
-        # Real PostGIS calculation: Find stops on route ordered by distance
-        route_stops = list(
-            RouteStop.objects.filter(route=shift.route)
-            .select_related('stop')
-            .annotate(dist=Distance('stop__gps_location', current_location))
-            .order_by('sequence')
+        # Unified ETA computation (allow_live_refresh=False so 10s heartbeats never block on HTTP)
+        eta_info = ETAService.compute_bus_eta(
+            shift,
+            bus_point=current_location,
+            speed_kmh=speed,
+            last_updated_at=timestamp,
+            allow_live_refresh=False,
+            max_live_fetches=0,
+            only_next_stop=True,
         )
-
-        if route_stops:
-            closest_rs = min(route_stops, key=lambda rs: rs.dist.m)
-            current_stop_name = closest_rs.stop.stop_name
-
-            # Next stop is the subsequent sequence stop, or destination if at the final stop
-            next_rs = next((rs for rs in route_stops if rs.sequence > closest_rs.sequence), None)
-            next_stop_name = next_rs.stop.stop_name if next_rs else closest_rs.stop.stop_name
-
-            # ETA calculation
-            dist_diff = abs(next_rs.distance_km - closest_rs.distance_km) if next_rs else 0.0
-            eff_speed = speed if speed > 10 else 35.0  # default 35 km/h if stationary
-            eta_mins = max(2, int((dist_diff / eff_speed) * 60)) if next_rs else 0
+        if eta_info and eta_info["current_rs"]:
+            current_stop_name = eta_info["current_stop_name"]
+            next_stop_name = eta_info["next_stop_name"]
+            eta_mins = eta_info["eta_minutes"] if eta_info["eta_minutes"] is not None else 0
         else:
-            current_stop_name = "Akola Bus Stand"
-            next_stop_name = "Shegaon"
-            eta_mins = 8
+            current_stop_name = "In Transit"
+            next_stop_name = "Route End"
+            eta_mins = 0
 
         condition = "Moving" if speed > 5 else "Stationary / Boarding"
         pax_today = Ticket.objects.filter(shift=shift).aggregate(pax=Sum('passenger_count'))['pax'] or 0
@@ -207,12 +275,6 @@ class TicketingService:
         total_fare = Decimal(str(data['total_fare']))
         timestamp = data['timestamp']
 
-        shift = Shift.objects.filter(shift_id=shift_id).first()
-        if not shift:
-            shift = Shift.objects.filter(status='Active').first()
-        if not shift:
-            return {"status": "error", "message": "No active shift found"}
-
         # Find source and destination stops by ID or Name
         source_stop = (
             Stop.objects.filter(stop_id=source_stop_id).first()
@@ -225,6 +287,25 @@ class TicketingService:
 
         if not source_stop or not dest_stop:
             return {"status": "error", "message": "Invalid boarding or destination stop"}
+
+        shift = Shift.objects.filter(shift_id=shift_id).first()
+        if not shift:
+            shift = Shift.objects.filter(status='Active').first()
+        if not shift:
+            # Auto-provision active shift linked to stop route so ticket and revenue are tracked in PostgreSQL
+            route = source_stop.routestop_set.first().route if source_stop.routestop_set.exists() else Route.objects.first()
+            bus = Bus.objects.first()
+            emp = Employee.objects.filter(role='Conductor').first() or Employee.objects.first()
+            if route and bus and emp:
+                shift = Shift.objects.create(
+                    shift_id=shift_id if (shift_id and shift_id not in ("Unassigned Shift", "Standby / Unassigned")) else f"shift-{str(uuid.uuid4().int)[:6]}",
+                    emp=emp,
+                    bus=bus,
+                    route=route,
+                    status='Active'
+                )
+            else:
+                return {"status": "error", "message": "No active shift found"}
 
         # Generate unique ticket ID
         ticket_id = f"TKT-{shift.route.route_id.split('-')[-1]}-{str(uuid.uuid4().int)[:6]}"
@@ -265,7 +346,19 @@ class TicketingService:
         if not shift:
             shift = Shift.objects.filter(status='Active').first()
         if not shift:
-            return {"status": "error", "message": "No active shift found"}
+            route = Route.objects.first()
+            bus = Bus.objects.first()
+            emp = Employee.objects.filter(role='Conductor').first() or Employee.objects.first()
+            if route and bus and emp:
+                shift = Shift.objects.create(
+                    shift_id=shift_id if (shift_id and shift_id not in ("Unassigned Shift", "Standby / Unassigned")) else f"shift-{str(uuid.uuid4().int)[:6]}",
+                    emp=emp,
+                    bus=bus,
+                    route=route,
+                    status='Active'
+                )
+            else:
+                return {"status": "error", "message": "No active shift found"}
 
         created_tickets = []
         duplicate_count = 0
@@ -450,6 +543,80 @@ class AdminRouteManagementService:
             "route_name": route.route_name,
             "stops_created": len(data.get("stops", [])),
             "message": f"Route {route_id} created with {len(data.get('stops', []))} stops.",
+        }
+
+    @staticmethod
+    def update_route(route_id, data):
+        """
+        Updates an existing Route, its stops, and fare rule.
+        """
+        try:
+            route = Route.objects.get(route_id=route_id)
+        except Route.DoesNotExist:
+            return {"status": "error", "message": f"Route {route_id} not found."}
+
+        if "route_name" in data and data["route_name"]:
+            route.route_name = data["route_name"].strip()
+            route.save(update_fields=["route_name"])
+
+        # Update fare rule
+        fare_rule = route.fare_rules.first()
+        base_fare = Decimal(str(data.get("base_fare", fare_rule.base_fare if fare_rule else "10.00")))
+        per_km_rate = Decimal(str(data.get("per_km_rate", fare_rule.per_km_rate if fare_rule else "1.50")))
+        if fare_rule:
+            fare_rule.base_fare = base_fare
+            fare_rule.per_km_rate = per_km_rate
+            fare_rule.save(update_fields=["base_fare", "per_km_rate"])
+        else:
+            FareRule.objects.create(route=route, base_fare=base_fare, per_km_rate=per_km_rate)
+
+        # Update stops sequence if provided
+        if "stops" in data and data["stops"]:
+            RouteStop.objects.filter(route=route).delete()
+            for s in data["stops"]:
+                stop, _ = Stop.objects.get_or_create(
+                    stop_id=s["stop_id"],
+                    defaults={
+                        "stop_name": s["stop_name"],
+                        "gps_location": Point(float(s["longitude"]), float(s["latitude"]), srid=4326),
+                    }
+                )
+                RouteStop.objects.create(
+                    route=route,
+                    stop=stop,
+                    sequence=s["sequence"],
+                    distance_km=float(s["distance_km"])
+                )
+
+        return {
+            "status": "success",
+            "route_id": route.route_id,
+            "route_name": route.route_name,
+            "message": f"Route {route_id} updated successfully.",
+        }
+
+    @staticmethod
+    def delete_route(route_id):
+        """
+        Deletes a Route.
+        Prevents deletion if there are active shifts operating on the route.
+        """
+        try:
+            route = Route.objects.get(route_id=route_id)
+        except Route.DoesNotExist:
+            return {"status": "error", "message": f"Route {route_id} not found."}
+
+        if Shift.objects.filter(route=route, status='Active').exists():
+            return {
+                "status": "error",
+                "message": f"Cannot delete Route {route_id} because an active shift is currently operating on it."
+            }
+
+        route_name = route.route_name
+        route.delete()
+        return {
+            "status": "success",
+            "message": f"Route {route_id} ('{route_name}') and associated stop links deleted successfully."
         }
 
     @staticmethod
@@ -674,7 +841,7 @@ class AdminShiftService:
 
     @staticmethod
     def list_shifts():
-        """Returns all shifts (active + completed) for management view."""
+        """Returns all shifts (active + completed) for management view, including stop progress."""
         shifts = (
             Shift.objects.all()
             .select_related('bus', 'route', 'emp')
@@ -682,6 +849,39 @@ class AdminShiftService:
         )
         result = []
         for s in shifts:
+            route_stops = s.route.route_stops.select_related('stop').order_by('sequence')
+            stops_list = [
+                {
+                    "stop_id": rs.stop.stop_id,
+                    "stop_name": rs.stop.stop_name,
+                    "sequence": rs.sequence,
+                    "distance_km": rs.distance_km,
+                }
+                for rs in route_stops
+            ]
+
+            current_stop_idx = 0
+            if stops_list:
+                latest_loc = BusLocation.objects.filter(shift=s).order_by('-timestamp').first()
+                if latest_loc and latest_loc.current_location:
+                    stop_ids = [st["stop_id"] for st in stops_list]
+                    closest_stop = (
+                        Stop.objects.filter(stop_id__in=stop_ids)
+                        .annotate(dist=Distance('gps_location', latest_loc.current_location))
+                        .order_by('dist')
+                        .first()
+                    )
+                    if closest_stop:
+                        for idx, st in enumerate(stops_list):
+                            if st["stop_id"] == closest_stop.stop_id:
+                                current_stop_idx = idx
+                                break
+
+            total_stops = len(stops_list)
+            progress_pct = 0
+            if total_stops > 1:
+                progress_pct = round((current_stop_idx / (total_stops - 1)) * 100)
+
             result.append({
                 "shift_id": s.shift_id,
                 "status": s.status,
@@ -691,6 +891,11 @@ class AdminShiftService:
                 "conductor_id": s.emp.emp_id,
                 "route_id": s.route.route_id,
                 "bus_id": s.bus.bus_id,
+                "stops": stops_list,
+                "current_stop_index": current_stop_idx,
+                "current_stop_name": stops_list[current_stop_idx]["stop_name"] if stops_list else None,
+                "total_stops": total_stops,
+                "progress_percent": progress_pct,
             })
         return result
 
@@ -873,6 +1078,8 @@ class AdminIncidentService:
                 "message": inc.message,
                 "status": inc.status,
                 "timestamp": inc.timestamp.isoformat(),
+                "resolved_at": inc.resolved_at.isoformat() if inc.resolved_at else None,
+                "resolved_by": inc.resolved_by.emp_id if inc.resolved_by else None,
                 "shift_id": inc.shift.shift_id,
                 "conductor_name": inc.shift.emp.name,
                 "bus_number": inc.shift.bus.registration_number,
@@ -894,7 +1101,19 @@ class AdminIncidentService:
         if not shift:
             shift = Shift.objects.filter(status='Active').first()
         if not shift:
-            return {"status": "error", "message": "No active shift found"}
+            route = Route.objects.first()
+            bus = Bus.objects.first()
+            emp = Employee.objects.filter(role='Conductor').first() or Employee.objects.first()
+            if route and bus and emp:
+                shift = Shift.objects.create(
+                    shift_id=shift_id if (shift_id and shift_id not in ("Unassigned Shift", "Standby / Unassigned")) else f"shift-{str(uuid.uuid4().int)[:6]}",
+                    emp=emp,
+                    bus=bus,
+                    route=route,
+                    status='Active'
+                )
+            else:
+                return {"status": "error", "message": "No active shift found"}
 
         lat = data.get('latitude')
         lng = data.get('longitude')
@@ -935,6 +1154,36 @@ class AdminIncidentService:
             "incident_status": "ACKNOWLEDGED",
             "message": f"Incident {incident_id} acknowledged and silenced."
         }
+
+    @staticmethod
+    def resolve_incident(incident_id, resolved_by=None):
+        """Transitions an OPEN or ACKNOWLEDGED incident to RESOLVED (idempotent)."""
+        incident = Incident.objects.select_related('resolved_by').filter(incident_id=incident_id).first()
+        if not incident:
+            return {"status": "error", "message": "Incident not found"}, 404
+
+        already_resolved = incident.status == 'RESOLVED'
+        if not already_resolved:
+            incident.status = 'RESOLVED'
+            if not incident.resolved_at:
+                incident.resolved_at = timezone.now()
+            if resolved_by is not None and incident.resolved_by_id is None:
+                incident.resolved_by = resolved_by
+            incident.save(update_fields=['status', 'resolved_at', 'resolved_by'])
+
+        return {
+            "status": "success",
+            "incident_id": incident.incident_id,
+            "incident_status": incident.status,
+            "already_resolved": already_resolved,
+            "resolved_at": incident.resolved_at.isoformat() if incident.resolved_at else None,
+            "resolved_by": incident.resolved_by.emp_id if incident.resolved_by else None,
+            "message": (
+                f"Incident {incident_id} already resolved."
+                if already_resolved
+                else f"Incident {incident_id} marked RESOLVED."
+            ),
+        }, 200
 
 
 # ============================================================
@@ -985,4 +1234,400 @@ class FareControlService:
             "discount_percentage": float(discount),
             "message": f"Updated dynamic fare controls for {updated_count} route(s)."
         }
+
+
+# ============================================================
+# STAGE 4 — Public Commuter Platform (Swaym Yatri) Services
+# ============================================================
+
+class PublicAuthService:
+    OTP_TTL_SECONDS = 60
+    OTP_REQUEST_WINDOW_SECONDS = 600
+    OTP_REQUEST_LIMIT_PER_PHONE = 3
+    OTP_REQUEST_LIMIT_PER_IP = 5
+    OTP_ATTEMPT_LIMIT = 5
+
+    @staticmethod
+    def _phone_digest(phone_number):
+        return hashlib.sha256(phone_number.encode()).hexdigest()
+
+    @staticmethod
+    def _otp_digest(phone_number, code):
+        return hmac.new(
+            settings.SECRET_KEY.encode(),
+            f"{phone_number}:{code}".encode(),
+            hashlib.sha256,
+        ).hexdigest()
+
+    @classmethod
+    def _increment_within_limit(cls, key, limit):
+        if cache.add(key, 1, timeout=cls.OTP_REQUEST_WINDOW_SECONDS):
+            return True
+        try:
+            return cache.incr(key) <= limit
+        except ValueError:
+            return cache.add(key, 1, timeout=cls.OTP_REQUEST_WINDOW_SECONDS)
+
+    @staticmethod
+    def _mask_phone(phone_number):
+        return f"{phone_number[:3]}{'*' * (len(phone_number) - 5)}{phone_number[-2:]}"
+
+    @classmethod
+    def issue_console_otp(cls, phone_number, client_ip):
+        if not settings.DEBUG:
+            return {"detail": "Phone sign-in is unavailable until SMS delivery is configured."}, 503
+
+        phone_digest = cls._phone_digest(phone_number)
+        ip_digest = hashlib.sha256((client_ip or "unknown").encode()).hexdigest()
+        if not cls._increment_within_limit(f"otp:request:ip:{ip_digest}", cls.OTP_REQUEST_LIMIT_PER_IP):
+            return {"detail": "Too many code requests. Try again later."}, 429
+        if not cls._increment_within_limit(
+            f"otp:request:phone:{phone_digest}",
+            cls.OTP_REQUEST_LIMIT_PER_PHONE,
+        ):
+            return {"detail": "Too many code requests. Try again later."}, 429
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        expires_at = time.time() + cls.OTP_TTL_SECONDS
+        cache.set(
+            f"otp:challenge:{phone_digest}",
+            {
+                "code_digest": cls._otp_digest(phone_number, code),
+                "attempts": 0,
+                "expires_at": expires_at,
+            },
+            timeout=cls.OTP_TTL_SECONDS,
+        )
+        logger.warning("Development OTP for %s: %s", cls._mask_phone(phone_number), code)
+        return {"delivery_mode": "console", "expires_in": cls.OTP_TTL_SECONDS}, 200
+
+    @classmethod
+    def verify_console_otp(cls, phone_number, code):
+        if not settings.DEBUG:
+            return {"detail": "Phone sign-in is unavailable until SMS delivery is configured."}, 503
+
+        key = f"otp:challenge:{cls._phone_digest(phone_number)}"
+        challenge = cache.get(key)
+        if challenge is None or challenge["expires_at"] <= time.time():
+            cache.delete(key)
+            return {"detail": "Code expired. Request a new one."}, 400
+
+        if not hmac.compare_digest(challenge["code_digest"], cls._otp_digest(phone_number, code)):
+            challenge["attempts"] += 1
+            if challenge["attempts"] >= cls.OTP_ATTEMPT_LIMIT:
+                cache.delete(key)
+                return {"detail": "Too many incorrect codes. Request a new one."}, 429
+            cache.set(
+                key,
+                challenge,
+                timeout=max(1, math.ceil(challenge["expires_at"] - time.time())),
+            )
+            return {"detail": "Incorrect code."}, 400
+
+        cache.delete(key)
+        return {"phone_digest": cls._phone_digest(phone_number)}, 200
+
+
+class PublicTransitService:
+    STALE_THRESHOLD_SECONDS = 120
+
+    @staticmethod
+    def _ordered_route_stops(route):
+        return list(
+            RouteStop.objects.filter(route=route)
+            .select_related('stop')
+            .order_by('sequence')
+        )
+
+    @classmethod
+    def _shift_live_state(cls, shift, ordered_stops=None):
+        """Resolves latest BusLocation, directed edge snap + Mappls ETA, and Stage 4 crowdedness."""
+        stops = ordered_stops if ordered_stops is not None else cls._ordered_route_stops(shift.route)
+        latest_loc = BusLocation.objects.filter(shift=shift).order_by('-timestamp').first()
+        now = timezone.now()
+
+        if latest_loc and latest_loc.current_location:
+            bus_point = latest_loc.current_location
+            speed_kmh = float(latest_loc.speed or 0.0)
+            last_updated_at = latest_loc.timestamp
+            is_stale = (now - latest_loc.timestamp) > timedelta(seconds=cls.STALE_THRESHOLD_SECONDS)
+        else:
+            closest_rs = stops[0] if stops else None
+            if not closest_rs or not closest_rs.stop.gps_location:
+                return None
+            bus_point = closest_rs.stop.gps_location
+            speed_kmh = 0.0
+            last_updated_at = now
+            is_stale = True
+
+        eta_info = ETAService.compute_bus_eta(
+            shift,
+            ordered_stops=stops,
+            bus_point=bus_point,
+            speed_kmh=speed_kmh,
+            last_updated_at=last_updated_at,
+            is_stale=is_stale,
+            allow_live_refresh=True,
+            max_live_fetches=1,
+            only_next_stop=True,
+        )
+        if not eta_info:
+            return None
+
+        closest_rs = eta_info["current_rs"]
+        next_rs = eta_info["next_rs"] or closest_rs
+        eta_minutes = eta_info["eta_minutes"]
+
+        pax = Ticket.objects.filter(shift=shift).aggregate(pax=Sum('passenger_count'))['pax'] or 0
+        capacity = shift.bus.capacity_total or 56
+        crowdedness_level, crowdedness_label = _crowdedness_summary(pax, capacity)
+        crowd_status = _crowd_status_tier(pax, capacity)
+
+        return {
+            "shift": shift,
+            "bus_point": bus_point,
+            "current_rs": closest_rs,
+            "next_rs": next_rs,
+            "eta_minutes": eta_minutes,
+            "speed_kmh": speed_kmh,
+            "last_updated_at": last_updated_at,
+            "is_stale": is_stale,
+            "passenger_count": pax,
+            "capacity_total": capacity,
+            "crowd_status": crowd_status,
+            "crowdedness_level": crowdedness_level,
+            "crowdedness_label": crowdedness_label,
+        }
+
+    @staticmethod
+    def _build_route_payload_parts(ordered_stops, fare_rule_obj):
+        fare_entries, base_fare, per_km_rate, discount_pct = _compute_fare_matrix(ordered_stops, fare_rule_obj)
+        route_stops_payload = [
+            {
+                "stop_id": rs.stop.stop_id,
+                "stop_name": rs.stop.stop_name,
+                "name": rs.stop.stop_name,
+                "code": rs.stop.stop_id,
+                "latitude": rs.stop.gps_location.y if rs.stop.gps_location else None,
+                "longitude": rs.stop.gps_location.x if rs.stop.gps_location else None,
+                "sequence": rs.sequence,
+                "distance_km": rs.distance_km,
+            }
+            for rs in ordered_stops
+        ]
+        fares_payload = [
+            {
+                "from_stop_id": e["from_stop_id"],
+                "to_stop_id": e["to_stop_id"],
+                "fare": e["fare"],
+            }
+            for e in fare_entries
+        ]
+        concessions_payload = {
+            "mahila_sanman_discount_pct": 50,
+            "senior_citizen_75_plus_free": True,
+            "child_discount_pct": 50,
+            "midday_discount_pct": discount_pct,
+            "notes": "Mahila Sanman Yojana 50% off; Senior Citizens (75+) free; Children (5-12) 50% off.",
+        }
+        return route_stops_payload, fares_payload, concessions_payload, base_fare, per_km_rate, discount_pct
+
+    @staticmethod
+    def _route_matches_stops(ordered_stops, origin_id, destination_id):
+        positions = {rs.stop.stop_id: rs.sequence for rs in ordered_stops}
+        if origin_id and destination_id:
+            return (
+                origin_id in positions
+                and destination_id in positions
+                and positions[destination_id] > positions[origin_id]
+            )
+        if origin_id:
+            return origin_id in positions
+        if destination_id:
+            return destination_id in positions
+        return True
+
+    @classmethod
+    def list_routes(cls, filters):
+        query = (filters.get("q") or "").casefold()
+        origin_id = filters.get("origin_stop_id")
+        destination_id = filters.get("destination_stop_id")
+
+        active_shifts_by_route = {}
+        for s in Shift.objects.filter(status='Active').select_related('bus', 'route'):
+            active_shifts_by_route.setdefault(s.route_id, []).append(s)
+
+        results = []
+        for route in Route.objects.prefetch_related('route_stops__stop', 'fare_rules').all().order_by('route_id'):
+            if query and query not in route.route_id.casefold() and query not in route.route_name.casefold():
+                continue
+            ordered_stops = sorted(route.route_stops.all(), key=lambda rs: rs.sequence)
+            if not cls._route_matches_stops(ordered_stops, origin_id, destination_id):
+                continue
+
+            route_shifts = active_shifts_by_route.get(route.route_id, [])
+            if destination_id and route_shifts:
+                positions = {rs.stop.stop_id: rs.sequence for rs in ordered_stops}
+                dest_seq = positions.get(destination_id)
+                active_bus_count = 0
+                for shift in route_shifts:
+                    state = cls._shift_live_state(shift, ordered_stops)
+                    if not state:
+                        continue
+                    cur_rs = state["current_rs"]
+                    if cur_rs and dest_seq is not None and cur_rs.sequence <= dest_seq:
+                        active_bus_count += 1
+            else:
+                active_bus_count = len(route_shifts)
+
+            fare_rules = list(route.fare_rules.all())
+            fare_rule_obj = fare_rules[0] if fare_rules else None
+            route_stops_payload, fares_payload, concessions_payload, _, _, _ = cls._build_route_payload_parts(
+                ordered_stops, fare_rule_obj
+            )
+
+            results.append({
+                "route_id": route.route_id,
+                "route_name": route.route_name,
+                "origin_stop_id": ordered_stops[0].stop.stop_id if ordered_stops else None,
+                "destination_stop_id": ordered_stops[-1].stop.stop_id if ordered_stops else None,
+                "stop_count": len(ordered_stops),
+                "active_bus_count": active_bus_count,
+                "stops": route_stops_payload,
+                "fares": fares_payload,
+                "concessions": concessions_payload,
+            })
+        return {"data_source": "live", "routes": results}
+
+    @classmethod
+    def get_route_detail(cls, route_id):
+        route = Route.objects.filter(route_id=route_id).first()
+        if route is None:
+            return None
+
+        ordered_stops = cls._ordered_route_stops(route)
+        fare_rule_obj = FareRule.objects.filter(route=route).first()
+        route_stops_payload, fares_payload, concessions_payload, base_fare, per_km_rate, discount_pct = (
+            cls._build_route_payload_parts(ordered_stops, fare_rule_obj)
+        )
+        fare_rule_payload = (
+            {
+                "base_fare": base_fare,
+                "per_km_rate": per_km_rate,
+                "discount_percentage": Decimal(str(discount_pct)).quantize(Decimal('0.01')),
+            }
+            if fare_rule_obj else None
+        )
+        return {
+            "data_source": "live",
+            "route_id": route.route_id,
+            "route_name": route.route_name,
+            "route_stops": route_stops_payload,
+            "fare_rule": fare_rule_payload,
+            "fares": fares_payload,
+            "concessions": concessions_payload,
+        }
+
+    @staticmethod
+    def list_stops(query=None):
+        """Reuses AdminRouteManagementService.list_stops() with optional search filter."""
+        stops = [
+            {
+                **s,
+                "name": s["stop_name"],
+                "code": s["stop_id"],
+            }
+            for s in AdminRouteManagementService.list_stops()
+        ]
+        normalized_query = (query or "").casefold()
+        if normalized_query:
+            stops = [s for s in stops if normalized_query in s["stop_name"].casefold()]
+        return {"data_source": "live", "stops": stops}
+
+    @classmethod
+    def list_live_buses(cls, route_id=None, destination_stop_id=None):
+        shifts_qs = Shift.objects.filter(status='Active').select_related('bus', 'route')
+        if route_id:
+            shifts_qs = shifts_qs.filter(route_id=route_id)
+
+        buses = []
+        route_stops_cache = {}
+        for shift in shifts_qs:
+            if shift.route_id not in route_stops_cache:
+                route_stops_cache[shift.route_id] = cls._ordered_route_stops(shift.route)
+            ordered_stops = route_stops_cache[shift.route_id]
+            state = cls._shift_live_state(shift, ordered_stops)
+            if not state:
+                continue
+            current_rs = state["current_rs"]
+            next_rs = state["next_rs"]
+
+            if destination_stop_id:
+                positions = {rs.stop.stop_id: rs.sequence for rs in ordered_stops}
+                dest_seq = positions.get(destination_stop_id)
+                if dest_seq is None or current_rs is None or current_rs.sequence > dest_seq:
+                    continue
+
+            buses.append({
+                "bus_id": shift.bus.bus_id,
+                "bus_registration": shift.bus.registration_number,
+                "route_id": shift.route.route_id,
+                "current_stop_id": current_rs.stop.stop_id if current_rs else None,
+                "current_stop_name": current_rs.stop.stop_name if current_rs else "In Transit",
+                "next_stop_id": next_rs.stop.stop_id if next_rs else None,
+                "next_stop_name": next_rs.stop.stop_name if next_rs else "Route End",
+                "eta_minutes": state["eta_minutes"],
+                "latitude": state["bus_point"].y,
+                "longitude": state["bus_point"].x,
+                "speed_kmh": state["speed_kmh"],
+                "last_updated_at": state["last_updated_at"],
+                "is_stale": state["is_stale"],
+                "data_source": "live",
+                "passenger_count": state["passenger_count"],
+                "capacity_total": state["capacity_total"],
+                "crowd_status": state["crowd_status"],
+                "crowdedness_level": state["crowdedness_level"],
+                "crowdedness_label": state["crowdedness_label"],
+            })
+        return {"data_source": "live", "buses": buses}
+
+    @classmethod
+    def get_bus_eta(cls, bus_id, stop_id=None):
+        shift = Shift.objects.filter(bus__bus_id=bus_id, status='Active').select_related('bus', 'route').first()
+        if shift is None:
+            return {"error": "No active bus found."}, 404
+
+        if stop_id is not None:
+            stop_on_route = RouteStop.objects.filter(route=shift.route, stop__stop_id=stop_id).select_related('stop').first()
+            if stop_on_route is None:
+                return {"error": "Stop is not on the bus's active route."}, 404
+
+        eta_info = ETAService.compute_bus_eta(
+            shift,
+            target_stop_id=stop_id,
+            allow_live_refresh=True,
+            max_live_fetches=2,
+        )
+        if not eta_info:
+            return {"error": "Bus location is not available yet."}, 404
+
+        return {
+            "bus_id": eta_info["bus_id"],
+            "stop_id": eta_info["stop_id"],
+            "distance_km": eta_info["distance_km"],
+            "eta_minutes": eta_info["eta_minutes"],
+            "speed_kmh": eta_info["speed_kmh"],
+            "last_updated_at": eta_info["last_updated_at"],
+            "is_stale": eta_info["is_stale"],
+            "data_source": eta_info["data_source"],
+            "passed": eta_info["passed"],
+            "eta_source": eta_info["eta_source"],
+            "traffic_updated_at": eta_info["traffic_updated_at"],
+            "dwell_seconds_per_stop": eta_info["dwell_seconds_per_stop"],
+            "congestion_ratio": eta_info["congestion_ratio"],
+            "congestion_scope": eta_info["congestion_scope"],
+            "traffic_basis": eta_info["traffic_basis"],
+            "attribution": eta_info["attribution"],
+            "upcoming_stops": eta_info["upcoming_stops"],
+        }, 200
 

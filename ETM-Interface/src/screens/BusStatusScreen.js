@@ -1,7 +1,7 @@
 // File: src/screens/BusStatusScreen.js
 // Purpose: Unified Trip & GPS Status screen merging route progress, ETA, and live GPS reporting.
 import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 
@@ -14,6 +14,9 @@ import { updateBusAssignment } from "../store/slices/conductorSlice";
 import { sendHeartbeat } from "../services/api";
 
 export const BusStatusScreen = () => {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const theme = colors[scheme];
+
   const dispatch = useAppDispatch();
   const status = useAppSelector((state) => state.bus.status);
   const loading = useAppSelector((state) => state.bus.loading);
@@ -35,7 +38,10 @@ export const BusStatusScreen = () => {
           const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
           lat = loc.coords.latitude;
           lng = loc.coords.longitude;
-          spd = loc.coords.speed || 38.5;
+          spd =
+            loc.coords.speed != null && loc.coords.speed >= 0
+              ? Math.round(loc.coords.speed * 3.6)
+              : 38.5;
         }
       } catch (e) {}
 
@@ -81,10 +87,7 @@ export const BusStatusScreen = () => {
     <Screen showBack backTitle="Dashboard">
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Trip & GPS Status</Text>
-          <Text style={styles.subtitle}>
-            Live route movement, ETA calculations, and GPS heartbeat
-          </Text>
+          <Text style={[styles.title, { color: theme.text }]}>Trip & GPS Status</Text>
         </View>
         <StatusBadge
           label={status?.condition ?? "Moving"}
@@ -112,7 +115,7 @@ export const BusStatusScreen = () => {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <MaterialCommunityIcons name="speedometer" size={16} color="#7dd3fc" />
             <Text style={styles.bannerMeta}>
-              Speed: {status?.speed != null ? `${Math.round(status.speed > 10 ? status.speed : status.speed * 3.6)} km/h` : "38 km/h"}
+              Speed: {status?.speed != null ? `${Math.round(status.speed)} km/h` : "38 km/h"}
             </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -123,24 +126,29 @@ export const BusStatusScreen = () => {
       </View>
 
       {/* Route Stop Progress Spine */}
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle}>Route Station Timeline</Text>
-          <Text style={styles.cardSub}>{route?.route_name || "Operational Route"}</Text>
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.cardHeader, { borderBottomColor: theme.border }]}>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Route Station Timeline</Text>
+          <Text style={[styles.cardSub, { color: theme.textMuted }]}>{route?.route_name || "Operational Route"}</Text>
         </View>
 
         <View style={styles.timelineContainer}>
-          {stops.map((stop, index) => {
-            const isPassed = index === 0;
-            const isCurrent = (stop.name === currentStopName) || (index === 0 && !status);
-            const isUpcoming = index > 0 && !isCurrent;
+          {(() => {
+            const currentIdx = Math.max(
+              0,
+              stops.findIndex((s) => s.name === currentStopName)
+            );
+            return stops.map((stop, index) => {
+              const isCurrent = index === currentIdx;
+              const isPassed = index < currentIdx;
 
-            return (
+              return (
               <View key={stop.stop_id || stop.id || index} style={styles.stopRow}>
                 <View style={styles.spineCol}>
                   <View
                     style={[
                       styles.stopNode,
+                      { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
                       isCurrent && styles.stopNodeCurrent,
                       isPassed && styles.stopNodePassed,
                     ]}
@@ -157,6 +165,7 @@ export const BusStatusScreen = () => {
                     <View
                       style={[
                         styles.spineLine,
+                        { backgroundColor: theme.border },
                         isPassed && styles.spineLinePassed,
                       ]}
                     />
@@ -168,12 +177,13 @@ export const BusStatusScreen = () => {
                     <Text
                       style={[
                         styles.stopName,
+                        { color: theme.text },
                         isCurrent && styles.stopNameCurrent,
                       ]}
                     >
                       {stop.name}
                     </Text>
-                    <Text style={styles.stopDetail}>
+                    <Text style={[styles.stopDetail, { color: theme.textMuted }]}>
                       {isCurrent
                         ? "Currently here • Bus boarding"
                         : isPassed
@@ -190,7 +200,8 @@ export const BusStatusScreen = () => {
                 </View>
               </View>
             );
-          })}
+            });
+          })()}
         </View>
       </View>
 

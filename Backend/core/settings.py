@@ -1,11 +1,13 @@
 import os
+from datetime import timedelta
 from pathlib import Path
+import dj_database_url
 from dotenv import load_dotenv
 
-# Load environment variables from .env file (safe to call even if file doesn't exist)
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load environment variables from Backend/.env regardless of working directory
+load_dotenv(BASE_DIR / '.env')
 
 # ============================================================
 # SECURITY — All secrets loaded from environment variables
@@ -17,10 +19,37 @@ SECRET_KEY = os.environ.get(
 
 # Development: True | Production: False
 # Set DEBUG=False in your .env file for production.
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = ['*']
-CORS_ALLOW_ALL_ORIGINS = True
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '*').split(',') if h.strip()]
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+if DEBUG and not CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS = [
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:8081',
+        'http://127.0.0.1:8081',
+    ]
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()
+] or [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:8081',
+    'http://127.0.0.1:8081',
+]
+CORS_ALLOW_ALL_ORIGINS = os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'True').lower() == 'true'
+CORS_ALLOW_CREDENTIALS = True
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SAMESITE = 'Lax' if DEBUG else 'None'
+CSRF_COOKIE_SAMESITE = 'Lax' if DEBUG else 'None'
 
 # ============================================================
 # INSTALLED APPS
@@ -44,6 +73,7 @@ INSTALLED_APPS = [
 # ============================================================
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -76,16 +106,26 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # ============================================================
 # DATABASE — All credentials from .env
 # ============================================================
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': os.environ.get('DB_NAME', 'trixul_db'),
-        'USER': os.environ.get('DB_USER', 'trixul_admin'),
-        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-        'HOST': os.environ.get('DB_HOST', 'localhost'),
-        'PORT': os.environ.get('DB_PORT', '5432'),
+if os.environ.get('DATABASE_URL'):
+    DATABASES = {
+        'default': dj_database_url.config(
+            default=os.environ['DATABASE_URL'],
+            engine='django.contrib.gis.db.backends.postgis',
+            conn_max_age=0,
+            ssl_require=True,
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.contrib.gis.db.backends.postgis',
+            'NAME': os.environ.get('DB_NAME', 'trixul_db'),
+            'USER': os.environ.get('DB_USER', 'trixul_admin'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+            'HOST': os.environ.get('DB_HOST', 'localhost'),
+            'PORT': os.environ.get('DB_PORT', '5432'),
+        }
+    }
 
 # ============================================================
 # CACHE — Redis in production, local memory as dev fallback
@@ -120,6 +160,15 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # ============================================================
@@ -129,10 +178,37 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'core.authentication.EmployeeJWTAuthentication',
     ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        'admin_login': os.environ.get('ADMIN_LOGIN_THROTTLE_RATE', '10/min'),
+    },
 }
 
 SIMPLE_JWT = {
+    # 12-hour operational shift token duration
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=12),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ROTATE_REFRESH_TOKENS': True,
     # Use emp_id as the token identity field
     'USER_ID_FIELD': 'emp_id',
     'USER_ID_CLAIM': 'emp_id',
 }
+
+# ============================================================
+# STAGE 5.1 — Unified ETA & Segment-Cached Mappls World Adapter
+# ============================================================
+MAPPLS_WORLD_API_KEY = os.environ.get('MAPPLS_WORLD_API_KEY', '')
+MAPPLS_WORLD_BASE_URL = os.environ.get('MAPPLS_WORLD_BASE_URL', 'https://api.mappls.world/v1')
+MAPPLS_ETA_ENABLED = os.environ.get('MAPPLS_ETA_ENABLED', 'False').lower() == 'true'
+MAPPLS_WORLD_PROFILE = os.environ.get('MAPPLS_WORLD_PROFILE', 'car')
+MAPPLS_SEGMENT_CACHE_TTL_SECONDS = int(os.environ.get('MAPPLS_SEGMENT_CACHE_TTL_SECONDS', '900'))
+MAPPLS_MAX_STALE_SECONDS = int(os.environ.get('MAPPLS_MAX_STALE_SECONDS', '21600'))
+MAPPLS_DAILY_BUDGET = int(os.environ.get('MAPPLS_DAILY_BUDGET', '1000'))
+# X-RateLimit-Remaining tracks the 60 req/min window (verified live: 59 after 1 call); guard against 429 bursts.
+MAPPLS_MIN_REMAINING_QUOTA = int(os.environ.get('MAPPLS_MIN_REMAINING_QUOTA', '5'))
+MAPPLS_TIMEOUT_SECONDS = float(os.environ.get('MAPPLS_TIMEOUT_SECONDS', '2.5'))
+ETA_BUS_SPEED_FACTOR = float(os.environ.get('ETA_BUS_SPEED_FACTOR', '1.15'))
+ETA_BASE_DWELL_SECONDS = int(os.environ.get('ETA_BASE_DWELL_SECONDS', '60'))
+ETA_FALLBACK_SPEED_KMH = float(os.environ.get('ETA_FALLBACK_SPEED_KMH', '35.0'))

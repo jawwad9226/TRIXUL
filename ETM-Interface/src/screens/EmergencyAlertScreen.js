@@ -1,12 +1,12 @@
 import React, { useState, useRef } from "react";
-import { Alert, StyleSheet, Text, TextInput, View, Animated, PanResponder } from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View, Animated, PanResponder, useColorScheme, Platform } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import * as Location from "expo-location";
 
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
+import { SelectField } from "../components/SelectField";
 import { StatusBadge } from "../components/StatusBadge";
 import { colors, radii, spacing } from "../constants/theme";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
@@ -52,7 +52,10 @@ function SlideToSOS({ onConfirm, disabled }) {
       style={styles.slideTrack}
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
     >
-      <Text style={styles.slideTrackText}>Slide to Dispatch SOS ➔</Text>
+      <View style={styles.slideTrackLabelRow}>
+        <Text style={styles.slideTrackText}>Slide to Dispatch SOS</Text>
+        <MaterialCommunityIcons name="chevron-double-right" size={16} color="#fecaca" />
+      </View>
       <Animated.View
         style={[
           styles.slideThumb,
@@ -69,6 +72,9 @@ function SlideToSOS({ onConfirm, disabled }) {
 
 
 export const EmergencyAlertScreen = () => {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const theme = colors[scheme];
+
   const dispatch = useAppDispatch();
   const conductorProfile = useAppSelector((state) => state.conductor.profile);
   const submitting = useAppSelector((state) => state.alerts.submitting);
@@ -129,7 +135,7 @@ export const EmergencyAlertScreen = () => {
           longitude: gpsLocation.longitude,
         });
         Alert.alert(
-          "🚨 Emergency Broadcasted",
+          "Emergency Broadcasted",
           "Alert dispatched live to Admin Command Center & Depot."
         );
       } catch (backendError) {
@@ -167,52 +173,44 @@ export const EmergencyAlertScreen = () => {
   return (
     <Screen showBack backTitle="Dashboard">
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Emergency Alert</Text>
-          <Text style={styles.subtitle}>
-            Submit accident, breakdown, blockage or custom support requests in
-            real time.
-          </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: theme.text }]}>Emergency Alert</Text>
         </View>
         <StatusBadge label="REAL-TIME" tone="danger" />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Alert Type</Text>
-        <View style={styles.selectBox}>
-          <Picker
-            selectedValue={alertType}
-            onValueChange={(value) => setAlertType(String(value))}
-          >
-            {[
-              "Accident",
-              "Breakdown",
-              "Road Blockage",
-              "Emergency Support",
-              "Custom",
-            ].map((type) => (
-              <Picker.Item key={type} label={type} value={type} />
-            ))}
-          </Picker>
-        </View>
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
+        <Text style={[styles.label, { color: theme.text }]}>Alert Type</Text>
+        <SelectField
+          title="Alert Type"
+          value={alertType}
+          options={[
+            "Accident",
+            "Breakdown",
+            "Road Blockage",
+            "Emergency Support",
+            "Custom",
+          ].map((type) => ({ label: type, value: type }))}
+          onValueChange={(value) => setAlertType(String(value))}
+        />
 
-        <Text style={styles.label}>Message</Text>
+        <Text style={[styles.label, { color: theme.text }]}>Message</Text>
         <TextInput
           value={message}
           onChangeText={setMessage}
           placeholder="Describe the emergency or request"
-          placeholderTextColor={colors.light.textMuted}
+          placeholderTextColor={theme.textMuted}
           multiline
-          style={styles.input}
+          style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
         />
 
-        <View style={styles.infoCard}>
+        <View style={[styles.infoCard, { backgroundColor: scheme === "dark" ? "#10233b" : "#eef4ff" }]}>
           <MaterialCommunityIcons
             name="map-marker-radius"
             size={20}
-            color={colors.light.primary}
+            color={theme.primary}
           />
-          <Text style={styles.infoText}>
+          <Text style={[styles.infoText, { color: theme.text }]}>
             Conductor: {conductorProfile.conductorName ?? "—"}
             {conductorProfile.busId ? ` • Bus ${conductorProfile.busId}` : ""}
           </Text>
@@ -222,8 +220,8 @@ export const EmergencyAlertScreen = () => {
         {alertType === "Accident" || alertType === "Emergency Support" ? (
           <View style={{ marginTop: spacing.sm }}>
             <SlideToSOS onConfirm={submit} disabled={isSending || !message.trim()} />
-            <Text style={styles.sliderHelperText}>
-              Rugged Anti-Bumping Protection: Drag thumb completely to right to broadcast emergency.
+            <Text style={[styles.sliderHelperText, { color: theme.textMuted }]}>
+              Drag thumb right to send SOS
             </Text>
           </View>
         ) : (
@@ -243,26 +241,20 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: spacing.lg,
+    alignItems: "center",
+    marginBottom: spacing.md,
   },
-  title: { color: colors.light.text, fontSize: 24, fontWeight: "900" },
-  subtitle: { color: colors.light.textMuted, marginTop: 6, maxWidth: 700 },
+  title: { color: colors.light.text, fontSize: 22, fontWeight: "900" },
   card: {
     backgroundColor: colors.light.surface,
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
   },
   label: {
     color: colors.light.text,
     fontWeight: "700",
     marginBottom: 8,
     marginTop: spacing.md,
-  },
-  selectBox: {
-    backgroundColor: colors.light.surfaceAlt,
-    borderRadius: radii.md,
-    overflow: "hidden",
   },
   input: {
     minHeight: 120,
@@ -293,6 +285,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
   },
+  slideTrackLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
   slideTrackText: {
     color: "#fecaca",
     fontSize: 13,
@@ -309,11 +307,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#ef4444",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    elevation: 5,
+    ...Platform.select({
+      web: { boxShadow: "0 2px 8px rgba(0, 0, 0, 0.35)" },
+      default: { shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 5 },
+    }),
   },
   sliderHelperText: {
     color: colors.light.textMuted,

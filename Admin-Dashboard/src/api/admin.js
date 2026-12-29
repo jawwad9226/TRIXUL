@@ -5,6 +5,9 @@
  */
 import client from './client'
 
+// ── Admin Auth ───────────────────────────────────────────────────────────────
+export const adminLogin = (payload) => client.post('/api/v1/admin/auth/login/', payload)
+
 // ── Fleet Telemetry ──────────────────────────────────────────────────────────
 export const fetchFleet = () => client.get('/api/v1/admin/fleet/')
 
@@ -32,11 +35,17 @@ export const fetchIncidents = () => client.get('/api/v1/admin/incidents/')
 export const acknowledgeIncident = (incidentId) =>
   client.patch(`/api/v1/admin/incidents/${incidentId}/acknowledge/`)
 
+export const resolveIncident = (incidentId) =>
+  client.patch(`/api/v1/admin/incidents/${incidentId}/resolve/`)
+
 // ── Route & Stop Master Data Management ──────────────────────────────────────
 export const fetchRoutes = () => client.get('/api/v1/admin/routes/')
 export const createRoute = (payload) => client.post('/api/v1/admin/routes/create/', payload)
+export const updateRoute = (routeId, payload) => client.put(`/api/v1/admin/routes/${routeId}/`, payload)
+export const deleteRoute = (routeId) => client.delete(`/api/v1/admin/routes/${routeId}/`)
 export const fetchStops = () => client.get('/api/v1/admin/stops/')
 export const createStop = (payload) => client.post('/api/v1/admin/stops/', payload)
+export const updateStop = (stopId, payload) => client.put(`/api/v1/admin/stops/${stopId}/`, payload)
 
 // ── Dynamic Fare Controls (Stage 3) ──────────────────────────────────────────
 export const fetchFareControls = () => client.get('/api/v1/admin/fare-controls/')

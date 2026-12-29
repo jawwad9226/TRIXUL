@@ -1,0 +1,10 @@
+timestamp_ist,run_label,route,google_min,tomtom_min,tomtom_note,ola_min,ola_note,mappls_min,mappls_note
+2026-12-09 15:01 IST,afternoon,Buldhana -> Malkapur,64.0,71.2,"free=71.2m, delay=+0.0m",,ERR:HTTP Error 401: Unauthorized,62.8,route_eta
+2026-12-09 15:01 IST,afternoon,Akola -> Bhusawal,152.0,220.5,"free=220.5m, delay=+0.0m",,ERR:HTTP Error 401: Unauthorized,175.5,route_eta
+2026-12-09 15:01 IST,afternoon,Akola -> Shegaon,53.0,69.0,"free=69.0m, delay=+0.0m",,ERR:HTTP Error 401: Unauthorized,52.5,route_eta
+2026-12-09 15:13 IST,afternoon,Buldhana -> Malkapur,64.0,71.2,"free=71.2m, delay=+0.0m",37.2,live,61.7,route_eta
+2026-12-09 15:13 IST,afternoon,Akola -> Bhusawal,152.0,220.6,"free=220.6m, delay=+0.0m",139.6,live,178.8,route_eta
+2026-12-09 15:13 IST,afternoon,Akola -> Shegaon,53.0,69.0,"free=69.0m, delay=+0.0m",48.7,live,52.7,route_eta
+2026-12-09 15:33 IST,afternoon,Buldhana -> Malkapur,64.0,71.5,"free=71.5m, delay=+0.0m",37.2,live,61.2,route_eta
+2026-12-09 15:33 IST,afternoon,Akola -> Bhusawal,188.0,220.7,"free=220.7m, delay=+0.0m",139.6,live,179.6,route_eta
+2026-12-09 15:33 IST,afternoon,Akola -> Shegaon,53.0,69.0,"free=69.0m, delay=+0.0m",48.7,live,54.8,route_eta

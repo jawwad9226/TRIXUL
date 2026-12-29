@@ -9,13 +9,14 @@ import {
   StyleSheet,
   Text,
   View,
+  useColorScheme,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
+import { SelectField } from "../components/SelectField";
 import { StatusBadge } from "../components/StatusBadge";
 import { colors, radii, spacing } from "../constants/theme";
 import { storage } from "../services/storage";
@@ -32,8 +33,12 @@ import {
 import { issueTicket } from "../services/api";
 import { calculateFare, totalPassengers } from "../utils/fare";
 import { currency, timeLabel } from "../utils/format";
+import { PrintedTicketModal } from "../components/PrintedTicketModal";
 
 export const TicketBookingScreen = () => {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const isDark = scheme === "dark";
+  const theme = colors[scheme];
   const dispatch = useAppDispatch();
   const route = useAppSelector((state) => state.route.route);
   const stops = route?.stops ?? [];
@@ -44,6 +49,7 @@ export const TicketBookingScreen = () => {
   const bookingError = useAppSelector((state) => state.ticket.bookingError);
   const profile = useAppSelector((state) => state.conductor.profile);
   const [isIssuing, setIsIssuing] = useState(false);
+  const [printedTicketSlip, setPrintedTicketSlip] = useState(null);
 
   // Active Yojana concessions (admin-managed configuration)
   const activeYojnas = route?.activeYojnas ?? {
@@ -58,12 +64,26 @@ export const TicketBookingScreen = () => {
       .then((history) => dispatch(hydrateHistory(history)))
       .catch(() => null);
 
-    // Default boarding stop to first or second stop if not set
-    if (!draft.boardingStop && stops.length > 0) {
-      dispatch(updateDraft({ boardingStop: stops[0].stop_id || stops[0].id }));
-    }
-    if (!draft.destinationStop && stops.length > 1) {
-      dispatch(updateDraft({ destinationStop: stops[stops.length - 1].stop_id || stops[stops.length - 1].id }));
+    // Default boarding/destination stops when empty or when switching routes
+    if (stops.length > 0) {
+      const hasValidBoarding = stops.some(
+        (s) => (s.stop_id || s.id) === draft.boardingStop
+      );
+      if (!hasValidBoarding) {
+        dispatch(updateDraft({ boardingStop: stops[0].stop_id || stops[0].id }));
+      }
+      if (stops.length > 1) {
+        const hasValidDest = stops.some(
+          (s) => (s.stop_id || s.id) === draft.destinationStop
+        );
+        if (!draft.destinationStop && !hasValidDest) {
+          dispatch(
+            updateDraft({
+              destinationStop: stops[stops.length - 1].stop_id || stops[stops.length - 1].id,
+            })
+          );
+        }
+      }
     }
   }, [dispatch, stops]);
 
@@ -89,6 +109,40 @@ export const TicketBookingScreen = () => {
   const prevStop = currentStopIndex > 0 ? stops[currentStopIndex - 1] : null;
   const currentStop = stops[currentStopIndex] || stops[0];
   const nextStop = currentStopIndex < stops.length - 1 ? stops[currentStopIndex + 1] : null;
+
+  const quickStops = [
+    prevStop && { key: "prev", stop: prevStop, icon: "chevron-double-left", tag: "Prev" },
+    { key: "curr", stop: currentStop, icon: "crosshairs-gps", tag: "GPS" },
+    nextStop && { key: "next", stop: nextStop, icon: "chevron-double-right", tag: "Next" },
+  ].filter(Boolean);
+
+  const passengerCounters = [
+    { key: "adultMale", label: "Adult Male", visible: true },
+    {
+      key: "women",
+      label: "Women",
+      badge: "50% Off",
+      badgeBg: isDark ? "#143a29" : "#dcfce7",
+      badgeColor: isDark ? "#4ade80" : "#15803d",
+      visible: activeYojnas.mahilaSanman,
+    },
+    {
+      key: "seniors",
+      label: "Seniors",
+      badge: "75+ Free",
+      badgeBg: isDark ? "#0f2c4c" : "#e0f2fe",
+      badgeColor: isDark ? "#7dd3fc" : "#0369a1",
+      visible: activeYojnas.seniorCitizen,
+    },
+    {
+      key: "children",
+      label: "Children",
+      badge: "Half Fare",
+      badgeBg: isDark ? "#3d2b0e" : "#fef3c7",
+      badgeColor: isDark ? "#fbbf24" : "#b45309",
+      visible: activeYojnas.childConcession,
+    },
+  ].filter((item) => item.visible);
 
   const fare = calculateFare(
     route,
@@ -152,12 +206,25 @@ export const TicketBookingScreen = () => {
       }
 
       await dispatch(submitBooking({ ticket_id: ticketId })).unwrap();
-      Alert.alert(
-        isOfflineSaved ? "Ticket Issued (Offline Queue)" : "Ticket Printed & Saved",
-        isOfflineSaved
-          ? `Ticket #${ticketId} saved to terminal storage. Will batch sync to Central Server on reconnection.`
-          : `Ticket #${ticketId} issued successfully for ${currency(fare.finalAmount)}.`
-      );
+      
+      const boardingStopObj = stops.find((s) => (s.stop_id || s.id) === draft.boardingStop);
+      const destStopObj = stops.find((s) => (s.stop_id || s.id) === draft.destinationStop);
+
+      setPrintedTicketSlip({
+        ticket_id: ticketId,
+        source_stop: boardingStopObj?.name || draft.boardingStop,
+        dest_stop: destStopObj?.name || draft.destinationStop,
+        passenger_count: total,
+        passengerCounts: draft.passengerCounts,
+        total_fare: fare.finalAmount,
+        payment_method: draft.paymentMode,
+        timestamp: payload.timestamp,
+        busNumber: profile?.busNumber || "MH-30-AB-1234",
+        shift_id: profile?.shiftId || "shift-001",
+        conductorName: profile?.conductorName || "Active Conductor",
+        conductorId: profile?.conductorId || "cond-1001",
+        routeName: route?.route_name || "MSRTC State Highway Route",
+      });
     } catch (error) {
       Alert.alert(
         "Booking failed",
@@ -178,12 +245,7 @@ export const TicketBookingScreen = () => {
     <Screen showBack backTitle="Dashboard">
       {/* Screen Title */}
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Ticket Booking</Text>
-          <Text style={styles.subtitle}>
-            One-handed rapid fare issuance with auto-concession rules
-          </Text>
-        </View>
+        <Text style={[styles.title, { color: theme.text }]}>Ticket Booking</Text>
         <StatusBadge
           label={draft.paymentMode.toUpperCase()}
           tone={draft.paymentMode === "cash" ? "info" : "success"}
@@ -191,275 +253,176 @@ export const TicketBookingScreen = () => {
       </View>
 
       {/* Origin Stop Section with Smart Chips */}
-      <View style={styles.panel}>
-        <Text style={styles.sectionTitle}>1. Boarding From</Text>
-        <Text style={styles.helperText}>
-          Quick-select from recent stops or tap the dropdown below:
-        </Text>
+      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>1. Boarding From</Text>
 
         {/* Quick Chips Row */}
         <View style={styles.chipRow}>
-          {prevStop && (
-            <Pressable
-              onPress={() =>
-                dispatch(updateDraft({ boardingStop: prevStop.stop_id || prevStop.id }))
-              }
-              style={[
-                styles.quickChip,
-                draft.boardingStop === (prevStop.stop_id || prevStop.id) &&
-                  styles.quickChipActive,
-              ]}
-            >
-              <Text style={styles.quickChipIcon}>⏪</Text>
-              <Text
+          {quickStops.map(({ key, stop, icon, tag }) => {
+            const stopId = stop.stop_id || stop.id;
+            const isActive = draft.boardingStop === stopId;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => dispatch(updateDraft({ boardingStop: stopId }))}
                 style={[
-                  styles.quickChipText,
-                  draft.boardingStop === (prevStop.stop_id || prevStop.id) &&
-                    styles.quickChipTextActive,
+                  styles.quickChip,
+                  { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+                  isActive && {
+                    backgroundColor: isDark ? "#183255" : colors.light.primarySoft,
+                    borderColor: theme.primary,
+                  },
                 ]}
-                numberOfLines={1}
               >
-                {prevStop.name} (Prev)
-              </Text>
-            </Pressable>
-          )}
-
-          <Pressable
-            onPress={() =>
-              dispatch(updateDraft({ boardingStop: currentStop.stop_id || currentStop.id }))
-            }
-            style={[
-              styles.quickChip,
-              draft.boardingStop === (currentStop.stop_id || currentStop.id) &&
-                styles.quickChipActive,
-            ]}
-          >
-            <Text style={styles.quickChipIcon}>📍</Text>
-            <Text
-              style={[
-                styles.quickChipText,
-                draft.boardingStop === (currentStop.stop_id || currentStop.id) &&
-                  styles.quickChipTextActive,
-              ]}
-              numberOfLines={1}
-            >
-              {currentStop.name} (GPS)
-            </Text>
-          </Pressable>
-
-          {nextStop && (
-            <Pressable
-              onPress={() =>
-                dispatch(updateDraft({ boardingStop: nextStop.stop_id || nextStop.id }))
-              }
-              style={[
-                styles.quickChip,
-                draft.boardingStop === (nextStop.stop_id || nextStop.id) &&
-                  styles.quickChipActive,
-              ]}
-            >
-              <Text style={styles.quickChipIcon}>⏩</Text>
-              <Text
-                style={[
-                  styles.quickChipText,
-                  draft.boardingStop === (nextStop.stop_id || nextStop.id) &&
-                    styles.quickChipTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                {nextStop.name} (Next)
-              </Text>
-            </Pressable>
-          )}
+                <MaterialCommunityIcons
+                  name={icon}
+                  size={15}
+                  color={isActive ? theme.primary : theme.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.quickChipText,
+                    { color: theme.text },
+                    isActive && { color: theme.primary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {stop.name} ({tag})
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         {/* Full Dropdown for Boarding */}
-        <View style={styles.selectBox}>
-          <Picker
-            selectedValue={draft.boardingStop}
-            onValueChange={(value) => dispatch(updateDraft({ boardingStop: value }))}
-            style={styles.picker}
-          >
-            {stops.map((stop, idx) => (
-              <Picker.Item
-                key={stop.id || stop.stop_id || idx}
-                label={`Stop #${idx + 1}: ${stop.name}`}
-                value={stop.stop_id || stop.id}
-              />
-            ))}
-          </Picker>
-        </View>
+        <SelectField
+          title="Boarding From"
+          value={draft.boardingStop}
+          placeholder="Select boarding stop..."
+          options={stops.map((stop, idx) => ({
+            label: `Stop #${idx + 1}: ${stop.name}`,
+            value: stop.stop_id || stop.id,
+          }))}
+          onValueChange={(value) => dispatch(updateDraft({ boardingStop: value }))}
+        />
       </View>
 
       {/* Destination Stop Section */}
-      <View style={styles.panel}>
-        <Text style={styles.sectionTitle}>2. Destination To</Text>
-        <View style={styles.selectBox}>
-          <Picker
-            selectedValue={draft.destinationStop}
-            onValueChange={(value) => dispatch(updateDraft({ destinationStop: value }))}
-            style={styles.picker}
-          >
-            <Picker.Item label="Select destination stop..." value="" />
-            {stops.map((stop, idx) => (
-              <Picker.Item
-                key={stop.id || stop.stop_id || idx}
-                label={`Stop #${idx + 1}: ${stop.name}`}
-                value={stop.stop_id || stop.id}
-              />
-            ))}
-          </Picker>
-        </View>
+      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>2. Destination To</Text>
+        <SelectField
+          title="Destination To"
+          value={draft.destinationStop}
+          placeholder="Select destination stop..."
+          options={stops.map((stop, idx) => ({
+            label: `Stop #${idx + 1}: ${stop.name}`,
+            value: stop.stop_id || stop.id,
+          }))}
+          onValueChange={(value) => dispatch(updateDraft({ destinationStop: value }))}
+        />
       </View>
 
-      {/* Passenger Count Section with Thumb-Friendly Steppers */}
-      <View style={styles.panel}>
+      {/* Passenger Count Section with Compact 2x2 Grid Steppers */}
+      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.passengerHeaderRow}>
-          <Text style={styles.sectionTitle}>3. Passenger Counts</Text>
-          <Text style={styles.totalBadge}>Total: {total} Passenger{total !== 1 ? "s" : ""}</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>
+            3. Passenger Counts
+          </Text>
+          <Text
+            style={[
+              styles.totalBadge,
+              {
+                backgroundColor: isDark ? "#183255" : colors.light.primarySoft,
+                color: theme.primary,
+              },
+            ]}
+          >
+            Total: {total} Passenger{total !== 1 ? "s" : ""}
+          </Text>
         </View>
 
-        {/* Adult Male (General) */}
-        <View style={styles.stepperItem}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.stepperTitle}>Adult Male</Text>
-            <Text style={styles.stepperSubtitle}>Full Standard Fare</Text>
-          </View>
-          <View style={styles.stepperActions}>
-            <Pressable
-              onPress={() => handleUpdateCount("adultMale", -1)}
-              style={styles.stepperBtn}
-              hitSlop={8}
+        <View style={styles.counterGrid}>
+          {passengerCounters.map((item) => (
+            <View
+              key={item.key}
+              style={[
+                styles.counterCell,
+                { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+              ]}
             >
-              <MaterialCommunityIcons name="minus" size={20} color={colors.light.text} />
-            </Pressable>
-            <Text style={styles.stepperVal}>{draft.passengerCounts.adultMale}</Text>
-            <Pressable
-              onPress={() => handleUpdateCount("adultMale", 1)}
-              style={styles.stepperBtn}
-              hitSlop={8}
-            >
-              <MaterialCommunityIcons name="plus" size={20} color={colors.light.text} />
-            </Pressable>
-          </View>
+              <View style={styles.counterCellHeader}>
+                <Text style={[styles.stepperTitle, { color: theme.text }]} numberOfLines={1}>
+                  {item.label}
+                </Text>
+                {item.badge ? (
+                  <View style={[styles.schemeTag, { backgroundColor: item.badgeBg }]}>
+                    <Text style={[styles.schemeTagText, { color: item.badgeColor }]}>
+                      {item.badge}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View
+                style={[
+                  styles.stepperActions,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <Pressable
+                  onPress={() => handleUpdateCount(item.key, -1)}
+                  style={styles.stepperBtn}
+                  hitSlop={6}
+                >
+                  <MaterialCommunityIcons name="minus" size={18} color={theme.text} />
+                </Pressable>
+                <View
+                  style={[
+                    styles.stepperValBox,
+                    {
+                      backgroundColor: isDark ? "#07111f" : "#ffffff",
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.stepperVal, { color: theme.text }]}>
+                    {draft.passengerCounts?.[item.key] || 0}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => handleUpdateCount(item.key, 1)}
+                  style={styles.stepperBtn}
+                  hitSlop={6}
+                >
+                  <MaterialCommunityIcons name="plus" size={18} color={theme.text} />
+                </Pressable>
+              </View>
+            </View>
+          ))}
         </View>
-
-        {/* Female (Mahila Sanman Yojana - 50% Concession) */}
-        {activeYojnas.mahilaSanman && (
-          <View style={styles.stepperItem}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={styles.stepperTitle}>Women</Text>
-                <View style={styles.schemeTag}>
-                  <Text style={styles.schemeTagText}>50% Off</Text>
-                </View>
-              </View>
-              <Text style={styles.stepperSubtitle}>Mahila Sanman Yojana</Text>
-            </View>
-            <View style={styles.stepperActions}>
-              <Pressable
-                onPress={() => handleUpdateCount("women", -1)}
-                style={styles.stepperBtn}
-                hitSlop={8}
-              >
-                <MaterialCommunityIcons name="minus" size={20} color={colors.light.text} />
-              </Pressable>
-              <Text style={styles.stepperVal}>{draft.passengerCounts.women}</Text>
-              <Pressable
-                onPress={() => handleUpdateCount("women", 1)}
-                style={styles.stepperBtn}
-                hitSlop={8}
-              >
-                <MaterialCommunityIcons name="plus" size={20} color={colors.light.text} />
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {/* Senior Citizens (Concession) */}
-        {activeYojnas.seniorCitizen && (
-          <View style={styles.stepperItem}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={styles.stepperTitle}>Senior Citizens</Text>
-                <View style={[styles.schemeTag, { backgroundColor: "#e0f2fe" }]}>
-                  <Text style={[styles.schemeTagText, { color: "#0369a1" }]}>75+ Free</Text>
-                </View>
-              </View>
-              <Text style={styles.stepperSubtitle}>Amrit Varishtha Concession</Text>
-            </View>
-            <View style={styles.stepperActions}>
-              <Pressable
-                onPress={() => handleUpdateCount("seniors", -1)}
-                style={styles.stepperBtn}
-                hitSlop={8}
-              >
-                <MaterialCommunityIcons name="minus" size={20} color={colors.light.text} />
-              </Pressable>
-              <Text style={styles.stepperVal}>{draft.passengerCounts.seniors}</Text>
-              <Pressable
-                onPress={() => handleUpdateCount("seniors", 1)}
-                style={styles.stepperBtn}
-                hitSlop={8}
-              >
-                <MaterialCommunityIcons name="plus" size={20} color={colors.light.text} />
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {/* Children (Half Ticket) */}
-        {activeYojnas.childConcession && (
-          <View style={[styles.stepperItem, { borderBottomWidth: 0 }]}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={styles.stepperTitle}>Children (5-12)</Text>
-                <View style={[styles.schemeTag, { backgroundColor: "#fef3c7" }]}>
-                  <Text style={[styles.schemeTagText, { color: "#b45309" }]}>Half Fare</Text>
-                </View>
-              </View>
-              <Text style={styles.stepperSubtitle}>Standard Child Ticket</Text>
-            </View>
-            <View style={styles.stepperActions}>
-              <Pressable
-                onPress={() => handleUpdateCount("children", -1)}
-                style={styles.stepperBtn}
-                hitSlop={8}
-              >
-                <MaterialCommunityIcons name="minus" size={20} color={colors.light.text} />
-              </Pressable>
-              <Text style={styles.stepperVal}>{draft.passengerCounts.children}</Text>
-              <Pressable
-                onPress={() => handleUpdateCount("children", 1)}
-                style={styles.stepperBtn}
-                hitSlop={8}
-              >
-                <MaterialCommunityIcons name="plus" size={20} color={colors.light.text} />
-              </Pressable>
-            </View>
-          </View>
-        )}
       </View>
 
       {/* Payment Mode Selection */}
-      <View style={styles.panel}>
-        <Text style={styles.sectionTitle}>4. Payment Mode</Text>
+      <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>4. Payment Mode</Text>
         <View style={styles.paymentRow}>
           <Pressable
             onPress={() => dispatch(setPaymentMode("cash"))}
             style={[
               styles.payModeBtn,
+              { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
               draft.paymentMode === "cash" && styles.payModeBtnActive,
             ]}
           >
             <MaterialCommunityIcons
               name="cash"
               size={24}
-              color={draft.paymentMode === "cash" ? "#fff" : colors.light.text}
+              color={draft.paymentMode === "cash" ? "#fff" : theme.text}
             />
             <Text
               style={[
                 styles.payModeText,
+                { color: theme.text },
                 draft.paymentMode === "cash" && styles.payModeTextActive,
               ]}
             >
@@ -471,17 +434,19 @@ export const TicketBookingScreen = () => {
             onPress={() => dispatch(setPaymentMode("online"))}
             style={[
               styles.payModeBtn,
+              { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
               draft.paymentMode === "online" && styles.payModeBtnActive,
             ]}
           >
             <MaterialCommunityIcons
               name="qrcode-scan"
               size={22}
-              color={draft.paymentMode === "online" ? "#fff" : colors.light.text}
+              color={draft.paymentMode === "online" ? "#fff" : theme.text}
             />
             <Text
               style={[
                 styles.payModeText,
+                { color: theme.text },
                 draft.paymentMode === "online" && styles.payModeTextActive,
               ]}
             >
@@ -491,9 +456,9 @@ export const TicketBookingScreen = () => {
         </View>
 
         {draft.paymentMode === "online" && (
-          <View style={styles.onlinePayBox}>
-            <Text style={styles.onlinePayTitle}>UPI Payment Verification</Text>
-            <Text style={styles.onlinePayAmount}>{currency(paymentAmount)}</Text>
+          <View style={[styles.onlinePayBox, { backgroundColor: scheme === "dark" ? "#10233b" : "#eef4ff" }]}>
+            <Text style={[styles.onlinePayTitle, { color: theme.text }]}>UPI Payment Verification</Text>
+            <Text style={[styles.onlinePayAmount, { color: theme.primary }]}>{currency(paymentAmount)}</Text>
             <PrimaryButton
               title={paymentStatus === "success" ? "✓ Payment Confirmed" : "Verify UPI Received"}
               tone={paymentStatus === "success" ? "success" : "primary"}
@@ -504,7 +469,7 @@ export const TicketBookingScreen = () => {
         )}
       </View>
 
-      {/* Fare Breakdown Card */}
+      {/* Fare Breakdown Card (High-Contrast Digital Console) */}
       <View style={styles.fareSummaryCard}>
         <View style={styles.fareSummaryRow}>
           <Text style={styles.fareSummaryLabel}>Journey:</Text>
@@ -516,10 +481,10 @@ export const TicketBookingScreen = () => {
         </View>
         {fare.discount > 0 && (
           <View style={styles.fareSummaryRow}>
-            <Text style={[styles.fareSummaryLabel, { color: colors.light.success }]}>
+            <Text style={[styles.fareSummaryLabel, { color: "#4ade80" }]}>
               Yojana Concessions:
             </Text>
-            <Text style={[styles.fareSummaryVal, { color: colors.light.success }]}>
+            <Text style={[styles.fareSummaryVal, { color: "#4ade80" }]}>
               -{currency(fare.discount)}
             </Text>
           </View>
@@ -548,6 +513,14 @@ export const TicketBookingScreen = () => {
           />
         </View>
       </View>
+
+      {/* Printed Ticket Thermal Slip Modal (Item 4) */}
+      <PrintedTicketModal
+        visible={Boolean(printedTicketSlip)}
+        ticket={printedTicketSlip}
+        isReprint={false}
+        onClose={() => setPrintedTicketSlip(null)}
+      />
     </Screen>
   );
 };
@@ -557,157 +530,144 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "900",
     color: colors.light.text,
   },
-  subtitle: {
-    fontSize: 13,
-    color: colors.light.textMuted,
-    marginTop: 2,
-  },
   panel: {
     backgroundColor: colors.light.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
     borderWidth: 1,
     borderColor: colors.light.border,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
     color: colors.light.text,
-  },
-  helperText: {
-    fontSize: 12,
-    color: colors.light.textMuted,
-    marginTop: 2,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   chipRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: 6,
     marginBottom: spacing.sm,
-    flexWrap: "wrap",
   },
   quickChip: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
     backgroundColor: colors.light.surfaceAlt,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radii.md,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.light.border,
-  },
-  quickChipActive: {
-    backgroundColor: colors.light.primarySoft,
-    borderColor: colors.light.primary,
-  },
-  quickChipIcon: {
-    fontSize: 13,
-    marginRight: 4,
   },
   quickChipText: {
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.light.text,
-  },
-  quickChipTextActive: {
-    color: colors.light.primary,
-  },
-  selectBox: {
-    backgroundColor: colors.light.surfaceAlt,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    overflow: "hidden",
-  },
-  picker: {
-    height: 50,
-    width: "100%",
   },
   passengerHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   totalBadge: {
     backgroundColor: colors.light.primarySoft,
     color: colors.light.primary,
     fontWeight: "800",
-    fontSize: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: radii.sm,
   },
-  stepperItem: {
+  counterGrid: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: spacing.sm,
+  },
+  counterCell: {
+    width: "48.5%",
+    borderRadius: radii.md,
+    borderWidth: 1,
+    padding: spacing.sm,
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.light.border,
+    gap: spacing.xs,
+  },
+  counterCellHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: 4,
   },
   stepperTitle: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "700",
     color: colors.light.text,
   },
-  stepperSubtitle: {
-    fontSize: 12,
-    color: colors.light.textMuted,
-    marginTop: 2,
-  },
   schemeTag: {
     backgroundColor: "#dcfce7",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
     borderRadius: 4,
   },
   schemeTagText: {
     color: "#15803d",
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "800",
   },
   stepperActions: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.light.surfaceAlt,
-    borderRadius: radii.md,
+    alignSelf: "stretch",
+    borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.light.border,
+    overflow: "hidden",
   },
   stepperBtn: {
-    width: 42,
-    height: 42,
+    width: 36,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
   },
+  stepperValBox: {
+    flex: 1,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+  },
   stepperVal: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "900",
-    color: colors.light.text,
-    minWidth: 32,
     textAlign: "center",
   },
   paymentRow: {
     flexDirection: "row",
-    gap: spacing.md,
-    marginTop: spacing.sm,
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   payModeBtn: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
+    gap: 6,
+    paddingVertical: 11,
     borderRadius: radii.md,
     backgroundColor: colors.light.surfaceAlt,
     borderWidth: 1,
@@ -719,14 +679,14 @@ const styles = StyleSheet.create({
   },
   payModeText: {
     fontWeight: "800",
-    fontSize: 14,
+    fontSize: 13,
     color: colors.light.text,
   },
   payModeTextActive: {
     color: "#fff",
   },
   onlinePayBox: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     padding: spacing.md,
     borderRadius: radii.md,
     backgroundColor: colors.light.surfaceAlt,
@@ -738,51 +698,52 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   onlinePayAmount: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: "900",
     color: colors.light.text,
-    marginVertical: spacing.sm,
+    marginVertical: spacing.xs,
   },
   fareSummaryCard: {
     backgroundColor: "#0b1f33",
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
   },
   fareSummaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 6,
+    marginBottom: 4,
   },
   fareSummaryLabel: {
     color: "#93a6bd",
-    fontSize: 13,
+    fontSize: 12,
   },
   fareSummaryVal: {
     color: "#fff",
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600",
   },
   finalFareRow: {
-    marginTop: 8,
-    paddingTop: 8,
+    marginTop: 6,
+    paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: "#20334d",
     alignItems: "center",
+    marginBottom: 0,
   },
   finalFareLabel: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "800",
   },
   finalFareAmount: {
     color: "#4ade80",
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "900",
   },
   actionRow: {
     flexDirection: "row",
-    gap: spacing.md,
-    marginBottom: spacing.xl,
+    gap: spacing.sm,
+    marginBottom: spacing.md,
   },
 });

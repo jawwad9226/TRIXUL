@@ -12,6 +12,7 @@ import { useAppDispatch } from "../store/hooks";
 import { storage } from "../services/storage";
 import { setProfile } from "../store/slices/conductorSlice";
 import { setRoute } from "../store/slices/routeSlice";
+import { hydrateHistory } from "../store/slices/ticketSlice";
 
 export const SplashScreen = ({ navigation }) => {
   const dispatch = useAppDispatch();
@@ -32,8 +33,10 @@ export const SplashScreen = ({ navigation }) => {
 
         if (cachedConductor && cachedRoute) {
           setLoadingText("Restoring session...");
+          const cachedHistory = await storage.loadTicketHistory([]);
           dispatch(setProfile(cachedConductor));
           dispatch(setRoute(cachedRoute));
+          dispatch(hydrateHistory(Array.isArray(cachedHistory) ? cachedHistory : []));
           
           navigation.reset({ index: 0, routes: [{ name: "Dashboard" }] });
         } else {

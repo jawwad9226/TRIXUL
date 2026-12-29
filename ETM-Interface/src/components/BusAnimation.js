@@ -3,7 +3,7 @@
 // Imports: animation primitives, icon set, and theme colors.
 // Behavior: Runs a looped animation until the splash flow ends.
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View, Platform } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { colors } from "../constants/theme";
@@ -11,6 +11,7 @@ import { colors } from "../constants/theme";
 export const BusAnimation = () => {
   const slide = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0.75)).current;
+  const isWeb = Platform.OS === 'web';
 
   useEffect(() => {
     Animated.loop(
@@ -20,29 +21,29 @@ export const BusAnimation = () => {
             toValue: 1,
             duration: 1600,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
+            useNativeDriver: !isWeb,
           }),
           Animated.timing(slide, {
             toValue: 0,
             duration: 0,
-            useNativeDriver: true,
+            useNativeDriver: !isWeb,
           }),
         ]),
         Animated.sequence([
           Animated.timing(pulse, {
             toValue: 1,
             duration: 900,
-            useNativeDriver: true,
+            useNativeDriver: !isWeb,
           }),
           Animated.timing(pulse, {
             toValue: 0.75,
             duration: 900,
-            useNativeDriver: true,
+            useNativeDriver: !isWeb,
           }),
         ]),
       ]),
     ).start();
-  }, [pulse, slide]);
+  }, [pulse, slide, isWeb]);
 
   return (
     <View style={styles.wrap}>
@@ -50,7 +51,7 @@ export const BusAnimation = () => {
         <MaterialCommunityIcons
           name="wifi"
           size={18}
-          color={colors.light.primary}
+          color={colors.dark.primary}
         />
         <Text style={styles.signalText}>Signal stable</Text>
       </Animated.View>
@@ -72,7 +73,7 @@ export const BusAnimation = () => {
         <MaterialCommunityIcons
           name="bus-side"
           size={48}
-          color={colors.light.primary}
+          color={colors.dark.primary}
         />
       </Animated.View>
       <Text style={styles.label}>Smart ETM booting conductor profile</Text>
@@ -83,7 +84,7 @@ export const BusAnimation = () => {
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", justifyContent: "center", paddingVertical: 32 },
   signal: { flexDirection: "row", alignItems: "center", marginBottom: 18 },
-  signalText: { color: colors.light.text, marginLeft: 8, fontWeight: "700" },
+  signalText: { color: "#ffffff", marginLeft: 8, fontWeight: "700" },
   bus: { padding: 18, borderRadius: 28, backgroundColor: "#ffffff14" },
-  label: { color: colors.light.textMuted, marginTop: 18, textAlign: "center" },
+  label: { color: "#d9e4f5", marginTop: 18, textAlign: "center" },
 });
