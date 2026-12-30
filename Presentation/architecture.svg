@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="100%" height="100%" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <!-- Subtle Background Grid Pattern -->
+    <pattern id="bg-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2538" stroke-width="1" />
+    </pattern>
+
+    <!-- Card Background Gradient -->
+    <linearGradient id="card-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#192136" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#131929" stop-opacity="0.95" />
+    </linearGradient>
+
+    <!-- Icon Glow Filters -->
+    <filter id="glow-red" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glow-amber" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glow-green" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glow-purple" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Main Background -->
+  <rect width="1200" height="720" fill="#121726" />
+  <rect width="1200" height="720" fill="url(#bg-grid)" />
+
+  <!-- Diagram Header -->
+  <text x="600" y="38" fill="#E2E8F0" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0.5">
+    System Architecture Overview
+  </text>
+
+  <!-- ==================== CONNECTING PIPES & ARROWS ==================== -->
+  <g fill="none" stroke="#64748B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left Card to Bus -->
+    <path d="M 210 340 V 375 Q 210 400 235 400 H 965 Q 990 400 990 375 V 340" />
+    <!-- Center Trunk Line (ETM App straight down to Backend Core) -->
+    <line x1="600" y1="340" x2="600" y2="475" />
+  </g>
+
+  <!-- Downward Directional Chevrons on Pipes -->
+  <g fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left Pipe Arrow -->
+    <polyline points="203,360 210,368 217,360" />
+    <!-- Center Upper Arrow -->
+    <polyline points="593,360 600,368 607,360" />
+    <!-- Right Pipe Arrow -->
+    <polyline points="983,360 990,368 997,360" />
+    <!-- Center Lower Arrow (into Backend) -->
+    <polyline points="593,430 600,438 607,430" />
+  </g>
+
+  <!-- Horizontal Chevrons Between Top Cards -->
+  <g fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="402,196 410,204 402,212" />
+    <polyline points="790,196 798,204 790,212" />
+  </g>
+
+  <!-- ==================== CARD 1: ADMIN DASH ==================== -->
+  <g transform="translate(36, 70)">
+    <rect width="348" height="270" rx="14" fill="url(#card-bg)" stroke="#E1495B" stroke-width="2.5" />
+    
+    <!-- Laptop Code Icon -->
+    <g transform="translate(174, 52)" filter="url(#glow-red)" stroke="#E1495B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="-26" y="-22" width="52" height="34" rx="4" />
+      <path d="M -34 12 H 34 L 30 18 H -30 Z" fill="#E1495B" />
+      <polyline points="-7,-9 -13,-5 -7,-1" />
+      <polyline points="7,-9 13,-5 7,-1" />
+    </g>
+
+    <text x="174" y="122" fill="#F59E0B" font-size="22" font-weight="800" text-anchor="middle" letter-spacing="0.5">
+      ADMIN DASH
+    </text>
+    <text x="174" y="154" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      Fleet Monitoring &amp;
+    </text>
+    <text x="174" y="177" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      Analytics
+    </text>
+    <text x="174" y="218" fill="#CBD5E1" font-size="16" text-anchor="middle">
+      Operational Command
+    </text>
+  </g>
+
+  <!-- ==================== CARD 2: ETM APP ==================== -->
+  <g transform="translate(426, 70)">
+    <rect width="348" height="270" rx="14" fill="url(#card-bg)" stroke="#F59E0B" stroke-width="2.5" />
+
+    <!-- Handheld ETM Device Icon -->
+    <g transform="translate(174, 52)" filter="url(#glow-amber)">
+      <rect x="-18" y="-26" width="36" height="54" rx="5" fill="#F59E0B" />
+      <rect x="-11" y="-17" width="22" height="32" rx="2" fill="#161D2F" />
+      <circle cx="0" cy="21" r="2.2" fill="#161D2F" />
+    </g>
+
+    <text x="174" y="122" fill="#F59E0B" font-size="22" font-weight="800" text-anchor="middle" letter-spacing="0.5">
+      ETM APP
+    </text>
+    <text x="174" y="154" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      Conductor Interface &amp;
+    </text>
+    <text x="174" y="177" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      Smart Ticketing
+    </text>
+    <text x="174" y="218" fill="#CBD5E1" font-size="16" text-anchor="middle">
+      Offline/Local SQLite
+    </text>
+  </g>
+
+  <!-- ==================== CARD 3: USER PLATFORM ==================== -->
+  <g transform="translate(816, 70)">
+    <rect width="348" height="270" rx="14" fill="url(#card-bg)" stroke="#10B981" stroke-width="2.5" />
+
+    <!-- Transit Bus Front Icon -->
+    <g transform="translate(174, 52)" filter="url(#glow-green)">
+      <rect x="-24" y="-24" width="48" height="44" rx="8" fill="#10B981" />
+      <rect x="-12" y="-20" width="24" height="4" rx="2" fill="#161D2F" />
+      <rect x="-18" y="-12" width="16" height="16" rx="2" fill="#161D2F" />
+      <rect x="2" y="-12" width="16" height="16" rx="2" fill="#161D2F" />
+      <circle cx="-15" cy="12" r="3" fill="#161D2F" />
+      <circle cx="15" cy="12" r="3" fill="#161D2F" />
+      <rect x="-18" y="20" width="8" height="6" rx="2" fill="#10B981" />
+      <rect x="10" y="20" width="8" height="6" rx="2" fill="#10B981" />
+      <rect x="-28" y="-10" width="3" height="10" rx="1.5" fill="#10B981" />
+      <rect x="25" y="-10" width="3" height="10" rx="1.5" fill="#10B981" />
+    </g>
+
+    <text x="174" y="122" fill="#F59E0B" font-size="22" font-weight="800" text-anchor="middle" letter-spacing="0.5">
+      USER PLATFORM
+    </text>
+    <text x="174" y="154" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      Live Tracking &amp;
+    </text>
+    <text x="174" y="177" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      Journey Planner
+    </text>
+    <text x="174" y="218" fill="#CBD5E1" font-size="16" text-anchor="middle">
+      Real-time Crowd Alert
+    </text>
+  </g>
+
+  <!-- ==================== CARD 4: BACKEND CORE (DJANGO) ==================== -->
+  <g transform="translate(310, 475)">
+    <rect width="580" height="220" rx="14" fill="url(#card-bg)" stroke="#6366F1" stroke-width="2.5" />
+
+    <!-- AI / Neural Brain Circuit Icon -->
+    <g transform="translate(290, 56)" filter="url(#glow-purple)" stroke="#7C7FF2" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Left Brain Hemisphere -->
+      <path d="M -3 -24 C -15 -24, -22 -16, -20 -6 C -26 -3, -27 6, -21 11 C -23 19, -15 25, -3 24 Z" />
+      <!-- Right Brain Hemisphere -->
+      <path d="M 3 -24 C 15 -24, 22 -16, 20 -6 C 26 -3, 27 6, 21 11 C 23 19, 15 25, 3 24 Z" />
+      <!-- Neural Circuit Traces & Nodes -->
+      <path d="M -3 -12 H -12 L -16 -16" />
+      <circle cx="-16" cy="-16" r="1.8" fill="#7C7FF2" />
+      <path d="M -3 0 H -16" />
+      <circle cx="-16" cy="0" r="1.8" fill="#7C7FF2" />
+      <path d="M -3 12 H -11 L -15 16" />
+      <circle cx="-15" cy="16" r="1.8" fill="#7C7FF2" />
+
+      <path d="M 3 -12 H 12 L 16 -16" />
+      <circle cx="16" cy="-16" r="1.8" fill="#7C7FF2" />
+      <path d="M 3 0 H 16" />
+      <circle cx="16" cy="0" r="1.8" fill="#7C7FF2" />
+      <path d="M 3 12 H 11 L 15 16" />
+      <circle cx="15" cy="16" r="1.8" fill="#7C7FF2" />
+    </g>
+
+    <text x="290" y="120" fill="#7C7FF2" font-size="22" font-weight="800" text-anchor="middle" letter-spacing="0.5">
+      BACKEND CORE (DJANGO)
+    </text>
+    <text x="290" y="156" fill="#E2E8F0" font-size="16" text-anchor="middle">
+      AI Processing &#8226; PostGIS Spatial Database &#8226; API Connectivity
+    </text>
+    <text x="290" y="186" fill="#CBD5E1" font-size="16" text-anchor="middle">
+      SCRAM-SHA-256 Authentication
+    </text>
+  </g>
+</svg>
