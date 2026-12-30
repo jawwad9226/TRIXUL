@@ -5,6 +5,9 @@
  */
 import client from './client'
 
+// ── Admin Auth ───────────────────────────────────────────────────────────────
+export const adminLogin = (payload) => client.post('/api/v1/admin/auth/login/', payload)
+
 // ── Fleet Telemetry ──────────────────────────────────────────────────────────
 export const fetchFleet = () => client.get('/api/v1/admin/fleet/')
 
@@ -31,6 +34,9 @@ export const fetchIncidents = () => client.get('/api/v1/admin/incidents/')
 
 export const acknowledgeIncident = (incidentId) =>
   client.patch(`/api/v1/admin/incidents/${incidentId}/acknowledge/`)
+
+export const resolveIncident = (incidentId) =>
+  client.patch(`/api/v1/admin/incidents/${incidentId}/resolve/`)
 
 // ── Route & Stop Master Data Management ──────────────────────────────────────
 export const fetchRoutes = () => client.get('/api/v1/admin/routes/')

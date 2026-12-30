@@ -20,16 +20,18 @@ import {
   Radio,
 } from 'lucide-react'
 import { useIncidents } from '../hooks/useIncidents'
-import { acknowledgeIncident } from '../api/admin'
+import { acknowledgeIncident, resolveIncident } from '../api/admin'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
 
-function IncidentCard({ inc, onAcknowledge, acknowledgingId }) {
+function IncidentCard({ inc, onAcknowledge, acknowledgingId, onResolve, resolvingId }) {
   const isSOS = inc.severity === 'SOS'
   const isWarning = inc.severity === 'WARNING'
   const isOpen = inc.status === 'OPEN'
   const isAcknowledged = inc.status === 'ACKNOWLEDGED'
-  const isResolving = acknowledgingId === inc.incident_id
+  const isResolved = inc.status === 'RESOLVED'
+  const isAcknowledging = acknowledgingId === inc.incident_id
+  const isResolving = resolvingId === inc.incident_id
 
   return (
     <div
@@ -43,13 +45,15 @@ function IncidentCard({ inc, onAcknowledge, acknowledgingId }) {
     >
       {/* Accent Indicator Bar */}
       <div
-        className={`absolute left-0 top-0 bottom-0 w-1.5 ${
+            className={`w-1.5 absolute left-0 top-0 bottom-0 ${
           isSOS && isOpen
             ? 'bg-red-500 animate-pulse'
             : isWarning && isOpen
             ? 'bg-amber-500'
             : isAcknowledged
             ? 'bg-blue-400'
+            : isResolved
+            ? 'bg-emerald-500'
             : 'bg-slate-600'
         }`}
       />
@@ -87,11 +91,23 @@ function IncidentCard({ inc, onAcknowledge, acknowledgingId }) {
           {isOpen && (
             <button
               onClick={() => onAcknowledge(inc.incident_id)}
-              disabled={isResolving}
-              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-400 border border-emerald-500/40 px-3 py-1 rounded-lg font-semibold transition disabled:opacity-50"
+              disabled={isAcknowledging || isResolving}
+              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-blue-300 border border-blue-500/40 px-3 py-1 rounded-lg font-semibold transition disabled:opacity-50"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>{isResolving ? 'Silencing...' : 'Acknowledge'}</span>
+              <span>{isAcknowledging ? 'Silencing...' : 'Acknowledge'}</span>
+            </button>
+          )}
+
+          {/* Resolve Button for Open or Acknowledged Incidents */}
+          {!isResolved && (
+            <button
+              onClick={() => onResolve(inc.incident_id)}
+              disabled={isAcknowledging || isResolving}
+              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-400 border border-emerald-500/40 px-3 py-1 rounded-lg font-semibold transition disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{isResolving ? 'Resolving...' : 'Resolve'}</span>
             </button>
           )}
         </div>
@@ -121,9 +137,12 @@ function IncidentCard({ inc, onAcknowledge, acknowledgingId }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-[10px] text-slate-500 mt-2 font-mono">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 mt-2 font-mono">
         <span>Shift ID: {inc.shift_id}</span>
-        <span>Logged: {new Date(inc.timestamp).toLocaleString('en-IN')}</span>
+        <span>
+          Logged: {new Date(inc.timestamp).toLocaleString('en-IN')}
+          {inc.resolved_at ? ` · Resolved: ${new Date(inc.resolved_at).toLocaleString('en-IN')}` : ''}
+        </span>
       </div>
     </div>
   )
@@ -132,19 +151,42 @@ function IncidentCard({ inc, onAcknowledge, acknowledgingId }) {
 export default function IncidentCenter() {
   const { incidents, loading, error, hasOpenSOS, refresh } = useIncidents()
   const [acknowledgingId, setAcknowledgingId] = useState(null)
+  const [resolvingId, setResolvingId] = useState(null)
   const [actionNotice, setActionNotice] = useState(null)
+  const [actionError, setActionError] = useState(null)
 
   const handleAcknowledge = async (incidentId) => {
     setAcknowledgingId(incidentId)
+    setActionError(null)
     try {
       await acknowledgeIncident(incidentId)
       setActionNotice(`Incident ${incidentId} acknowledged. Alarm silenced in Control Room.`)
       await refresh()
       setTimeout(() => setActionNotice(null), 4000)
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Failed to acknowledge incident')
+      setActionError(err.response?.data?.message || err.message || 'Failed to acknowledge incident')
     } finally {
       setAcknowledgingId(null)
+    }
+  }
+
+  const handleResolve = async (incidentId) => {
+    setResolvingId(incidentId)
+    setActionError(null)
+    try {
+      await resolveIncident(incidentId)
+      setActionNotice(`Incident ${incidentId} marked RESOLVED.`)
+      await refresh()
+      setTimeout(() => setActionNotice(null), 4000)
+    } catch (err) {
+      const status = err.response?.status
+      if (status === 401 || status === 403) {
+        setActionError('Admin sign-in required to resolve incidents (full Admin Auth ships next).')
+      } else {
+        setActionError(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to resolve incident')
+      }
+    } finally {
+      setResolvingId(null)
     }
   }
 
@@ -175,6 +217,14 @@ export default function IncidentCenter() {
         </div>
       )}
 
+      {/* Action / RBAC Error Banner */}
+      {actionError && (
+        <div role="alert" className="bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs p-3 rounded-xl flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
       {loading && <p className="text-slate-400 text-xs py-4">Checking incident queue...</p>}
       {error && <p className="text-red-400 text-xs py-4">{error}</p>}
 
@@ -199,6 +249,8 @@ export default function IncidentCenter() {
               inc={inc}
               onAcknowledge={handleAcknowledge}
               acknowledgingId={acknowledgingId}
+              onResolve={handleResolve}
+              resolvingId={resolvingId}
             />
           ))}
         </div>
@@ -216,6 +268,8 @@ export default function IncidentCenter() {
               inc={inc}
               onAcknowledge={handleAcknowledge}
               acknowledgingId={acknowledgingId}
+              onResolve={handleResolve}
+              resolvingId={resolvingId}
             />
           ))}
         </div>

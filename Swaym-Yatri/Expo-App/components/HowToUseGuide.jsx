@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import {
@@ -17,6 +18,7 @@ import { LanguageContext, translateText } from "../localization";
 
 const guideSteps = [
   { title: "Choose your stops" },
+  { title: "Choose your destination" },
   { title: "Find the right bus" },
   { title: "Follow your trip" },
 ];
@@ -30,43 +32,76 @@ export default function HowToUseGuide({
   rootRef,
   onChangeStep,
   onClose,
+  onComplete,
+  onTargetReady,
+  isNavigating,
+  totalSteps: totalStepCount = guideSteps.length,
+  canAdvance = true,
 }) {
   const language = useContext(LanguageContext);
   const { width, height } = useWindowDimensions();
-  const [targetRect, setTargetRect] = useState(null);
+  const [targetMeasurement, setTargetMeasurement] = useState(null);
+  const targetRect =
+    targetMeasurement?.key === targetKey ? targetMeasurement.rect : null;
   const [overlaySize, setOverlaySize] = useState({ width, height });
+  const measurementGeneration = useRef(0);
   const [transition] = useState(() => new Animated.Value(0));
   const [pulse] = useState(() => new Animated.Value(0));
   const currentStep = guideSteps[step] || guideSteps[0];
   const t = (text) => translateText(text, language);
 
-  const measureTarget = useCallback(() => {
+  const measureTarget = useCallback((
+    onMeasured = () => {},
+    generation = measurementGeneration.current,
+  ) => {
     const root = rootRef?.current;
     const target = targetRef?.current;
     if (!root?.measureInWindow || !target?.measureInWindow) {
-      setTargetRect(null);
+      if (generation !== measurementGeneration.current) return;
+      onMeasured(false);
       return;
     }
 
     root.measureInWindow((rootX, rootY) => {
       target.measureInWindow((x, y, targetWidth, targetHeight) => {
+        if (generation !== measurementGeneration.current) return;
         if (!targetWidth || !targetHeight) {
-          setTargetRect(null);
+          onMeasured(false);
           return;
         }
-        setTargetRect({
-          x: Math.max(0, x - rootX - 5),
-          y: Math.max(0, y - rootY - 5),
-          width: targetWidth + 10,
-          height: targetHeight + 10,
+        setTargetMeasurement({
+          key: targetKey,
+          rect: {
+            x: Math.max(0, x - rootX - 5),
+            y: Math.max(0, y - rootY - 5),
+            width: targetWidth + 10,
+            height: targetHeight + 10,
+          },
         });
+        onMeasured(true);
+        onTargetReady?.();
       });
     });
-  }, [rootRef, targetRef]);
+  }, [onTargetReady, rootRef, targetRef, targetKey]);
 
   useEffect(() => {
-    const timer = setTimeout(measureTarget, 180);
-    return () => clearTimeout(timer);
+    let stopped = false;
+    let timer;
+    const generation = ++measurementGeneration.current;
+
+    const waitForTarget = () => {
+      measureTarget((found) => {
+        if (stopped || found) return;
+        timer = setTimeout(waitForTarget, 150);
+      }, generation);
+    };
+
+    timer = setTimeout(waitForTarget, 180);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      measurementGeneration.current += 1;
+    };
   }, [step, targetKey, width, height, measureTarget]);
 
   useEffect(() => {
@@ -188,15 +223,10 @@ export default function HowToUseGuide({
             ]}
           />
         </>
-      ) : (
-        <View
-          pointerEvents="auto"
-          style={[styles.scrim, StyleSheet.absoluteFill]}
-        />
-      )}
+      ) : null}
       <Animated.View
         accessibilityRole="summary"
-        onLayout={measureTarget}
+        onLayout={() => measureTarget()}
         style={[
           styles.card,
           {
@@ -218,7 +248,7 @@ export default function HowToUseGuide({
       >
         <View style={styles.header}>
           <Text style={styles.stepCount}>
-            {t(`STEP ${step + 1} OF ${guideSteps.length}`)}
+            {t(`STEP ${step + 1} OF ${totalStepCount}`)}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -230,11 +260,19 @@ export default function HowToUseGuide({
             <Text style={styles.closeText}>×</Text>
           </Pressable>
         </View>
-        <Text style={styles.title}>{t(title || currentStep.title)}</Text>
-        <Text style={styles.description}>{t(description)}</Text>
-        <Text style={styles.hint}>
-          {t("Try the highlighted control, or use Next to continue.")}
-        </Text>
+        {isNavigating || !targetRect ? (
+          <Text accessibilityRole="text" style={styles.hint}>
+            {t("Locating this feature…")}
+          </Text>
+        ) : (
+          <>
+            <Text style={styles.title}>{t(title || currentStep.title)}</Text>
+            <Text style={styles.description}>{t(description)}</Text>
+            <Text style={styles.hint}>
+              {t("Try the highlighted control, or use Next to continue.")}
+            </Text>
+          </>
+        )}
         <View style={styles.footer}>
           <View style={styles.dots}>
             {guideSteps.map((item, index) => (
@@ -248,23 +286,32 @@ export default function HowToUseGuide({
             {step > 0 ? (
               <Pressable
                 accessibilityRole="button"
+                disabled={isNavigating || !targetRect}
                 onPress={() => onChangeStep(step - 1)}
-                style={styles.back}
+                style={[
+                  styles.back,
+                  (isNavigating || !targetRect) && styles.actionDisabled,
+                ]}
               >
                 <Text style={styles.backText}>{t("Back")}</Text>
               </Pressable>
             ) : null}
             <Pressable
               accessibilityRole="button"
+              disabled={!canAdvance || isNavigating || !targetRect}
               onPress={() =>
-                step === guideSteps.length - 1
-                  ? onClose()
+                step === totalStepCount - 1
+                  ? onComplete()
                   : onChangeStep(step + 1)
               }
-              style={styles.next}
+              style={[
+                styles.next,
+                (!canAdvance || isNavigating || !targetRect) &&
+                  styles.nextDisabled,
+              ]}
             >
               <Text style={styles.nextText}>
-                {t(step === guideSteps.length - 1 ? "Finish" : "Next")}
+                {t(step === totalStepCount - 1 ? "Finish" : "Next")}
               </Text>
             </Pressable>
           </View>
@@ -333,5 +380,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#357764",
     paddingHorizontal: 17,
   },
+  nextDisabled: { opacity: 0.5 },
+  actionDisabled: { opacity: 0.5 },
   nextText: { color: "#fff", fontSize: 13, fontWeight: "800" },
 });

@@ -4,6 +4,7 @@ import Link from "next/link"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
+import { GuideStartButton } from "@/components/GuideProvider"
 import RouteProgress from "@/components/RouteProgress"
 
 const RECENT_SEARCHES_KEY = "swaym-yatri:recent-searches"
@@ -652,40 +653,46 @@ export default function TransitDashboard() {
   return (
     <main className="dashboard-page">
       <header className="topbar dashboard-topbar">
-        <Link className="brand" href="/">
-          <span className="brand-mark">s</span><span>Swaym Yatri</span>
-        </Link>
+        <div className="dashboard-brand-group">
+          <button
+            aria-label="Go back"
+            className="back-button"
+            onClick={() => {
+              const previousUrl = document.referrer
+              if (previousUrl && new URL(previousUrl).origin === window.location.origin) {
+                window.history.back()
+              } else {
+                window.location.assign("/")
+              }
+            }}
+            title="Back"
+            type="button"
+          >
+            <span aria-hidden="true">←</span>
+          </button>
+          <Link className="brand" href="/">
+            <span className="brand-mark">s</span><span>Swaym Yatri</span>
+          </Link>
+        </div>
         <nav className="dashboard-nav" aria-label="Main navigation">
           <a className="nav-active" href="#bus-tracker" onClick={showSearch}>Live Tracker</a>
           {screen === "route" && route && <a href="#journey-summary">Fare & Fleet</a>}
         </nav>
-        {authenticated ? (
-          <button className="quiet-link quiet-button" onClick={handleLogout} type="button">
-            Sign out
-          </button>
-        ) : (
-          <Link className="quiet-link" href="/login">Sign in</Link>
-        )}
+        <div className="dashboard-header-actions">
+          <GuideStartButton />
+          {authenticated ? (
+            <button className="quiet-link quiet-button" onClick={handleLogout} type="button">
+              Sign out
+            </button>
+          ) : (
+            <Link className="quiet-link" href="/login">Sign in</Link>
+          )}
+        </div>
       </header>
-
-      <section className="dashboard-intro">
-        <div>
-          <span className="eyebrow"><span className="eyebrow-dot" /> LIVE PUBLIC TRANSIT</span>
-          <h1>Where are you<br className="mobile-break" /> headed today?</h1>
-        </div>
-        <div className="intro-stats">
-          <span className="intro-stat-icon">↗</span>
-          <span>
-            <b>{totalActiveNetworkBuses} active {totalActiveNetworkBuses === 1 ? "bus" : "buses"}</b>
-            <small>10 sec live sync · {routes.length} routes</small>
-          </span>
-        </div>
-      </section>
 
       <section className="tracker-card" id="bus-tracker">
         <div className="section-heading">
           <div className="section-title-wrap">
-            <span className="section-icon">↗</span>
             <div>
               <h2>Find buses on your route</h2>
             </div>
@@ -695,7 +702,7 @@ export default function TransitDashboard() {
 
         {screen === "search" && (
           <>
-            <form className="route-search" onSubmit={searchRoutes}>
+            <form className="route-search" id="guide-route-search" onSubmit={searchRoutes}>
               <label className="select-field">
                 <span className="field-caption">FROM</span>
                 <span className="field-control">
@@ -1069,7 +1076,17 @@ export default function TransitDashboard() {
 
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
         <a href="#bus-tracker" onClick={showSearch}><span aria-hidden="true">↗</span><small>Tracker</small></a>
-        <a href={screen === "route" ? "#journey-summary" : "#bus-tracker"}><span aria-hidden="true">₹</span><small>Fares</small></a>
+        {screen === "route" && route ? (
+          <a href="#journey-summary"><span aria-hidden="true">₹</span><small>Fares</small></a>
+        ) : (
+          <span
+            aria-label="Fares available after selecting a bus"
+            className="mobile-nav-disabled"
+            title="Select a bus to view fares"
+          >
+            <span aria-hidden="true">₹</span><small>Fares</small>
+          </span>
+        )}
         <Link href="/login"><span aria-hidden="true">✦</span><small>{authenticated ? "Account" : "Sign in"}</small></Link>
       </nav>
     </main>

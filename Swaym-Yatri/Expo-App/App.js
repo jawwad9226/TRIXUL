@@ -52,6 +52,7 @@ const demoOrganizations = [
   "Demo Organization B",
 ];
 const ThemeContext = createContext(false);
+const GuideControllerContext = createContext(null);
 
 const darkColorTokens = {
   color: {
@@ -849,6 +850,30 @@ function RouteProgress({
 }
 
 function AppContent() {
+  const guideController = useContext(GuideControllerContext);
+  const { guideState, setGuideState } = guideController;
+  const guideActive = guideState.isGuideActive;
+  const guideStep = guideState.currentStep;
+  const guideCompleted = guideState.isGuideComplete;
+  const setGuideActive = (isGuideActive) =>
+    setGuideState((current) => ({
+      ...current,
+      isGuideActive,
+      isNavigating: isGuideActive ? current.isNavigating : false,
+    }));
+  const setGuideStep = (currentStep) =>
+    setGuideState((current) => ({
+      ...current,
+      currentStep,
+      currentRoute: screen,
+      isNavigating: current.isGuideActive,
+    }));
+  const setGuideCompleted = (isGuideComplete) =>
+    setGuideState((current) => ({ ...current, isGuideComplete }));
+  const markGuideTargetReady = useCallback(
+    () => setGuideState((current) => ({ ...current, isNavigating: false })),
+    [setGuideState],
+  );
   const { width: windowWidth } = useWindowDimensions();
   const systemColorScheme = useColorScheme();
   const contentRef = useRef(null);
@@ -882,13 +907,12 @@ function AppContent() {
   const [lastRefresh, setLastRefresh] = useState(null);
   const [loginVisible, setLoginVisible] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [screen, setScreen] = useState("search");
+  const [screen, setScreenState] = useState("search");
   const [searchResults, setSearchResults] = useState([]);
   const [loadingSearch, setLoadingSearch] = useState(false);
   const [recentSearches, setRecentSearches] = useState([]);
   const [recentSearchError, setRecentSearchError] = useState("");
   const [activeTool, setActiveTool] = useState("");
-  const [guideStep, setGuideStep] = useState(0);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [activeBottomTab, setActiveBottomTab] = useState("tracker");
   const [theme, setTheme] = useState("system");
@@ -903,12 +927,37 @@ function AppContent() {
   const searchResultsRef = useRef(searchResults);
   const searchCriteriaRef = useRef(null);
   searchResultsRef.current = searchResults;
+  const setScreen = (nextScreen) => {
+    const resolvedScreen =
+      typeof nextScreen === "function" ? nextScreen(screen) : nextScreen;
+    if (resolvedScreen === screen) return;
+    setScreenState(resolvedScreen);
+    setGuideState((current) => ({
+      ...current,
+      currentRoute: resolvedScreen,
+      currentStep: current.isGuideActive
+        ? resolvedScreen === "search"
+          ? current.currentStep < 2
+            ? current.currentStep
+            : 0
+          : { results: 2, route: 3 }[resolvedScreen] ??
+            current.currentStep
+        : current.currentStep,
+      isNavigating: current.isGuideActive,
+    }));
+  };
   const isDarkTheme =
     theme === "dark" || (theme === "system" && systemColorScheme === "dark");
 
   const openGuide = () => {
-    setGuideStep(0);
-    setActiveTool("guide");
+    setGuideState((current) => ({
+      ...current,
+      isGuideActive: true,
+      isGuideComplete: false,
+      currentStep: { search: 0, results: 2, route: 3 }[screen] ?? 0,
+      currentRoute: screen,
+      isNavigating: true,
+    }));
   };
 
   useEffect(() => {
@@ -1211,16 +1260,11 @@ function AppContent() {
         ? searchResults.length
           ? resultsTargetRef
           : resultsFallbackTargetRef
-        : guideStep === 0 ||
-            (guideStep === 1 && (!originStopId || !destinationStopId))
-          ? originStopId && destinationStopId
-            ? findBusesTargetRef
-            : originStopId
-              ? toStopTargetRef
-              : fromStopTargetRef
+        : guideStep === 0
+          ? fromStopTargetRef
           : guideStep === 1
-            ? findBusesTargetRef
-            : activeRoutesPreview.length
+            ? toStopTargetRef
+            : guideStep === 2 && activeRoutesPreview.length
               ? activeRouteTargetRef
               : findBusesTargetRef;
   const guideTitle =
@@ -1228,9 +1272,7 @@ function AppContent() {
       ? "Follow your trip"
       : screen === "results"
         ? "Find the right bus"
-        : guideStep === 1 && (!originStopId || !destinationStopId)
-          ? "Choose your stops"
-        : ["Choose your stops", "Find the right bus", "Follow your trip"][
+        : ["Choose your stops", "Choose your destination", "Find buses"][
             guideStep
           ];
   const guideDescription =
@@ -1240,28 +1282,79 @@ function AppContent() {
         ? "Tap a bus card to open its live route details."
         : screen === "results"
           ? "Review matching routes here. When buses are available, tap a bus card to see its live route."
-          : guideStep === 0 ||
-              (guideStep === 1 && (!originStopId || !destinationStopId))
-            ? originStopId && destinationStopId
-              ? "Your stops are ready. Tap Find buses to see matching routes."
-              : originStopId
-                ? "Now choose the destination stop."
-                : "Choose the starting stop."
+          : guideStep === 0
+            ? "Choose your starting stop. You can also search all routes without selecting stops."
             : guideStep === 1
-              ? "Tap Find buses to see matching routes."
+              ? "Choose your destination stop, then continue to live bus results."
               : activeRoutesPreview.length
-                ? "Tap a route card to open its live stops, bus location, arrival estimates, and fare."
-                : "Search for buses to view available routes and follow a trip.";
+                ? "Find buses or open an active route to see live stops, locations, arrivals, and fares."
+                : "Tap Find buses to load matching routes and live bus information.";
   const guideTargetKey = `${screen}-${guideStep}-${searchResults.length}-${activeRoutesPreview.length}`;
+  const guideCanAdvance =
+    !(screen === "results" && guideStep === 2) ||
+    (!loadingSearch && searchResults.length > 0);
 
-  const changeGuideStep = (nextStep) => {
+  const changeGuideStep = async (nextStep) => {
+    if (nextStep === 2 && screen === "search") {
+      if (Boolean(originStopId) !== Boolean(destinationStopId)) {
+        setApiError("Choose both a source and destination, or clear both.");
+        return;
+      }
+      setGuideState((current) => ({
+        ...current,
+        currentStep: 2,
+        currentRoute: "results",
+        isNavigating: true,
+      }));
+      await runSearch({ query, originStopId, destinationStopId });
+      return;
+    }
+
+    if (nextStep === 3 && screen === "results") {
+      const result = searchResults.find((item) => item.buses.length) ||
+        searchResults[0];
+      if (!result) {
+        setApiError("No matching route is available to continue the guide.");
+        return;
+      }
+      setGuideState((current) => ({
+        ...current,
+        currentStep: 3,
+        currentRoute: "route",
+        isNavigating: true,
+      }));
+      if (result.buses.length) {
+        const selected = await selectBus(result.route, result.buses[0]);
+        if (!selected) {
+          setGuideState((current) => ({
+            ...current,
+            currentStep: 2,
+            currentRoute: "results",
+            isNavigating: false,
+          }));
+        }
+      } else if (await selectRoute(result.route)) {
+        setScreen("route");
+      } else {
+        setGuideState((current) => ({
+          ...current,
+          currentStep: 2,
+          currentRoute: "results",
+          isNavigating: false,
+        }));
+      }
+      return;
+    }
+
     setGuideStep(nextStep);
-    if (screen === "route") {
-      contentRef.current?.scrollTo({ y: 0, animated: true });
-    } else if (
-      screen === "results" ||
-      (nextStep === 2 && activeRoutesPreview.length > 0)
-    ) {
+    if (nextStep === 0 && screen !== "search") {
+      setScreen("search");
+    } else if (nextStep === 2 && screen === "route") {
+      setScreen("results");
+    } else if (nextStep === 1 && screen !== "search") {
+      setScreen("search");
+    }
+    if (screen === "results") {
       contentRef.current?.scrollToEnd({ animated: true });
     } else {
       contentRef.current?.scrollTo({ y: 0, animated: true });
@@ -1269,13 +1362,15 @@ function AppContent() {
   };
 
   useEffect(() => {
-    if (activeTool !== "guide" && activeTool !== "help") return;
+    if (!guideActive) return;
     if (screen === "route") {
       contentRef.current?.scrollTo({ y: 0, animated: true });
     } else if (screen === "results") {
       contentRef.current?.scrollToEnd({ animated: true });
+    } else {
+      contentRef.current?.scrollTo({ y: 0, animated: true });
     }
-  }, [activeTool, screen, searchResults.length]);
+  }, [guideActive, screen, searchResults.length]);
   const totalActiveNetworkBuses = routes.reduce(
     (sum, item) => sum + (item.active_bus_count || 0),
     0,
@@ -1630,8 +1725,10 @@ function AppContent() {
       if (!loaded) return;
       setSelectedBusId(bus.bus_id);
       setScreen("route");
+      return true;
     } catch (error) {
       setApiError(error.message);
+      return false;
     }
   };
 
@@ -3092,16 +3189,24 @@ function AppContent() {
             </View>
           </View>
         </Modal>
-        {(activeTool === "guide" || activeTool === "help") && (
+        {guideActive && !guideCompleted && (
           <HowToUseGuide
             description={guideDescription}
             onChangeStep={changeGuideStep}
-            onClose={() => setActiveTool("")}
+            onClose={() => setGuideActive(false)}
+            onComplete={() => {
+              setGuideCompleted(true);
+              setGuideActive(false);
+            }}
+            onTargetReady={markGuideTargetReady}
+            isNavigating={guideState.isNavigating}
             rootRef={appRootRef}
             step={guideStep}
+            totalSteps={guideState.totalSteps}
             targetKey={guideTargetKey}
             targetRef={guideTargetRef}
             title={guideTitle}
+            canAdvance={guideCanAdvance}
           />
         )}
         <PhoneLoginModal
@@ -3119,9 +3224,20 @@ function AppContent() {
 }
 
 export default function App() {
+  const [guideState, setGuideState] = useState({
+    isGuideActive: false,
+    currentStep: 0,
+    currentRoute: "search",
+    totalSteps: 4,
+    isNavigating: false,
+    isGuideComplete: false,
+  });
+
   return (
     <SafeAreaProvider>
-      <AppContent />
+      <GuideControllerContext.Provider value={{ guideState, setGuideState }}>
+        <AppContent />
+      </GuideControllerContext.Provider>
     </SafeAreaProvider>
   );
 }

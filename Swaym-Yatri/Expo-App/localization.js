@@ -198,8 +198,17 @@ const translations = {
     "Send a suggestion": "सुझाव भेजें",
     "How to use the app": "ऐप इस्तेमाल करने का तरीका",
     "Choose your stops": "अपने स्टॉप चुनें",
+    "Choose your destination": "अपनी मंज़िल चुनें",
     "Find the right bus": "सही बस खोजें",
     "Follow your trip": "अपनी यात्रा देखें",
+    "Choose your starting stop. You can also search all routes without selecting stops.":
+      "शुरुआत का स्टॉप चुनें या बिना स्टॉप चुने सभी रूट खोजें।",
+    "Choose your destination stop, then continue to live bus results.":
+      "मंज़िल का स्टॉप चुनें, फिर लाइव बस परिणाम देखें।",
+    "Find buses or open an active route to see live stops, locations, arrivals, and fares.":
+      "लाइव स्टॉप, स्थान, आगमन समय और किराया देखने के लिए बसें खोजें या चालू रूट खोलें।",
+    "Tap Find buses to load matching routes and live bus information.":
+      "मिलते-जुलते रूट और लाइव बस की जानकारी पाने के लिए बसें खोजें पर टैप करें।",
     "Pick where you are starting and where you want to go. You can also search by route name or number.":
       "शुरुआत और मंज़िल चुनें। आप रूट के नाम या नंबर से भी खोज सकते हैं।",
     "Compare matching routes, active buses, and the crowd badge before choosing a bus.":
@@ -212,6 +221,12 @@ const translations = {
       "लाइव रूट की जानकारी खोलने के लिए बस कार्ड पर टैप करें।",
     "Review matching routes here. When buses are available, tap a bus card to see its live route.":
       "मिलते-जुलते रूट यहाँ देखें। बस उपलब्ध हो तो उसका लाइव रूट देखने के लिए कार्ड पर टैप करें।",
+    "Choose where your trip starts.": "अपनी यात्रा का शुरुआती स्टॉप चुनें।",
+    "Choose your destination stop.": "अपनी मंज़िल का स्टॉप चुनें।",
+    "Tap an active route to see its stops, bus locations, arrival estimates, and fares.":
+      "स्टॉप, बस की जगह, पहुँचने का अनुमान और किराया देखने के लिए चालू रूट पर टैप करें।",
+    "Choose both stops and tap Find buses to see matching routes.":
+      "मिलते-जुलते रूट देखने के लिए दोनों स्टॉप चुनें और बसें खोजें पर टैप करें।",
     "Choose your start and destination, then tap Find buses to see matching routes.":
       "शुरुआत और मंज़िल चुनें, फिर मिलते-जुलते रूट देखने के लिए बसें खोजें पर टैप करें।",
     "Choose the starting stop.": "शुरुआत का स्टॉप चुनें।",
@@ -226,6 +241,7 @@ const translations = {
       "उपलब्ध रूट देखने और यात्रा ट्रैक करने के लिए बसें खोजें।",
     "Try the highlighted control, or use Next to continue.":
       "हाइलाइट किए गए विकल्प को आज़माएँ या आगे बढ़ने के लिए आगे दबाएँ।",
+    "Locating this feature…": "इस सुविधा को खोजा जा रहा है…",
     "Your stop": "आपका स्टॉप",
     Destination: "मंज़िल",
     "STEP ": "चरण ",
@@ -481,8 +497,17 @@ const translations = {
     "Send a suggestion": "सूचना पाठवा",
     "How to use the app": "अॅप वापरण्याची पद्धत",
     "Choose your stops": "तुमचे थांबे निवडा",
+    "Choose your destination": "तुमचे गंतव्य निवडा",
     "Find the right bus": "योग्य बस शोधा",
     "Follow your trip": "तुमचा प्रवास पाहा",
+    "Choose your starting stop. You can also search all routes without selecting stops.":
+      "सुरुवातीचा थांबा निवडा किंवा थांबे न निवडता सर्व मार्ग शोधा.",
+    "Choose your destination stop, then continue to live bus results.":
+      "गंतव्याचा थांबा निवडा आणि थेट बसचे निकाल पहा.",
+    "Find buses or open an active route to see live stops, locations, arrivals, and fares.":
+      "थेट थांबे, स्थान, आगमन वेळा आणि भाडे पाहण्यासाठी बस शोधा किंवा सुरू असलेला मार्ग उघडा.",
+    "Tap Find buses to load matching routes and live bus information.":
+      "जुळणारे मार्ग आणि बसची थेट माहिती मिळवण्यासाठी बस शोधा वर टॅप करा.",
     "Pick where you are starting and where you want to go. You can also search by route name or number.":
       "सुरुवात आणि गंतव्य निवडा. मार्गाचे नाव किंवा क्रमांक वापरूनही शोधू शकता.",
     "Compare matching routes, active buses, and the crowd badge before choosing a bus.":
@@ -495,6 +520,12 @@ const translations = {
       "थेट मार्गाची माहिती पाहण्यासाठी बस कार्डवर टॅप करा.",
     "Review matching routes here. When buses are available, tap a bus card to see its live route.":
       "जुळणारे मार्ग इथे पाहा. बस उपलब्ध असल्यास तिचा थेट मार्ग पाहण्यासाठी बस कार्डवर टॅप करा.",
+    "Choose where your trip starts.": "तुमच्या प्रवासाचा सुरुवातीचा थांबा निवडा.",
+    "Choose your destination stop.": "तुमच्या गंतव्याचा थांबा निवडा.",
+    "Tap an active route to see its stops, bus locations, arrival estimates, and fares.":
+      "थांबे, बसचे स्थान, पोहोचण्याचा अंदाज आणि भाडे पाहण्यासाठी सुरू असलेल्या मार्गावर टॅप करा.",
+    "Choose both stops and tap Find buses to see matching routes.":
+      "जुळणारे मार्ग पाहण्यासाठी दोन्ही थांबे निवडा आणि बस शोधा वर टॅप करा.",
     "Choose your start and destination, then tap Find buses to see matching routes.":
       "सुरुवात आणि गंतव्य निवडा, नंतर जुळणारे मार्ग पाहण्यासाठी बस शोधा वर टॅप करा.",
     "Choose the starting stop.": "सुरुवातीचा थांबा निवडा.",
@@ -509,6 +540,7 @@ const translations = {
       "उपलब्ध मार्ग पाहण्यासाठी आणि प्रवास ट्रॅक करण्यासाठी बस शोधा.",
     "Try the highlighted control, or use Next to continue.":
       "हायलाइट केलेले बटण वापरून पाहा किंवा पुढे जाण्यासाठी पुढे दाबा.",
+    "Locating this feature…": "हे वैशिष्ट्य शोधत आहे…",
     "Your stop": "तुमचा थांबा",
     Destination: "गंतव्य",
     "STEP ": "टप्पा ",

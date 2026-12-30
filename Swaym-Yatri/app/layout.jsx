@@ -1,5 +1,6 @@
 import "leaflet/dist/leaflet.css"
 import "./globals.css"
+import GuideProvider from "@/components/GuideProvider"
 
 export const metadata = {
   title: "Swaym Yatri | Your city, connected",
@@ -25,7 +26,9 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <body>{children}</body>
+      <body>
+        <GuideProvider>{children}</GuideProvider>
+      </body>
     </html>
   )
 }
