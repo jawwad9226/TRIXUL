@@ -1,13 +1,17 @@
+import importlib.util
 import io
 import json
 import os
 import urllib.error
 from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.gis.geos import Point
 from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import override_settings
@@ -752,3 +756,155 @@ class P0AdminAuthAndRbacTests(APITestCase):
             call_command("create_admin")
             created.refresh_from_db()
             self.assertTrue(check_password("UpdatedPassword!456", created.password))
+
+
+class SecurityHardeningTests(APITestCase):
+    def setUp(self):
+        self.conductor = Employee.objects.create(
+            emp_id="cond-sec-1",
+            name="Sec Conductor",
+            role="Conductor",
+            contact="9000000010",
+        )
+        self.bus = Bus.objects.create(
+            bus_id="bus-sec-1",
+            registration_number="MH-30-SC-0001",
+            capacity_total=56,
+        )
+        self.route = Route.objects.create(route_id="route-sec-1", route_name="Sec Corridor")
+        self.stop1 = Stop.objects.create(stop_id="STP-SEC-1", stop_name="Sec One", gps_location=Point(77.0, 20.7, srid=4326))
+        self.stop2 = Stop.objects.create(stop_id="STP-SEC-2", stop_name="Sec Two", gps_location=Point(77.1, 20.7, srid=4326))
+        RouteStop.objects.create(route=self.route, stop=self.stop1, sequence=1, distance_km=0.0)
+        RouteStop.objects.create(route=self.route, stop=self.stop2, sequence=2, distance_km=10.0)
+        self.shift = Shift.objects.create(
+            shift_id="shift-sec-1",
+            emp=self.conductor,
+            bus=self.bus,
+            route=self.route,
+            status="Active",
+        )
+        token = RefreshToken.for_user(self.conductor)
+        token["user_id"] = self.conductor.emp_id
+        self.auth_header = f"Bearer {token.access_token}"
+
+    def _base_ticket_payload(self, **overrides):
+        payload = {
+            "shift_id": self.shift.shift_id,
+            "source_stop_id": self.stop1.stop_id,
+            "dest_stop_id": self.stop2.stop_id,
+            "passenger_count": 1,
+            "total_fare": "50.00",
+            "payment_method": "CASH",
+            "timestamp": timezone.now().isoformat(),
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_ticket_issue_rejects_invalid_passenger_count_and_negative_fare(self):
+        for bad_count in (0, -1):
+            resp = self.client.post(
+                "/api/v1/ticketing/issue/",
+                self._base_ticket_payload(passenger_count=bad_count),
+                format="json",
+                HTTP_AUTHORIZATION=self.auth_header,
+            )
+            self.assertEqual(resp.status_code, 400)
+            self.assertIn("passenger_count", resp.data)
+
+        neg_fare_resp = self.client.post(
+            "/api/v1/ticketing/issue/",
+            self._base_ticket_payload(total_fare="-5.00"),
+            format="json",
+            HTTP_AUTHORIZATION=self.auth_header,
+        )
+        self.assertEqual(neg_fare_resp.status_code, 400)
+        self.assertIn("total_fare", neg_fare_resp.data)
+
+    def test_ticket_issue_accepts_zero_fare_concession(self):
+        resp = self.client.post(
+            "/api/v1/ticketing/issue/",
+            self._base_ticket_payload(total_fare="0.00"),
+            format="json",
+            HTTP_AUTHORIZATION=self.auth_header,
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(Decimal(str(resp.data["total_fare"])), Decimal("0.00"))
+
+    def test_batch_sync_enforces_ticket_bounds_and_allows_zero_fare(self):
+        bad_resp = self.client.post(
+            "/api/v1/sync/batch/",
+            {
+                "shift_id": self.shift.shift_id,
+                "tickets": [
+                    {
+                        "source_stop_id": self.stop1.stop_id,
+                        "dest_stop_id": self.stop2.stop_id,
+                        "passenger_count": 0,
+                        "total_fare": "-1.00",
+                        "timestamp": timezone.now().isoformat(),
+                    }
+                ],
+            },
+            format="json",
+            HTTP_AUTHORIZATION=self.auth_header,
+        )
+        self.assertEqual(bad_resp.status_code, 400)
+
+        ok_resp = self.client.post(
+            "/api/v1/sync/batch/",
+            {
+                "shift_id": self.shift.shift_id,
+                "tickets": [
+                    {
+                        "ticket_id": "TKT-SEC-ZERO",
+                        "source_stop_id": self.stop1.stop_id,
+                        "dest_stop_id": self.stop2.stop_id,
+                        "passenger_count": 1,
+                        "total_fare": "0.00",
+                        "timestamp": timezone.now().isoformat(),
+                    }
+                ],
+            },
+            format="json",
+            HTTP_AUTHORIZATION=self.auth_header,
+        )
+        self.assertEqual(ok_resp.status_code, 201)
+        self.assertEqual(ok_resp.data["synced_count"], 1)
+
+    def _load_settings_module(self, env_overrides):
+        settings_path = Path(__file__).resolve().parent / "settings.py"
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in ("SECRET_KEY", "DEBUG", "CORS_ALLOW_ALL_ORIGINS", "CORS_ALLOWED_ORIGINS", "CSRF_TRUSTED_ORIGINS")
+        }
+        clean_env.update(env_overrides)
+        spec = importlib.util.spec_from_file_location("_trixul_settings_test", settings_path)
+        module = importlib.util.module_from_spec(spec)
+        with patch("dotenv.load_dotenv"), patch.dict(os.environ, clean_env, clear=True):
+            spec.loader.exec_module(module)
+        return module
+
+    def test_settings_fail_closed_secret_key_and_safe_cors_defaults(self):
+        for bad_key in ("", "django-insecure-change-me-test"):
+            with self.assertRaises(ImproperlyConfigured):
+                self._load_settings_module({"DEBUG": "False", "SECRET_KEY": bad_key})
+
+        prod = self._load_settings_module({
+            "DEBUG": "False",
+            "SECRET_KEY": "a-strong-non-insecure-test-key-value",
+            "CORS_ALLOWED_ORIGINS": "https://admin.example.com/ , https://app.example.com ",
+        })
+        self.assertFalse(prod.CORS_ALLOW_ALL_ORIGINS)
+        self.assertEqual(prod.CORS_ALLOWED_ORIGINS, ["https://admin.example.com", "https://app.example.com"])
+
+        prod_empty = self._load_settings_module({
+            "DEBUG": "False",
+            "SECRET_KEY": "a-strong-non-insecure-test-key-value",
+        })
+        self.assertEqual(prod_empty.CORS_ALLOWED_ORIGINS, [])
+
+        dev = self._load_settings_module({"DEBUG": "True"})
+        self.assertTrue(dev.SECRET_KEY.startswith("django-insecure-"))
+        self.assertFalse(dev.CORS_ALLOW_ALL_ORIGINS)
+        self.assertIn("http://localhost:3000", dev.CORS_ALLOWED_ORIGINS)
+        self.assertIn("http://localhost:5173", dev.CORS_ALLOWED_ORIGINS)

@@ -181,7 +181,7 @@ export default function IncidentCenter() {
     } catch (err) {
       const status = err.response?.status
       if (status === 401 || status === 403) {
-        setActionError('Admin sign-in required to resolve incidents (full Admin Auth ships next).')
+        setActionError('Admin sign-in required to resolve incidents.')
       } else {
         setActionError(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to resolve incident')
       }

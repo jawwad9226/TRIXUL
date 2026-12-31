@@ -1,4 +1,5 @@
 from django.contrib.auth.hashers import check_password
+from decimal import Decimal
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -99,8 +100,8 @@ class TicketIssueSerializer(serializers.Serializer):
     shift_id = serializers.CharField(max_length=50)
     source_stop_id = serializers.CharField(max_length=50)
     dest_stop_id = serializers.CharField(max_length=50)
-    passenger_count = serializers.IntegerField()
-    total_fare = serializers.DecimalField(max_digits=10, decimal_places=2)
+    passenger_count = serializers.IntegerField(min_value=1)
+    total_fare = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.00'))
     payment_method = serializers.CharField(max_length=50, required=False)
     timestamp = serializers.DateTimeField()
 
@@ -123,8 +124,8 @@ class BatchTicketItemSerializer(serializers.Serializer):
     ticket_id = serializers.CharField(max_length=50, required=False)
     source_stop_id = serializers.CharField(max_length=50)
     dest_stop_id = serializers.CharField(max_length=50)
-    passenger_count = serializers.IntegerField(default=1)
-    total_fare = serializers.DecimalField(max_digits=10, decimal_places=2)
+    passenger_count = serializers.IntegerField(default=1, min_value=1)
+    total_fare = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.00'))
     payment_method = serializers.CharField(max_length=50, required=False, default='CASH')
     timestamp = serializers.DateTimeField()
 
