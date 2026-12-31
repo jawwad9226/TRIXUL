@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { apiGet, apiPost } from "@/lib/api"
+import { GuideStartButton } from "@/components/GuideProvider"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -39,8 +40,8 @@ export default function LoginPage() {
       setSecondsLeft(result.expires_in)
       setMessage(
         result.delivery_mode === "console"
-          ? "Your one-minute code was printed to the backend terminal."
-          : "Enter the one-time code to continue.",
+          ? "Code printed to the backend terminal."
+          : "Enter the 6-digit code sent to your phone.",
       )
     } catch (requestError) {
       setError(requestError.message)
@@ -70,28 +71,29 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login-page">
-      <header className="topbar">
-        <Link className="brand" href="/">
-          <span className="brand-mark">s</span><span>Swaym Yatri</span>
-        </Link>
-        <Link className="quiet-link" href="/dashboard">Explore as guest</Link>
+    <main className="app-shell">
+      <header className="app-bar">
+        <div className="app-bar-left">
+          <Link aria-label="Back to tracker" className="app-bar-back" href="/">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </Link>
+          <span className="app-bar-title">Sign in</span>
+        </div>
+        <div className="app-bar-actions">
+          <GuideStartButton className="app-bar-icon-btn" />
+          <Link className="app-bar-link" href="/dashboard">Guest</Link>
+        </div>
       </header>
 
-      <section className="login-layout">
-        <div className="login-copy">
-          <span className="eyebrow"><span className="eyebrow-dot" /> YOUR CITY, CONNECTED</span>
-          <h1>Sign in with<br /><em>your phone.</em></h1>
-          <p>Verify your number with a one-time code. You can still explore public bus information as a guest.</p>
-        </div>
-
-        <section className="login-card" aria-labelledby="login-title">
-          <span className="login-card-icon" aria-hidden="true">✦</span>
-          <h2 id="login-title">{step === "phone" ? "Enter your phone number" : "Enter your code"}</h2>
-          <p className="login-card-intro">
+      <section className="login-wrap">
+        <section className="flat-card login-card" id="guide-login-card" aria-labelledby="login-title">
+          <h1 id="login-title">{step === "phone" ? "Phone sign-in" : "Enter OTP"}</h1>
+          <p className="login-sub">
             {step === "phone"
-              ? "Use international format, including the + and country code."
-              : `Code sent for ${phoneNumber}. It expires in ${secondsLeft}s.`}
+              ? "Optional — bus tracking works without signing in."
+              : `Sent to ${phoneNumber} · ${secondsLeft}s left`}
           </p>
 
           {step === "phone" ? (
@@ -103,14 +105,14 @@ export default function LoginPage() {
                 id="phone-number"
                 maxLength={16}
                 onChange={(event) => setPhoneNumber(event.target.value)}
-                pattern="\\+[1-9][0-9]{7,14}"
+                pattern="\+[1-9][0-9]{7,14}"
                 placeholder="+919876543210"
                 required
                 type="tel"
                 value={phoneNumber}
               />
-              <button className="button button-primary login-submit" disabled={busy} type="submit">
-                {busy ? "Sending code…" : "Send one-time code"} <span aria-hidden="true">→</span>
+              <button className="btn-primary btn-block" disabled={busy} type="submit">
+                {busy ? "Sending…" : "Send OTP"}
               </button>
             </form>
           ) : (
@@ -130,37 +132,38 @@ export default function LoginPage() {
                 type="text"
                 value={code}
               />
-              <button className="button button-primary login-submit" disabled={busy || secondsLeft === 0} type="submit">
-                {busy ? "Verifying…" : "Verify and continue"} <span aria-hidden="true">→</span>
+              <button className="btn-primary btn-block" disabled={busy || secondsLeft === 0} type="submit">
+                {busy ? "Verifying…" : "Verify"}
               </button>
-              <button
-                className="login-text-button"
-                disabled={busy || secondsLeft > 0}
-                onClick={sendCode}
-                type="button"
-              >
-                {secondsLeft > 0 ? `Request another code in ${secondsLeft}s` : "Send a new code"}
-              </button>
-              <button
-                className="login-text-button"
-                disabled={busy}
-                onClick={() => {
-                  setStep("phone")
-                  setCode("")
-                  setSecondsLeft(0)
-                  setMessage("")
-                  setError("")
-                }}
-                type="button"
-              >
-                Change phone number
-              </button>
+              <div className="login-links">
+                <button
+                  className="text-btn"
+                  disabled={busy || secondsLeft > 0}
+                  onClick={sendCode}
+                  type="button"
+                >
+                  {secondsLeft > 0 ? `Resend in ${secondsLeft}s` : "Resend code"}
+                </button>
+                <button
+                  className="text-btn"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep("phone")
+                    setCode("")
+                    setSecondsLeft(0)
+                    setMessage("")
+                    setError("")
+                  }}
+                  type="button"
+                >
+                  Change number
+                </button>
+              </div>
             </form>
           )}
 
-          {message && <p className="login-message" role="status">{message}</p>}
-          {error && <p className="login-error" role="alert">{error}</p>}
-          <p className="login-dev-note">Development sign-in only. Codes appear in the backend terminal; no SMS is sent.</p>
+          {message && <p className="inline-note" role="status">{message}</p>}
+          {error && <p className="inline-error" role="alert">{error}</p>}
         </section>
       </section>
     </main>

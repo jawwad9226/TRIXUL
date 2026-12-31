@@ -8,6 +8,7 @@ export default function RouteProgress({
   boardingStopId,
   currentStopSequence,
   stopEtas = {},
+  lastSyncLabel = "",
   onSelectStop,
 }) {
   const currentStopId = bus?.current_stop_id
@@ -21,76 +22,72 @@ export default function RouteProgress({
   )
 
   return (
-    <section className="route-progress" aria-label="Route stops and selected bus position">
-      <div className="route-progress-heading">
-        <b>{isBusStale ? "Stop Timeline (Stale GPS)" : "Live Stop Timeline"}</b>
-        <small>Tap any stop to set boarding point · PostGIS ETAs</small>
+    <section className="timeline-card" aria-label="Stop timeline">
+      <div className="timeline-head">
+        <span>ETA</span>
+        <span>Stop</span>
+        <span className="timeline-sync">{lastSyncLabel ? `Updated ${lastSyncLabel}` : "Tap stop to board"}</span>
       </div>
-      <ol className="route-progress-list">
+      <ol className="timeline-list">
         {stops.map((stop, index) => {
           const busAtStop = stop.stop_id === currentStopId
           const isPassed = currentStopSequence != null && stop.sequence < currentStopSequence
           const stopEta = stopEtas[stop.stop_id]
           const etaStale = isBusStale || Boolean(stopEta?.is_stale)
-          const arrivalLabel = !bus
-            ? ""
+          const timeText = !bus
+            ? "—"
             : busAtStop
-              ? (isBusStale ? "Last reported here (stale GPS)" : "Bus here now")
+              ? (isBusStale ? "Last" : "Now")
               : isPassed
-                ? "Passed"
+                ? "Done"
                 : stopEta?.eta_minutes != null
-                  ? (etaStale
-                    ? `Est. ${stopEta.arrival_time || "soon"} (stale GPS)`
-                    : `ETA ${stopEta.arrival_time || "soon"}`)
+                  ? (stopEta.arrival_time || `${stopEta.eta_minutes}m`)
                   : stopEta?.error
-                    ? "ETA unavailable"
-                    : "Calculating ETA..."
+                    ? "—"
+                    : "…"
           const isSource = stop.stop_id === firstStopId
           const isDestination = stop.stop_id === lastStopId
           const isBoardingStop = stop.stop_id === boardingStopId
           const distanceFromSource = Number(stop.distance_km) - sourceDistance
-          const distanceLabel = distanceFromSource < 0
-            ? `${Math.abs(distanceFromSource).toFixed(1)} km before origin`
-            : `${distanceFromSource.toFixed(1)} km from origin`
-          const endpointLabel = isSource ? "START" : isDestination ? "END" : ""
+          const distLabel = `${Math.abs(distanceFromSource).toFixed(0)} km${distanceFromSource < 0 ? " before" : ""}`
+          const endTag = isSource ? "START" : isDestination ? "END" : ""
 
           return (
-            <li className="route-progress-item" key={stop.stop_id}>
+            <li className="timeline-item" key={stop.stop_id}>
               <button
-                aria-label={`${stop.stop_name}, ${endpointLabel || `stop ${stop.sequence || index + 1}`}${busAtStop ? (isBusStale ? ", last reported position (stale GPS)" : ", bus here") : ""}${isBoardingStop ? ", selected boarding stop" : ", select as boarding stop"}`}
+                aria-label={`${stop.stop_name}${busAtStop ? (isBusStale ? ", last reported position (stale GPS)" : ", bus here") : ""}${isBoardingStop ? ", selected boarding stop" : ", set as boarding stop"}`}
                 aria-pressed={isBoardingStop}
-                className={`route-progress-stop ${isBoardingStop ? "route-progress-stop-selected" : ""} ${busAtStop ? (isBusStale ? "route-progress-stop-bus-stale" : "route-progress-stop-bus") : ""} ${isPassed ? "route-progress-stop-passed" : ""}`}
+                className={`timeline-row${isBoardingStop ? " is-boarding" : ""}${busAtStop ? (isBusStale ? " is-bus-stale" : " is-bus") : ""}${isPassed ? " is-passed" : ""}`}
                 onClick={() => onSelectStop(stop.stop_id)}
                 type="button"
               >
-                <span className="route-progress-step">{String(stop.sequence).padStart(2, "0")}</span>
-                <span className="route-progress-rail" aria-hidden="true">
-                  {index > 0 && <span className={`route-progress-connector-before ${isPassed || busAtStop ? "connector-active" : ""}`} />}
-                  {index < stops.length - 1 && <span className={`route-progress-connector-after ${isPassed ? "connector-active" : ""}`} />}
-                  <span className={`route-progress-dot ${isSource ? "route-progress-dot-source" : ""} ${busAtStop ? (isBusStale ? "route-progress-dot-stale" : "route-progress-dot-current") : ""}`} />
-                  {busAtStop && <span className="route-progress-bus">🚌</span>}
+                <span className={`timeline-time${isPassed ? " is-muted" : etaStale ? " is-stale" : busAtStop ? " is-live" : ""}`}>
+                  <b>{timeText}</b>
+                  {stopEta?.eta_minutes != null && !isPassed && !busAtStop && (
+                    <small>{etaStale ? "Est. stale" : `${stopEta.eta_minutes}m`}</small>
+                  )}
                 </span>
-                <span className="route-progress-copy">
+
+                <span className="timeline-rail" aria-hidden="true">
+                  {index > 0 && <span className={`rail-seg rail-top${isPassed || busAtStop ? " rail-done" : ""}${isBusStale && busAtStop ? " rail-stale" : ""}`} />}
+                  {index < stops.length - 1 && <span className={`rail-seg rail-bot${isPassed ? " rail-done" : ""}`} />}
+                  <span className={`rail-dot${busAtStop ? (isBusStale ? " dot-bus-stale" : " dot-bus") : isPassed ? " dot-done" : ""}`}>
+                    {busAtStop ? "🚌" : ""}
+                  </span>
+                </span>
+
+                <span className="timeline-copy">
                   <b>{stop.stop_name}</b>
-                  <small>{distanceLabel}{busAtStop ? (isBusStale ? " · Last reported position" : " · Live position") : ""}</small>
-                  {arrivalLabel && (
-                    <small className={`route-progress-arrival ${isPassed ? "arrival-passed" : etaStale ? "arrival-stale" : ""}`}>
-                      {arrivalLabel}
-                    </small>
-                  )}
+                  <small>
+                    {distLabel}
+                    {busAtStop ? (isBusStale ? " · Last reported" : " · Here now") : ""}
+                  </small>
                 </span>
-                <span className="route-progress-status">
-                  {busAtStop && (
-                    <span className={`stop-chip ${isBusStale ? "stop-chip-stale" : "stop-chip-live"}`}>
-                      {isBusStale ? "STALE SIGNAL" : "LIVE HERE"}
-                    </span>
-                  )}
-                  {isBoardingStop && <span className="stop-chip stop-chip-board">BOARDING</span>}
-                  {!busAtStop && !isBoardingStop && endpointLabel && (
-                    <span className={`stop-chip ${isDestination ? "stop-chip-end" : "stop-chip-start"}`}>
-                      {endpointLabel}
-                    </span>
-                  )}
+
+                <span className="timeline-tags">
+                  {isBoardingStop && <span className="tag tag-board">BOARD</span>}
+                  {!isBoardingStop && busAtStop && isBusStale && <span className="tag tag-stale">STALE</span>}
+                  {!isBoardingStop && !busAtStop && endTag && <span className="tag tag-end">{endTag}</span>}
                 </span>
               </button>
             </li>
