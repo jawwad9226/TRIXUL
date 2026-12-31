@@ -15,21 +15,15 @@ import { usePathname, useRouter } from "next/navigation"
 const guideSteps = [
   {
     route: "/",
-    target: "#guide-home-action",
-    title: "Start with bus tracking",
-    description: "Open the live tracker to search routes, stops, arrival times, and fares.",
-  },
-  {
-    route: "/dashboard",
     target: "#guide-route-search",
-    title: "Search for a trip",
-    description: "Choose an origin and destination, then find available buses and live arrival details.",
+    title: "Search for a bus",
+    description: "Type a stop name or code for From and To, then tap Find buses to check live ETAs, seats, and fares.",
   },
   {
     route: "/login",
     target: "#guide-login-card",
     title: "Optional sign-in",
-    description: "Sign in with your phone for account access. Public bus tracking remains available without signing in.",
+    description: "Sign in with your phone to access your account menu. Bus tracking works without signing in.",
   },
 ]
 
@@ -81,18 +75,25 @@ function guideReducer(state, action) {
   }
 }
 
-export function GuideStartButton({ className = "quiet-link" }) {
+export function GuideStartButton({ className = "app-bar-icon-btn" }) {
   const controller = useContext(GuideContext)
   if (!controller) throw new Error("GuideStartButton must be inside GuideProvider")
   return (
     <button
-      className={`guide-start-button ${className}`}
+      aria-label="Help guide"
+      className={className}
       onClick={controller.startGuide}
+      title="Help guide"
       type="button"
     >
-      Help guide
+      ?
     </button>
   )
+}
+
+export function useStartGuide() {
+  const controller = useContext(GuideContext)
+  return controller?.startGuide || null
 }
 
 export function useGuideTargetPrepare(routePath, prepareFn) {

@@ -2,10 +2,10 @@ export default function manifest() {
   return {
     name: "Swaym Yatri",
     short_name: "Swaym Yatri",
-    description: "Live bus tracking, ETAs, and city transit guide for commuters.",
-    start_url: "/dashboard",
+    description: "Check live bus arrivals, seat availability, and trip fares.",
+    start_url: "/",
     display: "standalone",
-    background_color: "#fbfcfa",
+    background_color: "#f6f3ed",
     theme_color: "#2c6d4f",
     icons: [
       {
