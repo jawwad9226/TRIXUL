@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { apiGet, apiPost } from "@/lib/api"
+import { GuideStartButton } from "@/components/GuideProvider"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -75,7 +76,10 @@ export default function LoginPage() {
         <Link className="brand" href="/">
           <span className="brand-mark">s</span><span>Swaym Yatri</span>
         </Link>
-        <Link className="quiet-link" href="/dashboard">Explore as guest</Link>
+        <div className="login-header-actions">
+          <GuideStartButton />
+          <Link className="quiet-link" href="/dashboard">Explore as guest</Link>
+        </div>
       </header>
 
       <section className="login-layout">
@@ -85,7 +89,7 @@ export default function LoginPage() {
           <p>Verify your number with a one-time code. You can still explore public bus information as a guest.</p>
         </div>
 
-        <section className="login-card" aria-labelledby="login-title">
+        <section className="login-card" id="guide-login-card" aria-labelledby="login-title">
           <span className="login-card-icon" aria-hidden="true">✦</span>
           <h2 id="login-title">{step === "phone" ? "Enter your phone number" : "Enter your code"}</h2>
           <p className="login-card-intro">

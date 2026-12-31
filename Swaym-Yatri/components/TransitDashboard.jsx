@@ -4,6 +4,7 @@ import Link from "next/link"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
+import { GuideStartButton, useGuideTargetPrepare } from "@/components/GuideProvider"
 import RouteProgress from "@/components/RouteProgress"
 
 const RECENT_SEARCHES_KEY = "swaym-yatri:recent-searches"
@@ -714,12 +715,14 @@ export default function TransitDashboard() {
     void executeSearch(origin, destination)
   }
 
-  function showSearch() {
+  const showSearch = useCallback(() => {
     searchRequestRef.current += 1
     searchControllerRef.current?.abort()
     setSearching(false)
     setScreen("search")
-  }
+  }, [])
+
+  useGuideTargetPrepare("/dashboard", showSearch)
 
   async function selectBus(routeItem, bus) {
     searchRequestRef.current += 1
@@ -772,20 +775,28 @@ export default function TransitDashboard() {
   return (
     <main className="dashboard-page">
       <header className="topbar dashboard-topbar">
-        <Link className="brand" href="/">
-          <span className="brand-mark">s</span><span>Swaym Yatri</span>
-        </Link>
+        <div className="dashboard-brand-group">
+          <Link aria-label="Back to home" className="back-button" href="/" title="Back to home">
+            <span aria-hidden="true">←</span>
+          </Link>
+          <Link className="brand" href="/">
+            <span className="brand-mark">s</span><span>Swaym Yatri</span>
+          </Link>
+        </div>
         <nav className="dashboard-nav" aria-label="Main navigation">
           <a className="nav-active" href="#bus-tracker" onClick={showSearch}>Live Tracker</a>
           {screen === "route" && route && <a href="#journey-summary">Fare & Fleet</a>}
         </nav>
-        {authenticated ? (
-          <button className="quiet-link quiet-button" onClick={handleLogout} type="button">
-            Sign out
-          </button>
-        ) : (
-          <Link className="quiet-link" href="/login">Sign in</Link>
-        )}
+        <div className="dashboard-header-actions">
+          <GuideStartButton />
+          {authenticated ? (
+            <button className="quiet-link quiet-button" onClick={handleLogout} type="button">
+              Sign out
+            </button>
+          ) : (
+            <Link className="quiet-link" href="/login">Sign in</Link>
+          )}
+        </div>
       </header>
 
       <section className="dashboard-intro">
@@ -815,7 +826,7 @@ export default function TransitDashboard() {
 
         {screen === "search" && (
           <>
-            <form className="route-search" onSubmit={searchRoutes}>
+            <form className="route-search" id="guide-route-search" onSubmit={searchRoutes}>
               <label className="select-field">
                 <span className="field-caption">FROM</span>
                 <span className="field-control">
@@ -1204,7 +1215,19 @@ export default function TransitDashboard() {
 
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
         <a href="#bus-tracker" onClick={showSearch}><span aria-hidden="true">↗</span><small>Tracker</small></a>
-        <a href={screen === "route" ? "#journey-summary" : "#bus-tracker"}><span aria-hidden="true">₹</span><small>Fares</small></a>
+        {screen === "route" && route ? (
+          <a href="#journey-summary"><span aria-hidden="true">₹</span><small>Fares</small></a>
+        ) : (
+          <button
+            aria-label="Fares available after selecting a bus"
+            className="mobile-nav-disabled"
+            disabled
+            title="Select a bus to view fares"
+            type="button"
+          >
+            <span aria-hidden="true">₹</span><small>Fares</small>
+          </button>
+        )}
         <Link href="/login"><span aria-hidden="true">✦</span><small>{authenticated ? "Account" : "Sign in"}</small></Link>
       </nav>
     </main>

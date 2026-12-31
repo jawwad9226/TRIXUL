@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { GuideStartButton } from "@/components/GuideProvider"
 
 const highlights = [
   { icon: "↗", title: "Live bus tracking", detail: "Real-time GPS positions from ETM telemetry" },
@@ -14,7 +15,10 @@ export default function HomePage() {
           <span className="brand-mark">s</span>
           <span>Swaym Yatri</span>
         </Link>
-        <Link className="quiet-link" href="/login">Sign in</Link>
+        <div className="welcome-header-actions">
+          <GuideStartButton />
+          <Link className="quiet-link" href="/login">Sign in</Link>
+        </div>
       </header>
 
       <section className="welcome-hero">
@@ -23,7 +27,7 @@ export default function HomePage() {
           <h1>Everyday bus<br />travel, <em>made clear.</em></h1>
           <p>Track active buses on your route, check live seat occupancy, and view accurate stop arrival times powered by PostGIS.</p>
           <div className="hero-actions">
-            <Link className="button button-primary button-large" href="/dashboard">
+            <Link className="button button-primary button-large" href="/dashboard" id="guide-home-action">
               Track live buses <span aria-hidden="true">→</span>
             </Link>
           </div>

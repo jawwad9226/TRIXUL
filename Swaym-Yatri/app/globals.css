@@ -23,6 +23,25 @@ a { color: inherit; text-decoration: none; }
 button, select { font: inherit; }
 button, a, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid #72b395; outline-offset: 2px; }
+.welcome-header-actions, .dashboard-header-actions, .login-header-actions { display: flex; align-items: center; gap: 18px; }
+.dashboard-brand-group { display: flex; align-items: center; gap: 12px; }
+.back-button { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border: 1px solid #d6e4da; border-radius: 10px; background: white; color: var(--green-deep); font-size: 21px; line-height: 1; }
+.back-button:hover { border-color: #9dc4ab; background: var(--green-soft); }
+.guide-start-button { padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--green-deep); font-size: 13px; font-weight: 700; cursor: pointer; }
+.guide-start-button:hover { background: var(--green-soft); }
+.guide-layer { position: fixed; z-index: 2000; inset: 0; pointer-events: none; }
+.guide-spotlight { position: fixed; z-index: 2000; border: 3px solid #69d59c; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(12, 22, 16, .68), 0 0 18px rgba(105, 213, 156, .8); pointer-events: none; }
+.guide-card { position: fixed; z-index: 2001; width: min(360px, calc(100vw - 24px)); max-height: min(280px, calc(100vh - 24px)); overflow: auto; padding: 16px; border: 1px solid #dce9df; border-radius: 16px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, .24); color: var(--ink); pointer-events: auto; }
+.guide-card-header, .guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guide-card-header { color: var(--green); font-size: 11px; font-weight: 900; letter-spacing: .7px; }
+.guide-card-header button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 8px; background: #edf4ee; color: var(--ink); font-size: 23px; cursor: pointer; }
+.guide-card h2 { margin: 8px 0 6px; font-size: 18px; }
+.guide-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.guide-status { display: block; margin-top: 9px; color: var(--green); font-size: 11px; font-weight: 700; }
+.guide-actions { justify-content: flex-end; margin-top: 14px; }
+.guide-actions button { min-height: 40px; padding: 0 13px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+.guide-actions button:disabled { opacity: .45; cursor: default; }
+.guide-actions .guide-next { background: var(--green); color: white; }
 
 @keyframes livePulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(44, 109, 79, 0.35); }
@@ -390,6 +409,10 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .welcome-page, .dashboard-page, .login-page { width: calc(100% - 24px); }
   .topbar { height: 60px; }
   .brand { gap: 8px; font-size: 15px; }
+  .welcome-header-actions, .dashboard-header-actions, .login-header-actions { gap: 8px; }
+  .guide-start-button { min-height: 44px; padding: 7px 6px; font-size: 12px; }
+  .dashboard-brand-group { gap: 8px; }
+  .back-button { min-width: 44px; min-height: 44px; }
   .dashboard-topbar { position: sticky; z-index: 500; top: 0; background: rgba(247, 250, 248, .94); backdrop-filter: blur(12px); }
   .dashboard-nav { display: none; }
   .dashboard-intro { flex-direction: column; align-items: flex-start; padding: 18px 0 14px; }
@@ -410,7 +433,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .search-results-heading { align-items: flex-start; gap: 8px; }
   .search-results-heading h2 { font-size: 19px; }
   .search-results-heading p { font-size: 12px; }
-  .search-results-heading .results-back-button { min-height: 40px; padding: 0 10px; font-size: 12px; }
+  .search-results-heading .results-back-button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 12px; }
   .search-bus-option { min-height: 68px; gap: 8px; padding: 9px; }
   .search-bus-icon { width: 32px; height: 32px; border-radius: 9px; font-size: 17px; }
   .search-bus-copy b { font-size: 12px; }
@@ -421,7 +444,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .route-screen-heading { align-items: flex-start; margin: 4px 12px 14px; padding: 0; }
   .route-screen-heading > div { max-width: 55vw; }
   .route-screen-heading > div > b, .route-screen-heading > div > span, .route-screen-heading > div > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .route-screen-heading .results-back-button { flex: 0 0 auto; min-height: 40px; padding: 0 9px; font-size: 11px; }
+  .route-screen-heading .results-back-button { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 9px; font-size: 11px; }
   .route-overview-heading { align-items: flex-start; gap: 8px; }
   .route-overview-heading b { max-width: 58vw; font-size: 14px; }
   .route-fare-chip { padding: 5px 8px; font-size: 10px; }
@@ -445,8 +468,9 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .dashboard-footer { flex-direction: column; text-align: center; padding-bottom: 10px; }
   .mobile-bottom-nav { position: fixed; z-index: 1000; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(3, 1fr); min-height: calc(64px + env(safe-area-inset-bottom)); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid #dce6df; background: rgba(255, 255, 255, .97); box-shadow: 0 -5px 20px rgba(27, 45, 40, .07); backdrop-filter: blur(14px); }
   .mobile-bottom-nav a { display: flex; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 10px; color: var(--muted); }
+  .mobile-bottom-nav .mobile-nav-disabled { display: flex; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: not-allowed; }
   .mobile-bottom-nav a:active { background: var(--green-soft); }
-  .mobile-bottom-nav a > span { font-size: 18px; line-height: 1; }
+  .mobile-bottom-nav a > span, .mobile-bottom-nav .mobile-nav-disabled > span { font-size: 18px; line-height: 1; }
   .mobile-bottom-nav small { font-size: 11px; font-weight: 700; }
   .dashboard-page { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
