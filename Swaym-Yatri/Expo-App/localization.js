@@ -35,6 +35,8 @@ const translations = {
     "YOUR TRIP": "आपकी यात्रा",
     "Choose a bus": "बस चुनें",
     "Edit stops": "स्टॉप बदलें",
+    "Show map": "नक्शा दिखाएँ",
+    "Hide map": "नक्शा छिपाएँ",
     "Live bus map": "बसों का लाइव नक्शा",
     "No routes match these stops. Try changing or swapping them.":
       "इन स्टॉप के लिए कोई रूट नहीं मिला। स्टॉप बदलकर फिर देखें।",
@@ -336,6 +338,8 @@ const translations = {
     "YOUR TRIP": "तुमचा प्रवास",
     "Choose a bus": "बस निवडा",
     "Edit stops": "थांबे बदला",
+    "Show map": "नकाशा दाखवा",
+    "Hide map": "नकाशा लपवा",
     "Live bus map": "बसचा थेट नकाशा",
     "No routes match these stops. Try changing or swapping them.":
       "या थांब्यांसाठी मार्ग सापडला नाही. थांबे बदलून पुन्हा पाहा.",

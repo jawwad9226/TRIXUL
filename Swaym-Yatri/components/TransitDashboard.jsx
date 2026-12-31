@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { apiGet, apiPost } from "@/lib/api"
 import { GuideStartButton } from "@/components/GuideProvider"
 import RouteProgress from "@/components/RouteProgress"
@@ -13,6 +13,30 @@ const LiveBusMap = dynamic(() => import("@/components/LiveBusMap"), {
   loading: () => <p className="live-map-loading">Loading live map…</p>,
 })
 const SEARCH_REFRESH_INTERVAL_MS = 10_000
+
+function MapDisclosure({ stops, buses }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const mapId = useId()
+
+  return (
+    <div className="map-disclosure">
+      <button
+        aria-controls={mapId}
+        aria-expanded={isOpen}
+        className="map-toggle-button"
+        onClick={() => setIsOpen((open) => !open)}
+        type="button"
+      >
+        {isOpen ? "Hide map" : "Show map"}
+      </button>
+      {isOpen && (
+        <div id={mapId}>
+          <LiveBusMap stops={stops} buses={buses} />
+        </div>
+      )}
+    </div>
+  )
+}
 
 function getCrowdTier(bus) {
   if (bus?.passenger_count == null) {
@@ -852,7 +876,7 @@ export default function TransitDashboard() {
                 <p className="search-results-message">No active buses are available for this trip right now.</p>
               ) : null}
               {searchResults.length > 0 && (
-                <LiveBusMap stops={searchMapData.stops} buses={searchMapData.buses} />
+                <MapDisclosure stops={searchMapData.stops} buses={searchMapData.buses} />
               )}
             </div>
           </section>
@@ -1001,7 +1025,7 @@ export default function TransitDashboard() {
                   </div>
                 )}
               </div>
-              <LiveBusMap stops={route.route_stops || []} buses={buses} />
+              <MapDisclosure stops={route.route_stops || []} buses={buses} />
             </div>
           </>
         )}

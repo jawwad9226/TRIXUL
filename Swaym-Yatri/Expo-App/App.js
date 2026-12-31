@@ -189,6 +189,26 @@ const View = ThemedView;
 const Pressable = ThemedPressable;
 const TextInput = ThemedTextInput;
 
+function MapDisclosure({ children }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <View style={styles.mapDisclosure}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isOpen }}
+        onPress={() => setIsOpen((open) => !open)}
+        style={[styles.backButton, styles.mapToggleButton]}
+      >
+        <Text style={styles.backButtonText}>
+          {isOpen ? "Hide map" : "Show map"}
+        </Text>
+      </Pressable>
+      {isOpen ? children : null}
+    </View>
+  );
+}
+
 function isLocalDevelopmentHost(hostname) {
   return (
     hostname === "localhost" ||
@@ -2093,14 +2113,16 @@ function AppContent() {
                   <Text style={styles.backButtonText}>Edit stops</Text>
                 </Pressable>
               </View>
-              <View style={styles.mapCard}>
-                <Text style={styles.fieldLabel}>Live bus map</Text>
-                <TransitMap
-                  buses={resultMapBuses}
-                  stops={resultMapStops}
-                  tileUrl={CONFIGURED_MAP_TILE_URL}
-                />
-              </View>
+              <MapDisclosure>
+                <View style={styles.mapCard}>
+                  <Text style={styles.fieldLabel}>Live bus map</Text>
+                  <TransitMap
+                    buses={resultMapBuses}
+                    stops={resultMapStops}
+                    tileUrl={CONFIGURED_MAP_TILE_URL}
+                  />
+                </View>
+              </MapDisclosure>
               {loadingSearch ? (
                 <ActivityIndicator
                   color={isDarkTheme ? "#83c89c" : "#357764"}
@@ -2299,14 +2321,16 @@ function AppContent() {
                             onSelectStop={setSelectedStopId}
                           />
                         </View>
-                        <View style={styles.mapCard}>
-                          <Text style={styles.fieldLabel}>Live bus map</Text>
-                          <TransitMap
-                            buses={selectedMapBuses}
-                            stops={routeDetail.route_stops}
-                            tileUrl={CONFIGURED_MAP_TILE_URL}
-                          />
-                        </View>
+                        <MapDisclosure>
+                          <View style={styles.mapCard}>
+                            <Text style={styles.fieldLabel}>Live bus map</Text>
+                            <TransitMap
+                              buses={selectedMapBuses}
+                              stops={routeDetail.route_stops}
+                              tileUrl={CONFIGURED_MAP_TILE_URL}
+                            />
+                          </View>
+                        </MapDisclosure>
 
                         {selectedBus && (
                           <View style={styles.busStatusCard}>
@@ -4140,6 +4164,12 @@ const baseStyles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "800",
     marginTop: 4,
+  },
+  mapDisclosure: {
+    gap: 8,
+  },
+  mapToggleButton: {
+    alignSelf: "flex-start",
   },
   mapCard: {
     gap: 7,

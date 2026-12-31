@@ -307,6 +307,9 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .live-map-loading, .live-map-message { margin: 12px 0; padding: 12px; border-radius: 10px; background: #f1f8f3; color: var(--muted); font-size: 12px; }
 .live-map-bus-marker { border: 0; background: transparent; font-size: 25px; line-height: 34px; text-align: center; }
 .live-map-bus-marker span { display: block; width: 34px; height: 34px; border: 2px solid #fff; border-radius: 50%; background: var(--green); box-shadow: 0 2px 8px rgba(0, 0, 0, .28); }
+.map-disclosure { display: grid; gap: 8px; }
+.map-toggle-button { min-height: 42px; padding: 0 13px; border: 1px solid #d6e4da; border-radius: 9px; background: white; color: var(--green-deep); font-size: 13px; font-weight: 800; cursor: pointer; }
+.map-toggle-button:hover { background: var(--green-soft); }
 .results-back-button { min-height: 42px; padding: 0 13px; border: 1px solid #d6e4da; border-radius: 9px; background: white; color: var(--green-deep); font-size: 13px; font-weight: 800; cursor: pointer; }
 .results-back-button:hover { background: var(--green-soft); }
 .route-screen-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 22px 14px; color: var(--muted); font-size: 13px; font-weight: 700; }
