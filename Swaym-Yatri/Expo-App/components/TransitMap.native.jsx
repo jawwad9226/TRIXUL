@@ -112,14 +112,6 @@ export default function TransitMap({ buses = [], stops = [], tileUrl = "" }) {
           language,
         )}
       </Text>
-      {!tileUrl ? (
-        <Text style={styles.notice}>
-          {translateText(
-            "Configure NEXT_PUBLIC_MAP_TILE_URL for a consistent tile layer.",
-            language,
-          )}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -140,5 +132,4 @@ const styles = StyleSheet.create({
   },
   emptyText: { color: "#52645a", fontSize: 13, textAlign: "center" },
   attribution: { color: "#788780", fontSize: 10, textAlign: "right" },
-  notice: { color: "#788780", fontSize: 10 },
 });

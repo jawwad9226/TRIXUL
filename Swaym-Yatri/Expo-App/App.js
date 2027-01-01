@@ -32,6 +32,10 @@ import { LanguageContext, translateText } from "./localization";
 import EverydayPhrasebook from "./components/EverydayPhrasebook";
 import HowToUseGuide from "./components/HowToUseGuide";
 import TransitMap from "./components/TransitMap";
+import {
+  getRecentStops,
+  getStopSuggestions,
+} from "./utils/stopSearch";
 
 const CONFIGURED_API_BASE_URL =
   Constants.expoConfig?.extra?.apiBaseUrl ||
@@ -52,7 +56,6 @@ const demoOrganizations = [
   "Demo Organization B",
 ];
 const ThemeContext = createContext(false);
-const GuideControllerContext = createContext(null);
 
 const darkColorTokens = {
   color: {
@@ -142,18 +145,17 @@ function ThemedText({ style, ...props }) {
   );
 }
 
-function ThemedView({ style, targetRef, ...props }) {
+function ThemedView({ style, ...props }) {
   const dark = useContext(ThemeContext);
   return (
     <NativeView
       {...props}
-      ref={targetRef}
       style={themeStyle(style, dark)}
     />
   );
 }
 
-function ThemedPressable({ style, targetRef, ...props }) {
+function ThemedPressable({ style, ...props }) {
   const dark = useContext(ThemeContext);
   const language = useContext(LanguageContext);
   const themed =
@@ -163,7 +165,6 @@ function ThemedPressable({ style, targetRef, ...props }) {
   return (
     <NativePressable
       {...props}
-      ref={targetRef}
       accessibilityLabel={translateText(props.accessibilityLabel, language)}
       accessibilityHint={translateText(props.accessibilityHint, language)}
       style={themed}
@@ -269,9 +270,8 @@ async function apiRequest(path, options = {}) {
   return payload;
 }
 
-async function fetchMatchingRoutes(query, originStopId, destinationStopId, signal) {
+async function fetchMatchingRoutes(originStopId, destinationStopId, signal) {
   const params = new URLSearchParams();
-  if (query.trim()) params.set("q", query.trim());
   if (originStopId && destinationStopId) {
     params.set("origin_stop_id", originStopId);
     params.set("destination_stop_id", destinationStopId);
@@ -491,15 +491,14 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
           >
             <Text style={styles.loginModalCloseText}>×</Text>
           </Pressable>
-          <Text style={styles.loginModalEyebrow}>SWAYM YATRI</Text>
           <Text style={styles.loginModalTitle}>
             {step === "phone" ? "Sign in with your phone" : "Enter your code"}
           </Text>
-          <Text style={styles.loginModalCopy}>
-            {step === "phone"
-              ? "Enter your number in international format, including + and country code."
-              : `Code expires in ${secondsLeft}s.`}
-          </Text>
+          {step === "code" ? (
+            <Text style={styles.loginModalCopy}>
+              Code expires in {secondsLeft}s.
+            </Text>
+          ) : null}
 
           {step === "phone" ? (
             <>
@@ -575,10 +574,6 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
               {error}
             </Text>
           ) : null}
-          <Text style={styles.loginDevNote}>
-            Development sign-in only. No SMS is sent; codes appear in the
-            backend terminal.
-          </Text>
         </View>
       </View>
     </Modal>
@@ -590,18 +585,18 @@ function Button({
   onPress,
   secondary = false,
   disabled = false,
-  targetRef,
+  style,
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      targetRef={targetRef}
       style={({ pressed }) => [
         styles.button,
         secondary && styles.buttonSecondary,
         disabled && styles.buttonDisabled,
+        style,
         pressed && !disabled && styles.buttonPressed,
       ]}
     >
@@ -622,143 +617,144 @@ function StopSelector({
   loading,
   onRetry,
   containerStyle,
-  targetRef,
+  recentStopIds,
 }) {
-  const [visible, setVisible] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [stopSearch, setStopSearch] = useState("");
   const stopSearchInputRef = useRef(null);
-  const selectedStop = stops.find((stop) => stop.stop_id === value);
-  const sortedStops = [...stops].sort((left, right) =>
-    left.stop_name.localeCompare(right.stop_name, undefined, {
-      sensitivity: "base",
-    }),
-  );
-  const matchingStops = sortedStops.filter((stop) =>
-    stop.stop_name
-      .toLocaleLowerCase()
-      .includes(stopSearch.trim().toLocaleLowerCase()),
-  );
+  const selectedStop = stops.find((stop) => stop?.stop_id === value);
+  const recentStops = getRecentStops(stops, value, recentStopIds);
+  const matchingStops = stopSearch.trim()
+    ? getStopSuggestions(stops, stopSearch, 4)
+    : recentStops.slice(0, 4);
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!expanded) return undefined;
     const focusTimer = setTimeout(
       () => stopSearchInputRef.current?.focus(),
-      180,
+      120,
     );
     return () => clearTimeout(focusTimer);
-  }, [visible]);
+  }, [expanded]);
   const openSelector = () => {
-    if (stops.length) {
-      setStopSearch("");
-      setVisible(true);
-    } else onRetry();
+    if (!stops.length) {
+      onRetry();
+      return;
+    }
+    setStopSearch("");
+    setExpanded(true);
+  };
+  const selectStop = (stopId) => {
+    onChange(stopId);
+    setExpanded(false);
+    setStopSearch("");
   };
 
   return (
     <View style={[styles.stopSelector, containerStyle]}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selectedStop?.stop_name || "Any stop"}. Tap to choose.`}
-        disabled={loading && !stops.length}
-        onPress={openSelector}
-        targetRef={targetRef}
-        style={styles.stopSelectButton}
-      >
-        <Text numberOfLines={1} style={styles.stopSelectValue}>
-          {loading && !stops.length
-            ? "Loading stops…"
-            : selectedStop?.stop_name || "Any stop"}
-        </Text>
-        <Text style={styles.stopSelectChevron}>
-          {stops.length ? "⌄" : loading ? "…" : "↻"}
-        </Text>
-      </Pressable>
-      {!stops.length && !loading && (
-        <Text style={styles.stopUnavailable}>
-          Stops unavailable · tap to retry
-        </Text>
-      )}
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setVisible(false)}
-        transparent
-        visible={visible}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            accessibilityLabel="Close stop selection"
-            onPress={() => setVisible(false)}
-            style={styles.modalDismiss}
+      {expanded ? (
+        <View style={[styles.stopSelectButton, styles.stopSearchField]}>
+          <TextInput
+            accessibilityLabel={`Search ${label.toLowerCase()} stop`}
+            autoCapitalize="words"
+            onChangeText={setStopSearch}
+            placeholder="Type a stop name"
+            placeholderTextColor="#7b8c91"
+            ref={stopSearchInputRef}
+            returnKeyType="search"
+            style={styles.stopSearchInput}
+            value={stopSearch}
           />
-          <View style={styles.stopPicker}>
-            <View style={styles.stopPickerHeading}>
-              <View>
-                <Text style={styles.stopPickerTitle}>
-                  Choose {label.toLowerCase()} stop
-                </Text>
-                <Text style={styles.stopPickerCaption}>
-                  Select a stop for your journey
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setVisible(false)}
-                style={styles.modalClose}
-              >
-                <Text style={styles.modalCloseText}>×</Text>
-              </Pressable>
-            </View>
-            <TextInput
-              accessibilityLabel="Search stops by name"
-              autoCapitalize="words"
-              autoFocus
-              onChangeText={setStopSearch}
-              placeholder="Type a stop name"
-              placeholderTextColor="#7b8c91"
-              returnKeyType="search"
-              ref={stopSearchInputRef}
-              style={styles.stopSearchInput}
-              value={stopSearch}
-            />
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {[{ stop_id: "", stop_name: "Any stop" }, ...matchingStops].map(
-                (stop) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: stop.stop_id === value }}
-                    key={stop.stop_id}
-                    onPress={() => {
-                      onChange(stop.stop_id);
-                      setVisible(false);
-                    }}
-                    style={[
-                      styles.stopOption,
-                      stop.stop_id === value && styles.stopOptionSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.stopOptionText,
-                        stop.stop_id === value && styles.stopOptionTextSelected,
-                      ]}
-                    >
-                      {stop.stop_name}
-                    </Text>
-                    {stop.stop_id === value && (
-                      <Text style={styles.stopOptionCheck}>✓</Text>
-                    )}
-                  </Pressable>
-                ),
-              )}
-              {matchingStops.length === 0 && stopSearch.trim() ? (
-                <Text style={styles.stopSearchEmpty}>
-                  No stops match “{stopSearch.trim()}”.
-                </Text>
-              ) : null}
-            </ScrollView>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close stop suggestions"
+            hitSlop={8}
+            onPress={() => {
+              setExpanded(false);
+              setStopSearch("");
+            }}
+          >
+            <Text style={styles.stopSearchClose}>×</Text>
+          </Pressable>
         </View>
-      </Modal>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${selectedStop?.stop_name || "Any stop"}. Tap to choose stops.`}
+          accessibilityState={{ expanded: false }}
+          disabled={loading && !stops.length}
+          onPress={openSelector}
+          style={styles.stopSelectButton}
+        >
+          <Text numberOfLines={1} style={styles.stopSelectValue}>
+            {loading && !stops.length
+              ? "Loading stops…"
+              : selectedStop?.stop_name || "Any stop"}
+          </Text>
+          <Text style={styles.stopSelectChevron}>
+            {stops.length ? "⌄" : loading ? "…" : "↻"}
+          </Text>
+        </Pressable>
+      )}
+      {expanded && (
+        <View style={styles.stopInlinePicker}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: !value }}
+            onPress={() => selectStop("")}
+            style={[styles.stopOption, !value && styles.stopOptionSelected]}
+          >
+            <Text
+              style={[
+                styles.stopOptionText,
+                !value && styles.stopOptionTextSelected,
+              ]}
+            >
+              Any stop
+            </Text>
+            {!value ? (
+              <Text style={styles.stopOptionCheck}>✓</Text>
+            ) : null}
+          </Pressable>
+          {matchingStops.length > 0 ? (
+            <Text style={styles.stopSuggestionHeading}>
+              {stopSearch.trim() ? "Suggestions" : "Recent stops"}
+            </Text>
+          ) : null}
+          {matchingStops.map((stop) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: stop.stop_id === value }}
+              key={stop.stop_id}
+              onPress={() => selectStop(stop.stop_id)}
+              style={[
+                styles.stopOption,
+                stop.stop_id === value && styles.stopOptionSelected,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.stopOptionText,
+                  stop.stop_id === value && styles.stopOptionTextSelected,
+                ]}
+              >
+                {stop.stop_name}
+              </Text>
+              {stop.stop_id === value && (
+                <Text style={styles.stopOptionCheck}>✓</Text>
+              )}
+            </Pressable>
+          ))}
+          {matchingStops.length === 0 && stopSearch.trim() ? (
+            <Text style={styles.stopSearchEmpty}>
+              No stops match “{stopSearch.trim()}”.
+            </Text>
+          ) : null}
+        </View>
+      )}
+      {!stops.length && !loading && (
+        <Text style={styles.stopUnavailable}>Stops unavailable.</Text>
+      )}
     </View>
   );
 }
@@ -785,9 +781,6 @@ function RouteProgress({
     <View style={styles.progressPanel}>
       <View style={styles.progressHeading}>
         <Text style={styles.progressTitle}>Estimated stop arrivals</Text>
-        <Text style={styles.progressSubtitle}>
-          Tap a stop to board · times are estimates
-        </Text>
       </View>
       {stops.map((stop, index) => {
         const isCurrentStop = stop.stop_id === bus?.current_stop_id;
@@ -870,46 +863,13 @@ function RouteProgress({
 }
 
 function AppContent() {
-  const guideController = useContext(GuideControllerContext);
-  const { guideState, setGuideState } = guideController;
-  const guideActive = guideState.isGuideActive;
-  const guideStep = guideState.currentStep;
-  const guideCompleted = guideState.isGuideComplete;
-  const setGuideActive = (isGuideActive) =>
-    setGuideState((current) => ({
-      ...current,
-      isGuideActive,
-      isNavigating: isGuideActive ? current.isNavigating : false,
-    }));
-  const setGuideStep = (currentStep) =>
-    setGuideState((current) => ({
-      ...current,
-      currentStep,
-      currentRoute: screen,
-      isNavigating: current.isGuideActive,
-    }));
-  const setGuideCompleted = (isGuideComplete) =>
-    setGuideState((current) => ({ ...current, isGuideComplete }));
-  const markGuideTargetReady = useCallback(
-    () => setGuideState((current) => ({ ...current, isNavigating: false })),
-    [setGuideState],
-  );
   const { width: windowWidth } = useWindowDimensions();
   const systemColorScheme = useColorScheme();
   const contentRef = useRef(null);
-  const appRootRef = useRef(null);
-  const fromStopTargetRef = useRef(null);
-  const toStopTargetRef = useRef(null);
-  const findBusesTargetRef = useRef(null);
-  const resultsTargetRef = useRef(null);
-  const resultsFallbackTargetRef = useRef(null);
-  const activeRouteTargetRef = useRef(null);
-  const routeProgressTargetRef = useRef(null);
   const drawerWidth = Math.min(windowWidth * 0.84, 340);
   const [drawerOffset] = useState(() => new Animated.Value(-drawerWidth));
   const [routes, setRoutes] = useState([]);
   const [stops, setStops] = useState([]);
-  const [query, setQuery] = useState("");
   const [originStopId, setOriginStopId] = useState("");
   const [destinationStopId, setDestinationStopId] = useState("");
   const [selectedRoute, setSelectedRoute] = useState(null);
@@ -927,6 +887,7 @@ function AppContent() {
   const [lastRefresh, setLastRefresh] = useState(null);
   const [loginVisible, setLoginVisible] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [guideVisible, setGuideVisible] = useState(false);
   const [screen, setScreenState] = useState("search");
   const [searchResults, setSearchResults] = useState([]);
   const [loadingSearch, setLoadingSearch] = useState(false);
@@ -942,42 +903,41 @@ function AppContent() {
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackKind, setFeedbackKind] = useState("Feedback");
+  const recentStopIds = useMemo(
+    () =>
+      [...new Set(
+        recentSearches.flatMap((search) => [
+          search.originStopId,
+          search.destinationStopId,
+        ]),
+      )]
+        .filter(Boolean)
+        .slice(0, 4),
+    [recentSearches],
+  );
   const searchRequestRef = useRef(0);
   const searchAbortRef = useRef(null);
   const searchResultsRef = useRef(searchResults);
   const searchCriteriaRef = useRef(null);
-  searchResultsRef.current = searchResults;
-  const setScreen = (nextScreen) => {
-    const resolvedScreen =
-      typeof nextScreen === "function" ? nextScreen(screen) : nextScreen;
-    if (resolvedScreen === screen) return;
-    setScreenState(resolvedScreen);
-    setGuideState((current) => ({
-      ...current,
-      currentRoute: resolvedScreen,
-      currentStep: current.isGuideActive
-        ? resolvedScreen === "search"
-          ? current.currentStep < 2
-            ? current.currentStep
-            : 0
-          : { results: 2, route: 3 }[resolvedScreen] ??
-            current.currentStep
-        : current.currentStep,
-      isNavigating: current.isGuideActive,
-    }));
-  };
+  useEffect(() => {
+    searchResultsRef.current = searchResults;
+  }, [searchResults]);
+  const setScreen = useCallback(
+    (nextScreen) => {
+      const resolvedScreen =
+        typeof nextScreen === "function" ? nextScreen(screen) : nextScreen;
+      if (resolvedScreen === screen) return;
+      setScreenState(resolvedScreen);
+    },
+    [screen],
+  );
   const isDarkTheme =
     theme === "dark" || (theme === "system" && systemColorScheme === "dark");
 
   const openGuide = () => {
-    setGuideState((current) => ({
-      ...current,
-      isGuideActive: true,
-      isGuideComplete: false,
-      currentStep: { search: 0, results: 2, route: 3 }[screen] ?? 0,
-      currentRoute: screen,
-      isNavigating: true,
-    }));
+    setDrawerVisible(false);
+    setActiveTool("");
+    setGuideVisible(true);
   };
 
   useEffect(() => {
@@ -1034,7 +994,7 @@ function AppContent() {
     searchAbortRef.current?.abort();
     searchAbortRef.current = null;
     return undefined;
-  }, [screen]);
+  }, [screen, setScreen]);
 
   useEffect(
     () => () => {
@@ -1074,15 +1034,14 @@ function AppContent() {
       },
     );
     return () => subscription.remove();
-  }, [screen]);
+  }, [screen, setScreen]);
 
   const loadRoutes = useCallback(
-    async (search = "", originId = "", destinationId = "") => {
+    async (originId = "", destinationId = "") => {
       setLoadingRoutes(true);
       setApiError("");
       try {
         const matchingRoutes = await fetchMatchingRoutes(
-          search,
           originId,
           destinationId,
         );
@@ -1252,13 +1211,6 @@ function AppContent() {
     routeDetail?.route_stops?.find(
       (stop) => stop.stop_id === destinationStopId,
     ) || routeDetail?.route_stops?.[routeDetail?.route_stops?.length - 1];
-  const segmentDistanceKm =
-    boardingStop && targetEndStop
-      ? Math.max(
-          0,
-          Number(targetEndStop.distance_km) - Number(boardingStop.distance_km),
-        )
-      : null;
   const segmentFare =
     boardingStop && targetEndStop
       ? routeDetail?.fares?.find(
@@ -1267,130 +1219,9 @@ function AppContent() {
             item.to_stop_id === targetEndStop.stop_id,
         ) || null
       : null;
-  const adminDiscountPct = Number(
-    routeDetail?.fare_rule?.discount_percentage || 0,
-  );
   const activeRoutesPreview = routes.filter(
     (item) => item.active_bus_count > 0,
   );
-  const guideTargetRef =
-    screen === "route"
-      ? routeProgressTargetRef
-      : screen === "results"
-        ? searchResults.length
-          ? resultsTargetRef
-          : resultsFallbackTargetRef
-        : guideStep === 0
-          ? fromStopTargetRef
-          : guideStep === 1
-            ? toStopTargetRef
-            : guideStep === 2 && activeRoutesPreview.length
-              ? activeRouteTargetRef
-              : findBusesTargetRef;
-  const guideTitle =
-    screen === "route"
-      ? "Follow your trip"
-      : screen === "results"
-        ? "Find the right bus"
-        : ["Choose your stops", "Choose your destination", "Find buses"][
-            guideStep
-          ];
-  const guideDescription =
-    screen === "route"
-      ? "Follow the real route stops here. Select your boarding stop and check arrival estimates."
-      : screen === "results" && searchResults.length
-        ? "Tap a bus card to open its live route details."
-        : screen === "results"
-          ? "Review matching routes here. When buses are available, tap a bus card to see its live route."
-          : guideStep === 0
-            ? "Choose your starting stop. You can also search all routes without selecting stops."
-            : guideStep === 1
-              ? "Choose your destination stop, then continue to live bus results."
-              : activeRoutesPreview.length
-                ? "Find buses or open an active route to see live stops, locations, arrivals, and fares."
-                : "Tap Find buses to load matching routes and live bus information.";
-  const guideTargetKey = `${screen}-${guideStep}-${searchResults.length}-${activeRoutesPreview.length}`;
-  const guideCanAdvance =
-    !(screen === "results" && guideStep === 2) ||
-    (!loadingSearch && searchResults.length > 0);
-
-  const changeGuideStep = async (nextStep) => {
-    if (nextStep === 2 && screen === "search") {
-      if (Boolean(originStopId) !== Boolean(destinationStopId)) {
-        setApiError("Choose both a source and destination, or clear both.");
-        return;
-      }
-      setGuideState((current) => ({
-        ...current,
-        currentStep: 2,
-        currentRoute: "results",
-        isNavigating: true,
-      }));
-      await runSearch({ query, originStopId, destinationStopId });
-      return;
-    }
-
-    if (nextStep === 3 && screen === "results") {
-      const result = searchResults.find((item) => item.buses.length) ||
-        searchResults[0];
-      if (!result) {
-        setApiError("No matching route is available to continue the guide.");
-        return;
-      }
-      setGuideState((current) => ({
-        ...current,
-        currentStep: 3,
-        currentRoute: "route",
-        isNavigating: true,
-      }));
-      if (result.buses.length) {
-        const selected = await selectBus(result.route, result.buses[0]);
-        if (!selected) {
-          setGuideState((current) => ({
-            ...current,
-            currentStep: 2,
-            currentRoute: "results",
-            isNavigating: false,
-          }));
-        }
-      } else if (await selectRoute(result.route)) {
-        setScreen("route");
-      } else {
-        setGuideState((current) => ({
-          ...current,
-          currentStep: 2,
-          currentRoute: "results",
-          isNavigating: false,
-        }));
-      }
-      return;
-    }
-
-    setGuideStep(nextStep);
-    if (nextStep === 0 && screen !== "search") {
-      setScreen("search");
-    } else if (nextStep === 2 && screen === "route") {
-      setScreen("results");
-    } else if (nextStep === 1 && screen !== "search") {
-      setScreen("search");
-    }
-    if (screen === "results") {
-      contentRef.current?.scrollToEnd({ animated: true });
-    } else {
-      contentRef.current?.scrollTo({ y: 0, animated: true });
-    }
-  };
-
-  useEffect(() => {
-    if (!guideActive) return;
-    if (screen === "route") {
-      contentRef.current?.scrollTo({ y: 0, animated: true });
-    } else if (screen === "results") {
-      contentRef.current?.scrollToEnd({ animated: true });
-    } else {
-      contentRef.current?.scrollTo({ y: 0, animated: true });
-    }
-  }, [guideActive, screen, searchResults.length]);
   const totalActiveNetworkBuses = routes.reduce(
     (sum, item) => sum + (item.active_bus_count || 0),
     0,
@@ -1507,14 +1338,21 @@ function AppContent() {
 
   const saveRecentSearch = async (search) => {
     const searchId = JSON.stringify([
-      search.query.trim().toLocaleLowerCase(),
       search.originStopId,
       search.destinationStopId,
     ]);
-    const entry = { ...search, searchId };
+    const entry = {
+      originStopId: search.originStopId,
+      destinationStopId: search.destinationStopId,
+      searchId,
+    };
     const next = [
       entry,
-      ...recentSearches.filter((item) => item.searchId !== searchId),
+      ...recentSearches.filter(
+        (item) =>
+          item.originStopId !== entry.originStopId ||
+          item.destinationStopId !== entry.destinationStopId,
+      ),
     ];
     setRecentSearches(next);
     try {
@@ -1551,12 +1389,10 @@ function AppContent() {
     searchRequestRef.current = requestId;
     searchAbortRef.current = controller;
     searchCriteriaRef.current = {
-      query: search.query || "",
       originStopId: search.originStopId || "",
       destinationStopId: search.destinationStopId || "",
       routeId: "",
     };
-    setQuery(search.query);
     setOriginStopId(search.originStopId);
     setDestinationStopId(search.destinationStopId);
     setScreen("results");
@@ -1569,7 +1405,6 @@ function AppContent() {
     setApiError("");
     try {
       const matches = await fetchMatchingRoutes(
-        search.query,
         search.originStopId,
         search.destinationStopId,
         controller.signal,
@@ -1609,7 +1444,7 @@ function AppContent() {
   };
 
   const searchRoutes = async () => {
-    const search = { query, originStopId, destinationStopId };
+    const search = { originStopId, destinationStopId };
     if (Boolean(originStopId) !== Boolean(destinationStopId)) {
       setApiError("Choose both a source and destination, or clear both.");
       return;
@@ -1630,7 +1465,6 @@ function AppContent() {
     searchRequestRef.current = requestId;
     searchAbortRef.current = controller;
     searchCriteriaRef.current = {
-      query: "",
       originStopId: "",
       destinationStopId: "",
       routeId: route.route_id,
@@ -1680,7 +1514,6 @@ function AppContent() {
         const matches = criteria.routeId
           ? searchResultsRef.current.map((item) => item.route)
           : await fetchMatchingRoutes(
-              criteria.query,
               criteria.originStopId,
               criteria.destinationStopId,
               controller.signal,
@@ -1770,10 +1603,7 @@ function AppContent() {
   return (
     <LanguageContext.Provider value={language}>
       <ThemeContext.Provider value={isDarkTheme}>
-      <SafeAreaView
-        ref={appRootRef}
-        style={themeStyle(styles.safeArea, isDarkTheme)}
-      >
+      <SafeAreaView style={themeStyle(styles.safeArea, isDarkTheme)}>
         <StatusBar
           barStyle={isDarkTheme ? "light-content" : "dark-content"}
           backgroundColor={isDarkTheme ? "#121a16" : "#f4f8f6"}
@@ -1874,47 +1704,7 @@ function AppContent() {
 
           {screen === "search" && (
             <>
-              <View style={styles.intro}>
-                <View style={styles.introCopy}>
-                  <Text style={styles.eyebrow}>
-                    <Text style={styles.eyebrowDot}>●</Text> YOUR EVERYDAY CITY
-                    GUIDE
-                  </Text>
-                  <Text style={styles.title}>Where are you headed today?</Text>
-                  <Text style={styles.muted}>
-                    Start with your bus. The rest of your city is just around
-                    the corner.
-                  </Text>
-                </View>
-                <View style={styles.introStats}>
-                  <Text style={styles.introStatIcon}>↗</Text>
-                  <View>
-                    <Text style={styles.introStatTitle}>10 sec</Text>
-                    <Text style={styles.introStatCaption}>
-                      Data check interval
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <View
-                collapsable={false}
-                style={styles.hero}
-              >
-                <View style={styles.trackerHeading}>
-                  <View style={styles.sectionIcon}>
-                    <Text style={styles.sectionIconText}>↗</Text>
-                  </View>
-                  <View style={styles.trackerHeadingCopy}>
-                    <Text style={styles.trackerTitle}>
-                      Find buses on your route
-                    </Text>
-                    <Text style={styles.trackerSubtitle}>
-                      Choose your stops to see available buses and where each
-                      one is.
-                    </Text>
-                  </View>
-                </View>
+              <View style={styles.hero}>
                 <StopSelector
                   label="From"
                   stops={stops}
@@ -1922,7 +1712,7 @@ function AppContent() {
                   onChange={setOriginStopId}
                   loading={loadingStops}
                   onRetry={loadStops}
-                  targetRef={fromStopTargetRef}
+                  recentStopIds={recentStopIds}
                 />
                 <Pressable
                   accessibilityRole="button"
@@ -1943,96 +1733,79 @@ function AppContent() {
                   loading={loadingStops}
                   onRetry={loadStops}
                   containerStyle={styles.stopSelectorAfterSwap}
-                  targetRef={toStopTargetRef}
+                  recentStopIds={recentStopIds}
                 />
                 <View style={styles.searchRow}>
-                  <TextInput
-                    accessibilityLabel="Search bus routes"
-                    onChangeText={setQuery}
-                    onSubmitEditing={searchRoutes}
-                    placeholder="Search route number or name"
-                    placeholderTextColor="#7b8c91"
-                    returnKeyType="search"
-                    style={[styles.input, styles.searchInput]}
-                    value={query}
-                  />
                   <Button
+                    style={styles.searchButton}
                     disabled={
                       loadingRoutes ||
                       Boolean(originStopId) !== Boolean(destinationStopId)
                     }
                     onPress={searchRoutes}
-                    targetRef={findBusesTargetRef}
                   >
                     Find buses
                   </Button>
                 </View>
               </View>
 
-              <View style={styles.recentSearchSection}>
-                <View style={styles.recentSearchHeading}>
-                  <View>
-                    <Text style={styles.sectionTitle}>Recent searches</Text>
-                    <Text style={styles.muted}>
-                      Saved on this device until you remove them.
+              {recentSearches.length > 0 || recentSearchError ? (
+                <View style={styles.recentSearchSection}>
+                  <View style={styles.recentSearchHeading}>
+                    <View>
+                      <Text style={styles.sectionTitle}>Recent searches</Text>
+                    </View>
+                    <Text style={styles.recentSearchCount}>
+                      {recentSearches.length}
                     </Text>
                   </View>
-                  <Text style={styles.recentSearchCount}>
-                    {recentSearches.length}
-                  </Text>
-                </View>
-                {recentSearches.map((search) => {
-                  const from =
-                    stops.find((stop) => stop.stop_id === search.originStopId)
-                      ?.stop_name || "Any starting stop";
-                  const to =
-                    stops.find(
-                      (stop) => stop.stop_id === search.destinationStopId,
-                    )?.stop_name || "Any destination";
-                  return (
-                    <View key={search.searchId} style={styles.recentSearchRow}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Search again from ${from} to ${to}`}
-                        onPress={() => runRecentSearch(search)}
-                        style={({ pressed }) => [
-                          styles.recentSearchOpen,
-                          pressed && styles.cardPressed,
-                        ]}
+                  {recentSearches.map((search) => {
+                    const from =
+                      stops.find(
+                        (stop) => stop.stop_id === search.originStopId,
+                      )?.stop_name || "Any starting stop";
+                    const to =
+                      stops.find(
+                        (stop) => stop.stop_id === search.destinationStopId,
+                      )?.stop_name || "Any destination";
+                    return (
+                      <View
+                        key={search.searchId}
+                        style={styles.recentSearchRow}
                       >
-                        <Text style={styles.recentSearchRoute}>
-                          {from} → {to}
-                        </Text>
-                        {search.query ? (
-                          <Text style={styles.recentSearchQuery}>
-                            Route: {search.query}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Search again from ${from} to ${to}`}
+                          onPress={() => runRecentSearch(search)}
+                          style={({ pressed }) => [
+                            styles.recentSearchOpen,
+                            pressed && styles.cardPressed,
+                          ]}
+                        >
+                          <Text style={styles.recentSearchRoute}>
+                            {from} → {to}
                           </Text>
-                        ) : null}
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Delete recent search from ${from} to ${to}`}
-                        onPress={() => deleteRecentSearch(search.searchId)}
-                        style={styles.recentSearchDelete}
-                      >
-                        <Text style={styles.recentSearchDeleteText}>
-                          Delete
-                        </Text>
-                      </Pressable>
-                    </View>
-                  );
-                })}
-                {recentSearchError ? (
-                  <Text accessibilityRole="alert" style={styles.errorText}>
-                    {recentSearchError}
-                  </Text>
-                ) : null}
-                {recentSearches.length === 0 ? (
-                  <Text style={styles.muted}>
-                    Your searches will appear here.
-                  </Text>
-                ) : null}
-              </View>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete recent search from ${from} to ${to}`}
+                          onPress={() => deleteRecentSearch(search.searchId)}
+                          style={styles.recentSearchDelete}
+                        >
+                          <Text style={styles.recentSearchDeleteText}>
+                            Delete
+                          </Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                  {recentSearchError ? (
+                    <Text accessibilityRole="alert" style={styles.errorText}>
+                      {recentSearchError}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
 
               <View style={styles.recentSearchSection}>
                 <View style={styles.recentSearchHeading}>
@@ -2050,12 +1823,11 @@ function AppContent() {
                     {totalActiveNetworkBuses}
                   </Text>
                 </View>
-                {activeRoutesPreview.map((route, index) => (
+                {activeRoutesPreview.map((route) => (
                   <Pressable
                     accessibilityRole="button"
                     key={route.route_id}
                     onPress={() => openActiveRoute(route)}
-                    targetRef={index === 0 ? activeRouteTargetRef : undefined}
                     style={({ pressed }) => [
                       styles.routeCard,
                       pressed && styles.cardPressed,
@@ -2079,8 +1851,7 @@ function AppContent() {
                 ))}
                 {!loadingRoutes && activeRoutesPreview.length === 0 ? (
                   <Text style={styles.muted}>
-                    No active buses running right now. Search stops above to
-                    view schedules.
+                    No active buses.
                   </Text>
                 ) : null}
               </View>
@@ -2090,12 +1861,9 @@ function AppContent() {
           {screen === "results" && (
             <View style={styles.resultsScreen}>
               <View
-                collapsable={false}
                 style={styles.resultsHeader}
-                targetRef={resultsFallbackTargetRef}
               >
                 <View style={styles.introCopy}>
-                  <Text style={styles.eyebrow}>YOUR TRIP</Text>
                   <Text style={styles.resultsTitle}>Choose a bus</Text>
                   <Text style={styles.muted}>
                     {stops.find((stop) => stop.stop_id === originStopId)
@@ -2130,16 +1898,14 @@ function AppContent() {
               ) : null}
               {!loadingSearch && searchResults.length === 0 && !apiError ? (
                 <Text style={styles.emptyStateText}>
-                  No routes match these stops. Try changing or swapping them.
+                  No matching routes.
                 </Text>
               ) : null}
               {searchResults.map(
                 ({ route, buses: routeBuses, error: busError }, index) => (
                   <View
-                    collapsable={false}
                     key={route.route_id}
                     style={styles.resultRouteCard}
-                    targetRef={index === 0 ? resultsTargetRef : undefined}
                   >
                     <View style={styles.resultRouteHeading}>
                       <View style={styles.routeCopy}>
@@ -2224,7 +1990,7 @@ function AppContent() {
                     ) : null}
                     {routeBuses.length === 0 && !busError ? (
                       <Text style={styles.muted}>
-                        No active buses are available for this trip right now.
+                        No active buses.
                       </Text>
                     ) : null}
                   </View>
@@ -2283,17 +2049,6 @@ function AppContent() {
                         </View>
                       </View>
                     </View>
-                    <Text style={styles.muted}>
-                      Route:{" "}
-                      {stops.find(
-                        (stop) => stop.stop_id === selectedRoute.origin_stop_id,
-                      )?.stop_name || "Start"}{" "}
-                      →{" "}
-                      {stops.find(
-                        (stop) =>
-                          stop.stop_id === selectedRoute.destination_stop_id,
-                      )?.stop_name || "End"}
-                    </Text>
                     {loadingRoute ? (
                       <ActivityIndicator
                         color={isDarkTheme ? "#83c89c" : "#087e75"}
@@ -2306,8 +2061,6 @@ function AppContent() {
                           {targetEndStop?.stop_name || "Destination"}
                         </Text>
                         <View
-                          collapsable={false}
-                          targetRef={routeProgressTargetRef}
                         >
                           <Text style={styles.fieldLabel}>Route progress</Text>
                           <RouteProgress
@@ -2443,10 +2196,6 @@ function AppContent() {
                             <Text style={styles.emptyTitle}>
                               No active bus dispatched on this route
                             </Text>
-                            <Text style={styles.muted}>
-                              Route stops and live fares remain available while
-                              waiting for an active shift.
-                            </Text>
                           </View>
                         )}
                         {buses.length > 0 && (
@@ -2455,9 +2204,6 @@ function AppContent() {
                               {buses.length > 1
                                 ? "All active buses on this route"
                                 : "Active bus on this route"}
-                            </Text>
-                            <Text style={styles.muted}>
-                              Tap a bus to inspect live telemetry
                             </Text>
                           </View>
                         )}
@@ -2522,11 +2268,6 @@ function AppContent() {
                                     ? `From ₹${routeDetail.fare_rule.base_fare}`
                                     : "Fare unavailable"}
                               </Text>
-                              <Text style={styles.infoCaption}>
-                                {boardingStop && targetEndStop
-                                  ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${segmentDistanceKm != null ? ` · ${segmentDistanceKm.toFixed(1)} km` : ""}${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount active` : ""}`
-                                  : "Choose a starting stop and destination"}
-                              </Text>
                             </View>
                           </View>
                         </View>
@@ -2537,8 +2278,6 @@ function AppContent() {
               </View>
 
               <View style={styles.discoverSection}>
-                <Text style={styles.eyebrow}>LIVE NETWORK TELEMETRY</Text>
-                <Text style={styles.discoverTitle}>Trip & fleet overview</Text>
                 <View style={styles.discoverCard}>
                   <Text style={styles.discoverIcon}>₹</Text>
                   <View style={styles.discoverCopy}>
@@ -2547,12 +2286,7 @@ function AppContent() {
                         ? `Standard trip fare: ₹${Number(segmentFare.fare).toFixed(2)}`
                         : routeDetail?.fare_rule
                           ? `Base fare ₹${routeDetail.fare_rule.base_fare} + ₹${routeDetail.fare_rule.per_km_rate}/km`
-                          : "Select origin & destination for exact fare"}
-                    </Text>
-                    <Text style={styles.discoverCaption}>
-                      {boardingStop && targetEndStop
-                        ? `${boardingStop.stop_name} → ${targetEndStop.stop_name}${adminDiscountPct > 0 ? ` · ${adminDiscountPct}% route discount applied` : ""}`
-                        : "Live PostGIS fare rule"}
+                          : "Fare unavailable"}
                     </Text>
                   </View>
                 </View>
@@ -2565,14 +2299,6 @@ function AppContent() {
                         language,
                       )}
                     </Text>
-                    <Text style={styles.discoverCaption}>
-                      {lastRefresh
-                        ? translateText(
-                            `Last synced ${formatUpdated(lastRefresh)} · 10 sec refresh`,
-                            language,
-                          )
-                        : "Connected to TRIXUL PostGIS backend"}
-                    </Text>
                   </View>
                 </View>
               </View>
@@ -2581,7 +2307,6 @@ function AppContent() {
 
           {screen === "search" && Platform.OS !== "android" && (
             <View style={styles.bottomTools}>
-              <Text style={styles.sectionTitle}>More ways we can help</Text>
               <View style={styles.toolGrid}>
                 <Pressable
                   accessibilityRole="button"
@@ -2598,13 +2323,6 @@ function AppContent() {
                       : language === "Marathi"
                         ? "मार्ग ट्रॅक करा"
                         : "Track a route"}
-                  </Text>
-                  <Text style={styles.toolCopy}>
-                    {language === "Hindi"
-                      ? "बसें खोजें और उनका लाइव रूट देखें।"
-                      : language === "Marathi"
-                        ? "बस शोधा आणि त्यांचा थेट मार्ग पहा."
-                        : "Find buses and follow their live stops."}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -2624,13 +2342,6 @@ function AppContent() {
                         ? "अभिप्राय"
                         : "Feedback"}
                   </Text>
-                  <Text style={styles.toolCopy}>
-                    {language === "Hindi"
-                      ? "बताएं कि क्या बेहतर हो सकता है।"
-                      : language === "Marathi"
-                        ? "काय सुधारता येईल ते सांगा."
-                        : "Tell us what could work better."}
-                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -2645,20 +2356,13 @@ function AppContent() {
                         ? "मदत आणि मार्गदर्शक"
                         : "Help & guide"}
                   </Text>
-                  <Text style={styles.toolCopy}>
-                    {language === "Hindi"
-                      ? "यात्रा की योजना के आसान चरण देखें।"
-                      : language === "Marathi"
-                        ? "प्रवासाचे सोपे टप्पे पहा."
-                        : "See simple steps to plan a trip."}
-                  </Text>
                 </Pressable>
               </View>
             </View>
           )}
 
           <Text style={styles.footer}>
-            Swaym Yatri · Connected to TRIXUL PostGIS & ETM Telemetry
+            Swaym Yatri
           </Text>
         </ScrollView>
         {Platform.OS === "android" && (
@@ -2963,9 +2667,6 @@ function AppContent() {
               </View>
               {activeTool === "theme" ? (
                 <View style={styles.settingsOptions}>
-                  <Text style={styles.toolCopy}>
-                    Choose System to follow your phone’s display setting.
-                  </Text>
                   {["system", "light", "dark"].map((value) => (
                     <Pressable
                       key={value}
@@ -3038,10 +2739,6 @@ function AppContent() {
               ) : null}
               {activeTool === "organization" ? (
                 <View style={styles.settingsOptions}>
-                  <Text style={styles.toolCopy}>
-                    Demo only. Choosing an organization is saved on this device
-                    and does not filter or change data from the server.
-                  </Text>
                   {demoOrganizations.map((value) => (
                     <Pressable
                       accessibilityRole="button"
@@ -3107,10 +2804,6 @@ function AppContent() {
                     onPress={() =>
                       Share.share({
                         title: "Swaym Yatri",
-                        message: translateText(
-                          "Plan your bus trip with Swaym Yatri.",
-                          language,
-                        ),
                       })
                     }
                     style={styles.settingsRow}
@@ -3164,9 +2857,6 @@ function AppContent() {
                     </Text>
                   ) : (
                     <>
-                      <Text style={styles.toolCopy}>
-                        Your message stays on this device.
-                      </Text>
                       <TextInput
                         accessibilityLabel={feedbackKind}
                         multiline
@@ -3213,26 +2903,10 @@ function AppContent() {
             </View>
           </View>
         </Modal>
-        {guideActive && !guideCompleted && (
-          <HowToUseGuide
-            description={guideDescription}
-            onChangeStep={changeGuideStep}
-            onClose={() => setGuideActive(false)}
-            onComplete={() => {
-              setGuideCompleted(true);
-              setGuideActive(false);
-            }}
-            onTargetReady={markGuideTargetReady}
-            isNavigating={guideState.isNavigating}
-            rootRef={appRootRef}
-            step={guideStep}
-            totalSteps={guideState.totalSteps}
-            targetKey={guideTargetKey}
-            targetRef={guideTargetRef}
-            title={guideTitle}
-            canAdvance={guideCanAdvance}
-          />
-        )}
+        <HowToUseGuide
+          visible={guideVisible}
+          onClose={() => setGuideVisible(false)}
+        />
         <PhoneLoginModal
           onAuthenticated={() => {
             setAuthenticated(true);
@@ -3248,20 +2922,9 @@ function AppContent() {
 }
 
 export default function App() {
-  const [guideState, setGuideState] = useState({
-    isGuideActive: false,
-    currentStep: 0,
-    currentRoute: "search",
-    totalSteps: 4,
-    isNavigating: false,
-    isGuideComplete: false,
-  });
-
   return (
     <SafeAreaProvider>
-      <GuideControllerContext.Provider value={{ guideState, setGuideState }}>
-        <AppContent />
-      </GuideControllerContext.Provider>
+      <AppContent />
     </SafeAreaProvider>
   );
 }
@@ -3343,54 +3006,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   navChipText: { color: "#285d4f", fontSize: 11, fontWeight: "800" },
-  intro: {
-    minHeight: 105,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingVertical: 9,
-  },
-  introCopy: { flex: 1, minWidth: 0 },
-  eyebrow: {
-    color: "#357764",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.1,
-  },
-  eyebrowDot: { color: "#64a183", fontSize: 9 },
-  title: {
-    color: "#20342f",
-    fontSize: 29,
-    fontWeight: "700",
-    letterSpacing: -1.2,
-    lineHeight: 34,
-    marginTop: 9,
-  },
   muted: { color: "#788780", fontSize: 12, lineHeight: 18, marginTop: 4 },
-  introStats: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    padding: 9,
-    borderColor: "#e7ece8",
-    borderWidth: 1,
-    borderRadius: 10,
-    backgroundColor: "#fff",
-  },
-  introStatIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    overflow: "hidden",
-    backgroundColor: "#e8f1ec",
-    color: "#357764",
-    fontSize: 19,
-    lineHeight: 30,
-    textAlign: "center",
-  },
-  introStatTitle: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  introStatCaption: { color: "#788780", fontSize: 9, marginTop: 3 },
   hero: {
     overflow: "hidden",
     borderColor: "#e6ece7",
@@ -3399,40 +3015,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#fff",
     paddingBottom: 14,
   },
-  trackerHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 15,
-    paddingTop: 15,
-    paddingBottom: 12,
-  },
-  sectionIcon: {
-    width: 37,
-    height: 37,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 11,
-    backgroundColor: "#eaf3ed",
-  },
-  sectionIconText: { color: "#357764", fontSize: 19 },
-  trackerHeadingCopy: { flex: 1 },
-  trackerTitle: {
-    color: "#20342f",
-    fontSize: 16,
-    fontWeight: "800",
-    letterSpacing: -0.25,
-  },
-  trackerSubtitle: {
-    color: "#788780",
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 4,
-  },
   searchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
     marginTop: 12,
     paddingHorizontal: 15,
   },
@@ -3446,7 +3029,7 @@ const baseStyles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 11,
   },
-  searchInput: { flex: 1 },
+  searchButton: { width: "100%" },
   stopSelector: { marginTop: 7, paddingHorizontal: 15 },
   stopSelectorAfterSwap: { marginTop: 0 },
   stopSelectButton: {
@@ -3461,45 +3044,38 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#fff",
     paddingHorizontal: 11,
   },
+  stopSearchField: { borderColor: "#357764" },
   stopSelectValue: { flex: 1, color: "#34443d", fontSize: 13 },
   stopSelectChevron: { color: "#357764", fontSize: 19, fontWeight: "700" },
+  stopSearchClose: {
+    color: "#788780",
+    fontSize: 21,
+    lineHeight: 24,
+    paddingLeft: 8,
+  },
   stopUnavailable: { color: "#a56a2c", fontSize: 10, marginTop: 4 },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "#20342f88",
-  },
-  modalDismiss: { flex: 1 },
-  stopPicker: {
-    width: "100%",
-    maxWidth: 600,
-    maxHeight: "84%",
-    alignSelf: "center",
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    backgroundColor: "#fbfcfa",
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 20,
-  },
-  stopPickerHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: 12,
-  },
-  stopPickerTitle: { color: "#20342f", fontSize: 17, fontWeight: "800" },
-  stopPickerCaption: { color: "#788780", fontSize: 11, marginTop: 4 },
-  stopSearchInput: {
-    minHeight: 46,
-    borderColor: "#e1e9e3",
+  stopInlinePicker: {
+    marginTop: 6,
+    padding: 8,
+    borderColor: "#e8ede8",
     borderWidth: 1,
     borderRadius: 10,
-    backgroundColor: "#fff",
+    backgroundColor: "#fbfcfa",
+  },
+  stopSuggestionHeading: {
+    color: "#788780",
+    fontSize: 10,
+    fontWeight: "800",
+    paddingHorizontal: 7,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  stopSearchInput: {
+    flex: 1,
+    minHeight: 42,
     color: "#34443d",
-    fontSize: 14,
-    marginBottom: 9,
-    paddingHorizontal: 12,
+    fontSize: 13,
+    paddingHorizontal: 0,
   },
   stopSearchEmpty: {
     color: "#788780",
@@ -3645,7 +3221,6 @@ const baseStyles = StyleSheet.create({
     paddingBottom: 5,
   },
   progressTitle: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  progressSubtitle: { color: "#788780", fontSize: 9 },
   progressStop: {
     alignItems: "stretch",
     borderColor: "transparent",
@@ -3915,7 +3490,6 @@ const baseStyles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 3,
   },
-  infoCaption: { color: "#788780", fontSize: 9, marginTop: 3 },
   panel: {
     backgroundColor: "#fff",
     borderColor: "#dce6e2",
@@ -3950,13 +3524,6 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "#e8f1ec",
   },
   loginModalCloseText: { color: "#285d4f", fontSize: 23, lineHeight: 26 },
-  loginModalEyebrow: {
-    color: "#357764",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1,
-    marginTop: 4,
-  },
   loginModalTitle: {
     color: "#20342f",
     fontSize: 22,
@@ -3988,12 +3555,6 @@ const baseStyles = StyleSheet.create({
   },
   loginChangePhone: { alignSelf: "flex-start", paddingVertical: 8 },
   loginChangePhoneText: { color: "#285d4f", fontSize: 11, fontWeight: "800" },
-  loginDevNote: {
-    color: "#788780",
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 12,
-  },
   errorText: {
     color: "#b33f35",
     fontSize: 13,
@@ -4035,7 +3596,6 @@ const baseStyles = StyleSheet.create({
   },
   discoverCopy: { flex: 1 },
   discoverName: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  discoverCaption: { color: "#788780", fontSize: 9, marginTop: 3 },
   comingSoon: {
     maxWidth: 75,
     color: "#a56a2c",
@@ -4277,7 +3837,6 @@ const baseStyles = StyleSheet.create({
   },
   recentSearchOpen: { flex: 1, justifyContent: "center", minHeight: 48 },
   recentSearchRoute: { color: "#20342f", fontSize: 12, fontWeight: "800" },
-  recentSearchQuery: { color: "#788780", fontSize: 10, marginTop: 3 },
   recentSearchDelete: {
     minHeight: 40,
     justifyContent: "center",

@@ -1,7 +1,44 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import "leaflet/dist/leaflet.css";
 import { LanguageContext, translateText } from "../localization";
+
+const LEAFLET_STYLESHEET_ID = "swaym-yatri-leaflet-styles";
+
+function loadLeafletStylesheet() {
+  const existingLink = document.getElementById(LEAFLET_STYLESHEET_ID);
+  if (existingLink?.sheet || existingLink?.dataset.loaded === "true") {
+    return Promise.resolve();
+  }
+  if (existingLink?.dataset.failed === "true") {
+    return Promise.reject(new Error("Leaflet stylesheet failed to load."));
+  }
+
+  const link = existingLink || document.createElement("link");
+  return new Promise((resolve, reject) => {
+    link.addEventListener(
+      "load",
+      () => {
+        link.dataset.loaded = "true";
+        resolve();
+      },
+      { once: true },
+    );
+    link.addEventListener(
+      "error",
+      () => {
+        link.dataset.failed = "true";
+        reject(new Error("Leaflet stylesheet failed to load."));
+      },
+      { once: true },
+    );
+    if (!existingLink) {
+      link.id = LEAFLET_STYLESHEET_ID;
+      link.rel = "stylesheet";
+      link.href = "/leaflet/leaflet.css";
+      document.head.appendChild(link);
+    }
+  });
+}
 
 function getCoordinate(item) {
   if (
@@ -102,7 +139,8 @@ export default function TransitMap({ buses = [], stops = [], tileUrl = "" }) {
     if (!tileUrl || !hasCoordinates) return undefined;
     let active = true;
     let map;
-    import("leaflet")
+    loadLeafletStylesheet()
+      .then(() => import("leaflet"))
       .then((L) => {
         if (!active || !mapElement.current) return;
         const coordinates = [

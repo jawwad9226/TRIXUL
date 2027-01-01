@@ -29,10 +29,9 @@ function readEnvFile(filePath) {
   );
 }
 
-const expoProjectRoot = path.dirname(require.resolve("./package.json"));
-const localEnv = readEnvFile(path.resolve(expoProjectRoot, ".env"));
-const appEnv = readEnvFile(path.resolve(expoProjectRoot, "..", ".env"));
-
+const projectRoot = path.dirname(require.resolve("./package.json"));
+const localEnv = readEnvFile(path.join(projectRoot, "Expo-App", ".env"));
+const rootEnv = readEnvFile(path.join(projectRoot, ".env"));
 const apiBaseUrl =
   process.env.API_BASE_URL ||
   localEnv.API_BASE_URL ||
@@ -40,26 +39,25 @@ const apiBaseUrl =
   process.env.EXPO_PUBLIC_API_URL ||
   localEnv.EXPO_PUBLIC_API_BASE_URL ||
   localEnv.EXPO_PUBLIC_API_URL ||
-  appEnv.API_BASE_URL ||
-  appEnv.EXPO_PUBLIC_API_BASE_URL ||
-  appEnv.EXPO_PUBLIC_API_URL ||
+  rootEnv.API_BASE_URL ||
+  rootEnv.EXPO_PUBLIC_API_BASE_URL ||
+  rootEnv.EXPO_PUBLIC_API_URL ||
   "";
-
-process.env.EXPO_PUBLIC_API_BASE_URL = apiBaseUrl;
-
 const mapTileUrl =
   process.env.EXPO_PUBLIC_MAP_TILE_URL ||
   process.env.NEXT_PUBLIC_MAP_TILE_URL ||
   localEnv.EXPO_PUBLIC_MAP_TILE_URL ||
   localEnv.NEXT_PUBLIC_MAP_TILE_URL ||
-  appEnv.EXPO_PUBLIC_MAP_TILE_URL ||
-  appEnv.NEXT_PUBLIC_MAP_TILE_URL ||
+  rootEnv.EXPO_PUBLIC_MAP_TILE_URL ||
+  rootEnv.NEXT_PUBLIC_MAP_TILE_URL ||
   "";
 const androidMapsApiKey =
   process.env.ANDROID_GOOGLE_MAPS_API_KEY ||
   localEnv.ANDROID_GOOGLE_MAPS_API_KEY ||
-  appEnv.ANDROID_GOOGLE_MAPS_API_KEY ||
+  rootEnv.ANDROID_GOOGLE_MAPS_API_KEY ||
   "";
+
+process.env.EXPO_PUBLIC_API_BASE_URL = apiBaseUrl;
 
 module.exports = ({ config }) => {
   const resolvedConfig = {

@@ -1,28 +1,38 @@
 {
   "name": "swaym-yatri",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "main": "index.js",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint --ext .js,.jsx app components lib"
+    "start": "node Expo-App/scripts/prepare-leaflet-assets.js && expo start",
+    "start:lan": "node Expo-App/scripts/prepare-leaflet-assets.js && expo start --lan",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "node Expo-App/scripts/prepare-leaflet-assets.js && expo start --web",
+    "build:web": "node Expo-App/scripts/prepare-leaflet-assets.js && expo export --platform web",
+    "lint": "eslint --config eslint.config.js Expo-App app.config.js",
+    "test": "node --test Expo-App/tests/stopSearch.test.js"
   },
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
     "leaflet": "^1.9.4",
-    "next": "^15.5.29",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-maps": "1.29.11",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
-    "@types/node": "^22.15.30",
-    "@types/react": "^18.3.20",
-    "@types/react-dom": "^18.3.6",
-    "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.29",
-    "typescript": "^5.8.3"
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4"
   },
   "overrides": {
-    "postcss": "^8.5.23"
+    "cross-spawn": "^7.1.0",
+    "minimatch": "^11.0.10"
   }
 }

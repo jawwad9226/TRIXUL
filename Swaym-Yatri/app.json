@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Swaym Yatri",
+    "slug": "swaym-yatri",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android", "web"],
+    "icon": "./Expo-App/assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./Expo-App/assets/android-icon-foreground.png",
+        "backgroundImage": "./Expo-App/assets/android-icon-background.png",
+        "monochromeImage": "./Expo-App/assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./Expo-App/assets/favicon.png"
+    }
+  }
+}

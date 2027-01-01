@@ -1,10 +1,10 @@
 # Swaym Yatri — Stage 4 Group-Mate Handoff Guide
 
-> **Universal Client Transition:** Move toward `Swaym-Yatri/Expo-App/` (Expo for Android, iOS, and web). Keep the existing Next.js PWA (`app/`, `components/TransitDashboard.jsx`, `lib/api.js`) available as the web fallback until Expo feature parity and deployments are verified; do not remove or freeze either client during the transition.
+> **Expo client:** The Expo app is the only Swaym Yatri client. Its source remains in `Expo-App/`, and its package/configuration files live at the `Swaym-Yatri/` root. Expo supports Android, iOS, and web.
 
 ---
 
-## 1. 3-Step Quickstart
+## 1. Quickstart
 
 1. **Start the TRIXUL Backend (`Backend/`):**
    ```bash
@@ -16,23 +16,17 @@
 2. **Configure `Swaym-Yatri/.env`:**
    ```env
    API_BASE_URL=http://localhost:8000
-   NEXT_PUBLIC_MAP_TILE_URL=https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
+   EXPO_PUBLIC_MAP_TILE_URL=https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
    ```
    *(For live deployment testing, set `API_BASE_URL=https://trixul.onrender.com`.)*
-3. **Run the existing Next.js web fallback:**
+3. **Run Expo from the `Swaym-Yatri/` root:**
    ```bash
    cd Swaym-Yatri
    npm install
-   npm run dev   # Opens at http://localhost:3000
+   npm run start
    ```
-4. **Run or export the Expo Universal client:**
-   ```bash
-   cd Swaym-Yatri/Expo-App
-   npm install
-   npm run web
-   npm run build:web
-   ```
-   Expo reads API/map configuration from `Expo-App/.env` or the parent `Swaym-Yatri/.env`. Android standalone builds also need a restricted `ANDROID_GOOGLE_MAPS_API_KEY`.
+   Use `npm run android`, `npm run ios`, or `npm run web` to open a target. Run `npm run build:web` to export Expo for web.
+4. Expo reads API/map configuration from the root `.env` or `Expo-App/.env`. Android standalone builds also need a restricted `ANDROID_GOOGLE_MAPS_API_KEY`.
 
 ---
 
@@ -142,7 +136,7 @@ Implemented in `components/TransitDashboard.jsx` with compact responsive layout 
 ## 4. Team & Git Hygiene Rules (For Harsh)
 
 1. **Sync cleanly after PR merge:** Reset/rebase `harsh` cleanly from updated `origin/main` before starting new commits.
-2. **Scoped edits only:** Keep passenger-client changes inside `Swaym-Yatri/`; preserve the Next.js fallback while Expo parity is verified.
+2. **Scoped edits only:** Keep passenger-client changes inside `Swaym-Yatri/`.
 3. **Never run workspace-wide Prettier:** Do **not** auto-format `Admin-Dashboard/`, `ETM-Interface/`, `Backend/`, or root Markdown files (`README.md`, `MASTER_EXECUTION_LOG.md`).
 4. **Preserve theme & contracts:** Keep TRIXUL green (`#1f6b43` / `--green`) and never introduce mock arrays or `/api/v1/admin/*` calls.
 
@@ -178,16 +172,17 @@ Keep digital boarding pass QR payloads in this exact structure so offline ETM ve
 - [ ] **(a) Reduce per-stop 10s `/eta/` fan-out:** Replace per-stop parallel `/eta/` polling in route detail view once Backend Stage 5 unified `ETAService` exposes consolidated stop ETAs.
 - [x] **(b) Auto-poll search `results` screen:** Refresh active bus availability and ETAs every 10 seconds; cancel stale searches and abort in-flight work when leaving or unmounting.
 - [x] **(c) Render 4-tier `crowd_status` badge:** Derive and display `LOW` (`<=35`), `MODERATE` (`36–45`), `FULL` (`46–56`), and `OVERLOAD` (`>=57`) badges on commuter bus cards and route detail.
-- [x] **(d) Live Map Tracking:** Install `leaflet` in `Swaym-Yatri/` and render backend bus/stop coordinates via `next/dynamic(..., { ssr: false })`; configure tiles with `NEXT_PUBLIC_MAP_TILE_URL`.
+- [x] **(d) Live Map Tracking:** Expo renders backend bus/stop coordinates with Leaflet on web and `react-native-maps` on native; configure tiles with `EXPO_PUBLIC_MAP_TILE_URL`.
 - [ ] **(e) Digital QR Boarding Pass UI:** Generate and display scannable QR codes using the locked schema in Section 5.
 - [ ] **(f) Lost & Found Tab:** Commuter item-report form linked to `route_id` / `bus_id` / approximate boarding time (pending public backend endpoint contract).
 
 ---
 
-## 7. Expo Universal Transition Status
+## 7. Expo Client Status
 
-- Expo now includes the searchable English/Hindi/Marathi everyday phrasebook, an animated illustrated how-to guide, and a persisted demo organization choice. The organization choice is local-only and does not filter backend results.
+- Expo source stays in `Expo-App/`; a single root package manifest and root Expo entrypoint start all targets. The dedicated Next.js client has been removed.
+- Expo includes the searchable English/Hindi/Marathi everyday phrasebook, an animated illustrated help guide with demo-only content, and a persisted demo organization choice. The organization choice is local-only and does not filter backend results.
 - Expo search results refresh every 10 seconds with stale-request cancellation, and Expo bus cards/route detail show the four crowd tiers.
 - Expo uses Leaflet on web and `react-native-maps` on native for backend-provided bus/stop coordinates. Map tiles come from environment configuration; standalone Android builds need the restricted Google Maps key above.
 - “Report an issue” and “Send a suggestion” are still saved only in device storage; there is no public submission endpoint wired up.
-- Keep Next.js as fallback until web export, native device testing, backend connectivity, and feature parity are verified. QR issuance and Lost & Found remain blocked on backend contracts; ETA fan-out remains blocked on the unified ETA payload.
+- QR issuance and Lost & Found remain blocked on backend contracts; ETA fan-out remains blocked on the unified ETA payload.

@@ -4,14 +4,6 @@ export const LanguageContext = createContext("English");
 
 const translations = {
   Hindi: {
-    "YOUR EVERYDAY CITY GUIDE": "आपकी रोज़मर्रा की शहर यात्रा गाइड",
-    "Where are you headed today?": "आज कहाँ जाना है?",
-    "Start with your bus. The rest of your city is just around the corner.":
-      "बस से सफ़र शुरू करें, शहर की बाकी जगहें भी पास हैं।",
-    "Data check interval": "डेटा जाँच का अंतराल",
-    "Find buses on your route": "अपने रास्ते की बसें खोजें",
-    "Choose your stops to see available buses and where each one is.":
-      "उपलब्ध बसें और उनकी जगह देखने के लिए अपने स्टॉप चुनें।",
     From: "कहाँ से",
     To: "कहाँ तक",
     At: "यहाँ",
@@ -19,27 +11,22 @@ const translations = {
     stops: "स्टॉप",
     "Swap origin and destination": "शुरुआत और मंज़िल बदलें",
     "Search bus routes": "बस का रास्ता खोजें",
-    "Search route number or name": "रूट नंबर या नाम खोजें",
+    "Recent stops": "हाल के स्टॉप",
+    Suggestions: "सुझाव",
     "Find buses": "बसें खोजें",
     "Recent searches": "हाल की खोजें",
-    "Saved on this device until you remove them.":
-      "हटाने तक ये खोजें इसी डिवाइस पर रहेंगी।",
-    "Your searches will appear here.": "आपकी खोजें यहाँ दिखेंगी।",
     Delete: "हटाएँ",
     "Any starting stop": "कोई भी शुरुआती स्टॉप",
     "Any destination": "कोई भी मंज़िल",
     "Active buses right now": "अभी चल रही बसें",
     "Checking active shifts…": "चालू बसों की जानकारी देख रहे हैं…",
-    "No active buses running right now. Search stops above to view schedules.":
-      "अभी कोई बस नहीं चल रही। समय-सारणी देखने के लिए ऊपर स्टॉप खोजें।",
-    "YOUR TRIP": "आपकी यात्रा",
+    "No active buses.": "अभी कोई बस नहीं चल रही।",
+    "No matching routes.": "कोई मेल खाता रूट नहीं मिला।",
+    "No phrases found.": "कोई वाक्य नहीं मिला।",
     "Choose a bus": "बस चुनें",
     "Edit stops": "स्टॉप बदलें",
     "Show map": "नक्शा दिखाएँ",
     "Hide map": "नक्शा छिपाएँ",
-    "Live bus map": "बसों का लाइव नक्शा",
-    "No routes match these stops. Try changing or swapping them.":
-      "इन स्टॉप के लिए कोई रूट नहीं मिला। स्टॉप बदलकर फिर देखें।",
     "Route start": "रूट की शुरुआत",
     "Route end": "रूट का अंत",
     "Route start → Route end": "रूट की शुरुआत → रूट का अंत",
@@ -49,8 +36,6 @@ const translations = {
     "Track →": "ट्रैक करें →",
     "Loading stops…": "स्टॉप की जानकारी लोड हो रही है…",
     "Could not load buses:": "बसों की जानकारी नहीं मिली:",
-    "No active buses are available for this trip right now.":
-      "इस यात्रा के लिए अभी कोई बस उपलब्ध नहीं है।",
     "← Back to buses": "← बसों पर वापस जाएँ",
     LIVE: "लाइव",
     TELEMETRY: "टेलीमेट्री",
@@ -79,25 +64,13 @@ const translations = {
     "Synced ": "अपडेट हुआ ",
     "No active bus dispatched on this route":
       "इस रूट पर अभी कोई बस नहीं भेजी गई है",
-    "Route stops and live fares remain available while waiting for an active shift.":
-      "बस आने तक रूट के स्टॉप और मौजूदा किराया देख सकते हैं।",
     "All active buses on this route": "इस रूट की सभी चालू बसें",
     "Active bus on this route": "इस रूट की चालू बस",
-    "Tap a bus to inspect live telemetry":
-      "लाइव जानकारी देखने के लिए बस चुनें",
     Tracking: "ट्रैक हो रही है",
     Inspect: "देखें",
     "STANDARD TRIP FARE": "सामान्य यात्रा किराया",
     "Fare unavailable": "किराये की जानकारी उपलब्ध नहीं है",
-    "Choose a starting stop and destination":
-      "शुरुआती स्टॉप और मंज़िल चुनें",
     "route discount active": "रूट पर छूट लागू",
-    "Trip & fleet overview": "यात्रा और बसों की जानकारी",
-    "Select origin & destination for exact fare":
-      "सटीक किराये के लिए शुरुआत और मंज़िल चुनें",
-    "Live PostGIS fare rule": "लाइव PostGIS किराया नियम",
-    "Connected to TRIXUL PostGIS backend":
-      "TRIXUL PostGIS सर्वर से जुड़ा है",
     "Arrived at destination": "मंज़िल पर पहुँच गए",
     "Destination passed": "मंज़िल पीछे छूट गई",
     "At your boarding stop": "आपके चढ़ने वाले स्टॉप पर",
@@ -117,17 +90,9 @@ const translations = {
     "Configure map tile attribution.": "मैप टाइल का श्रेय कॉन्फ़िगर करें।",
     "Configure NEXT_PUBLIC_MAP_TILE_URL for a consistent tile layer.":
       "एक जैसी मैप टाइल के लिए NEXT_PUBLIC_MAP_TILE_URL कॉन्फ़िगर करें।",
-    "More ways we can help": "हम और कैसे मदद कर सकते हैं",
     "Track a route": "रूट ट्रैक करें",
-    "Find buses and follow their live stops.":
-      "बसें खोजें और उनके लाइव स्टॉप देखें।",
     Feedback: "प्रतिक्रिया",
-    "Tell us what could work better.": "बताएँ कि क्या बेहतर हो सकता है।",
     "Help & guide": "मदद और गाइड",
-    "See simple steps to plan a trip.":
-      "यात्रा की योजना के आसान चरण देखें।",
-    "Swaym Yatri · Connected to TRIXUL PostGIS & ETM Telemetry":
-      "Swaym Yatri · TRIXUL PostGIS और ETM टेलीमेट्री से जुड़ा है",
     Tracker: "ट्रैकर",
     "Send feedback": "प्रतिक्रिया भेजें",
     Help: "मदद",
@@ -150,17 +115,13 @@ const translations = {
     "Close stop selection": "स्टॉप चयन बंद करें",
     "Choose from stop": "शुरुआती स्टॉप चुनें",
     "Choose to stop": "मंज़िल का स्टॉप चुनें",
-    "Select a stop for your journey": "अपनी यात्रा के लिए स्टॉप चुनें",
     "Search stops by name": "नाम से स्टॉप खोजें",
     "Type a stop name": "स्टॉप का नाम लिखें",
     "Any stop": "कोई भी स्टॉप",
-    "Stops unavailable · tap to retry":
-      "स्टॉप उपलब्ध नहीं हैं · फिर से कोशिश करने के लिए टैप करें",
+    "Stops unavailable.": "स्टॉप उपलब्ध नहीं हैं।",
     "No stops match": "कोई स्टॉप मेल नहीं खाता",
     "No stops match “": "इससे मेल खाने वाला स्टॉप नहीं मिला: “",
     "Estimated stop arrivals": "स्टॉप पर पहुँचने का अनुमानित समय",
-    "Tap a stop to board · times are estimates":
-      "चढ़ने के लिए स्टॉप चुनें · समय अनुमानित है",
     "Bus here now": "बस अभी यहाँ है",
     Passed: "गुज़र चुका",
     "ETA unavailable": "आने का समय उपलब्ध नहीं",
@@ -176,8 +137,6 @@ const translations = {
     "Choose a language": "भाषा चुनें",
     "Everyday travel phrases": "रोज़मर्रा की यात्रा के वाक्य",
     "Choose an organization": "संस्था चुनें",
-    "Choose System to follow your phone’s display setting.":
-      "System चुनें ताकि ऐप आपके फ़ोन की डिस्प्ले सेटिंग अपनाए।",
     "◉  System default": "◉  सिस्टम के अनुसार",
     "☀  Light": "☀  हल्की थीम",
     "☾  Dark": "☾  गहरी थीम",
@@ -188,12 +147,8 @@ const translations = {
     "All organizations (demo)": "सभी संस्थाएँ (डेमो)",
     "Demo Organization A": "डेमो संस्था A",
     "Demo Organization B": "डेमो संस्था B",
-    "Demo only. Choosing an organization is saved on this device and does not filter or change data from the server.":
-      "सिर्फ डेमो। चुनी गई संस्था इसी डिवाइस पर सेव होगी; इससे सर्वर का डेटा नहीं बदलेगा।",
     Organization: "संस्था",
     "Share app": "ऐप साझा करें",
-    "Plan your bus trip with Swaym Yatri.":
-      "Swaym Yatri के साथ अपनी बस यात्रा की योजना बनाएँ।",
     "Report an issue": "समस्या की रिपोर्ट करें",
     "report an issue": "समस्या की रिपोर्ट",
     suggestion: "सुझाव",
@@ -203,47 +158,16 @@ const translations = {
     "Choose your destination": "अपनी मंज़िल चुनें",
     "Find the right bus": "सही बस खोजें",
     "Follow your trip": "अपनी यात्रा देखें",
-    "Choose your starting stop. You can also search all routes without selecting stops.":
-      "शुरुआत का स्टॉप चुनें या बिना स्टॉप चुने सभी रूट खोजें।",
-    "Choose your destination stop, then continue to live bus results.":
-      "मंज़िल का स्टॉप चुनें, फिर लाइव बस परिणाम देखें।",
-    "Find buses or open an active route to see live stops, locations, arrivals, and fares.":
-      "लाइव स्टॉप, स्थान, आगमन समय और किराया देखने के लिए बसें खोजें या चालू रूट खोलें।",
-    "Tap Find buses to load matching routes and live bus information.":
-      "मिलते-जुलते रूट और लाइव बस की जानकारी पाने के लिए बसें खोजें पर टैप करें।",
-    "Pick where you are starting and where you want to go. You can also search by route name or number.":
-      "शुरुआत और मंज़िल चुनें। आप रूट के नाम या नंबर से भी खोज सकते हैं।",
-    "Compare matching routes, active buses, and the crowd badge before choosing a bus.":
-      "बस चुनने से पहले रूट, चालू बसें और भीड़ का संकेत देखें।",
-    "Open a bus to see its live position, route stops, arrival estimates, and the standard fare.":
-      "बस की लाइव जगह, स्टॉप, पहुँचने का अनुमान और सामान्य किराया देखने के लिए उसे खोलें।",
-    "Follow the real route stops here. Select your boarding stop and check arrival estimates.":
-      "यहाँ रूट के असली स्टॉप देखें। चढ़ने का स्टॉप चुनें और पहुँचने का अनुमान देखें।",
-    "Tap a bus card to open its live route details.":
-      "लाइव रूट की जानकारी खोलने के लिए बस कार्ड पर टैप करें।",
-    "Review matching routes here. When buses are available, tap a bus card to see its live route.":
-      "मिलते-जुलते रूट यहाँ देखें। बस उपलब्ध हो तो उसका लाइव रूट देखने के लिए कार्ड पर टैप करें।",
-    "Choose where your trip starts.": "अपनी यात्रा का शुरुआती स्टॉप चुनें।",
-    "Choose your destination stop.": "अपनी मंज़िल का स्टॉप चुनें।",
-    "Tap an active route to see its stops, bus locations, arrival estimates, and fares.":
-      "स्टॉप, बस की जगह, पहुँचने का अनुमान और किराया देखने के लिए चालू रूट पर टैप करें।",
-    "Choose both stops and tap Find buses to see matching routes.":
-      "मिलते-जुलते रूट देखने के लिए दोनों स्टॉप चुनें और बसें खोजें पर टैप करें।",
-    "Choose your start and destination, then tap Find buses to see matching routes.":
-      "शुरुआत और मंज़िल चुनें, फिर मिलते-जुलते रूट देखने के लिए बसें खोजें पर टैप करें।",
-    "Choose the starting stop.": "शुरुआत का स्टॉप चुनें।",
-    "Now choose the destination stop.": "अब मंज़िल का स्टॉप चुनें।",
-    "Your stops are ready. Tap Find buses to see matching routes.":
-      "आपके स्टॉप तैयार हैं। मिलते-जुलते रूट देखने के लिए बसें खोजें पर टैप करें।",
-    "Tap Find buses to see matching routes.":
-      "मिलते-जुलते रूट देखने के लिए बसें खोजें पर टैप करें।",
-    "Tap a route card to open its live stops, bus location, arrival estimates, and fare.":
-      "लाइव स्टॉप, बस की जगह, पहुँचने का अनुमान और किराया देखने के लिए रूट कार्ड पर टैप करें।",
-    "Search for buses to view available routes and follow a trip.":
-      "उपलब्ध रूट देखने और यात्रा ट्रैक करने के लिए बसें खोजें।",
-    "Try the highlighted control, or use Next to continue.":
-      "हाइलाइट किए गए विकल्प को आज़माएँ या आगे बढ़ने के लिए आगे दबाएँ।",
-    "Locating this feature…": "इस सुविधा को खोजा जा रहा है…",
+    "Select a starting stop.": "शुरुआती स्टॉप चुनें।",
+    "Choose where you want to go.": "अपनी मंज़िल चुनें।",
+    "Compare buses and arrival times.": "बसों और आने के समय की तुलना करें।",
+    "Track the bus along its route.": "रूट पर बस को ट्रैक करें।",
+    Demo: "डेमो",
+    "Select stop": "स्टॉप चुनें",
+    "Central Station": "सेंट्रल स्टेशन",
+    "Riverside Market": "रिवरसाइड मार्केट",
+    "Moderate crowd": "मध्यम भीड़",
+    Live: "लाइव",
     "Your stop": "आपका स्टॉप",
     Destination: "मंज़िल",
     "STEP ": "चरण ",
@@ -252,10 +176,7 @@ const translations = {
     Next: "आगे",
     Finish: "समाप्त",
     "Start again": "फिर से शुरू करें",
-    "Handy, conversational phrases for everyday bus trips. These are curated phrases, not live machine translations.":
-      "बस यात्रा में काम आने वाले रोज़मर्रा के वाक्य। ये चुने हुए वाक्य हैं, मशीन से किए गए अनुवाद नहीं।",
     "Search a phrase or situation": "वाक्य या स्थिति खोजें",
-    "No phrases found. Try another word.": "वाक्य नहीं मिला। कोई दूसरा शब्द खोजें।",
     "Ask the driver or conductor before boarding.":
       "चढ़ने से पहले ड्राइवर या कंडक्टर से पूछें।",
     "Useful when you are looking for the right bus stop.":
@@ -307,14 +228,6 @@ const translations = {
       "एक मिनट का कोड बैकएंड टर्मिनल में दिखाया गया है।",
   },
   Marathi: {
-    "YOUR EVERYDAY CITY GUIDE": "तुमच्या रोजच्या शहर प्रवासासाठी मार्गदर्शक",
-    "Where are you headed today?": "आज कुठे जायचे आहे?",
-    "Start with your bus. The rest of your city is just around the corner.":
-      "बसने प्रवास सुरू करा; शहरातील बाकी ठिकाणेही जवळच आहेत.",
-    "Data check interval": "माहिती तपासण्याचे अंतर",
-    "Find buses on your route": "तुमच्या मार्गावरील बस शोधा",
-    "Choose your stops to see available buses and where each one is.":
-      "उपलब्ध बस आणि त्यांची जागा पाहण्यासाठी थांबे निवडा.",
     From: "कुठून",
     To: "कुठपर्यंत",
     At: "येथे",
@@ -322,27 +235,23 @@ const translations = {
     stops: "थांबे",
     "Swap origin and destination": "सुरुवात आणि गंतव्य बदला",
     "Search bus routes": "बस मार्ग शोधा",
-    "Search route number or name": "मार्ग क्रमांक किंवा नाव शोधा",
+    "Recent stops": "अलीकडील थांबे",
+    Suggestions: "सूचना",
     "Find buses": "बस शोधा",
     "Recent searches": "अलीकडील शोध",
-    "Saved on this device until you remove them.":
-      "काढून टाकेपर्यंत हे शोध या डिव्हाइसवर जतन राहतील.",
-    "Your searches will appear here.": "तुमचे शोध येथे दिसतील.",
     Delete: "काढून टाका",
     "Any starting stop": "कोणताही सुरुवातीचा थांबा",
     "Any destination": "कोणतेही गंतव्य",
     "Active buses right now": "सध्या सुरू असलेल्या बस",
     "Checking active shifts…": "सुरू असलेल्या बस तपासत आहोत…",
-    "No active buses running right now. Search stops above to view schedules.":
-      "सध्या बस सुरू नाहीत. वेळापत्रक पाहण्यासाठी वर थांबे शोधा.",
-    "YOUR TRIP": "तुमचा प्रवास",
+    "No active buses.": "सध्या बस सुरू नाहीत.",
+    "No matching routes.": "जुळणारा मार्ग सापडला नाही.",
+    "No phrases found.": "वाक्य सापडले नाही.",
     "Choose a bus": "बस निवडा",
     "Edit stops": "थांबे बदला",
     "Show map": "नकाशा दाखवा",
     "Hide map": "नकाशा लपवा",
     "Live bus map": "बसचा थेट नकाशा",
-    "No routes match these stops. Try changing or swapping them.":
-      "या थांब्यांसाठी मार्ग सापडला नाही. थांबे बदलून पुन्हा पाहा.",
     "Route start": "मार्गाची सुरुवात",
     "Route end": "मार्गाचा शेवट",
     "Route start → Route end": "मार्गाची सुरुवात → मार्गाचा शेवट",
@@ -352,8 +261,6 @@ const translations = {
     "Track →": "ट्रॅक करा →",
     "Loading stops…": "थांब्यांची माहिती लोड होत आहे…",
     "Could not load buses:": "बसची माहिती मिळाली नाही:",
-    "No active buses are available for this trip right now.":
-      "या प्रवासासाठी सध्या बस उपलब्ध नाही.",
     "← Back to buses": "← बसच्या यादीकडे परत",
     LIVE: "थेट",
     TELEMETRY: "माहिती",
@@ -381,12 +288,8 @@ const translations = {
     "Synced ": "अपडेट ",
     "No active bus dispatched on this route":
       "या मार्गावर सध्या बस सोडलेली नाही",
-    "Route stops and live fares remain available while waiting for an active shift.":
-      "बस येईपर्यंत मार्गावरील थांबे आणि सध्याचे भाडे पाहू शकता.",
     "All active buses on this route": "या मार्गावरील सर्व सुरू असलेल्या बस",
     "Active bus on this route": "या मार्गावरील सुरू असलेली बस",
-    "Tap a bus to inspect live telemetry":
-      "थेट माहिती पाहण्यासाठी बस निवडा",
     Tracking: "ट्रॅक करत आहे",
     Inspect: "पहा",
     "STANDARD TRIP FARE": "सामान्य प्रवास भाडे",
@@ -394,12 +297,9 @@ const translations = {
     "Choose a starting stop and destination":
       "सुरुवातीचा थांबा आणि गंतव्य निवडा",
     "route discount active": "मार्गावरील सवलत लागू",
-    "Trip & fleet overview": "प्रवास आणि बसची माहिती",
     "Select origin & destination for exact fare":
       "अचूक भाड्यासाठी सुरुवात आणि गंतव्य निवडा",
     "Live PostGIS fare rule": "थेट PostGIS भाडे नियम",
-    "Connected to TRIXUL PostGIS backend":
-      "TRIXUL PostGIS सर्व्हरशी जोडलेले",
     "Arrived at destination": "गंतव्यस्थानी पोहोचले",
     "Destination passed": "गंतव्य मागे पडले",
     "At your boarding stop": "तुमच्या चढण्याच्या थांब्यावर",
@@ -419,16 +319,9 @@ const translations = {
     "Configure map tile attribution.": "नकाशा टाइलचे श्रेय कॉन्फिगर करा.",
     "Configure NEXT_PUBLIC_MAP_TILE_URL for a consistent tile layer.":
       "एकसारख्या नकाशा टाइलसाठी NEXT_PUBLIC_MAP_TILE_URL कॉन्फिगर करा.",
-    "More ways we can help": "आम्ही आणखी कशी मदत करू शकतो",
     "Track a route": "मार्ग ट्रॅक करा",
-    "Find buses and follow their live stops.":
-      "बस शोधा आणि त्यांचे थेट थांबे पहा.",
     Feedback: "अभिप्राय",
-    "Tell us what could work better.": "काय सुधारता येईल ते सांगा.",
     "Help & guide": "मदत आणि मार्गदर्शक",
-    "See simple steps to plan a trip.": "प्रवासाच्या सोप्या पायऱ्या पहा.",
-    "Swaym Yatri · Connected to TRIXUL PostGIS & ETM Telemetry":
-      "Swaym Yatri · TRIXUL PostGIS आणि ETM टेलीमेट्रीशी जोडलेले",
     Tracker: "ट्रॅकर",
     "Send feedback": "अभिप्राय पाठवा",
     Help: "मदत",
@@ -504,47 +397,16 @@ const translations = {
     "Choose your destination": "तुमचे गंतव्य निवडा",
     "Find the right bus": "योग्य बस शोधा",
     "Follow your trip": "तुमचा प्रवास पाहा",
-    "Choose your starting stop. You can also search all routes without selecting stops.":
-      "सुरुवातीचा थांबा निवडा किंवा थांबे न निवडता सर्व मार्ग शोधा.",
-    "Choose your destination stop, then continue to live bus results.":
-      "गंतव्याचा थांबा निवडा आणि थेट बसचे निकाल पहा.",
-    "Find buses or open an active route to see live stops, locations, arrivals, and fares.":
-      "थेट थांबे, स्थान, आगमन वेळा आणि भाडे पाहण्यासाठी बस शोधा किंवा सुरू असलेला मार्ग उघडा.",
-    "Tap Find buses to load matching routes and live bus information.":
-      "जुळणारे मार्ग आणि बसची थेट माहिती मिळवण्यासाठी बस शोधा वर टॅप करा.",
-    "Pick where you are starting and where you want to go. You can also search by route name or number.":
-      "सुरुवात आणि गंतव्य निवडा. मार्गाचे नाव किंवा क्रमांक वापरूनही शोधू शकता.",
-    "Compare matching routes, active buses, and the crowd badge before choosing a bus.":
-      "बस निवडण्यापूर्वी जुळणारे मार्ग, सुरू असलेल्या बस आणि गर्दीचा संकेत पाहा.",
-    "Open a bus to see its live position, route stops, arrival estimates, and the standard fare.":
-      "बसचे थेट स्थान, मार्गावरील थांबे, पोहोचण्याचा अंदाज आणि सामान्य भाडे पाहण्यासाठी ती उघडा.",
-    "Follow the real route stops here. Select your boarding stop and check arrival estimates.":
-      "इथले प्रत्यक्ष मार्ग थांबे पाहा. चढण्याचा थांबा निवडा आणि पोहोचण्याचा अंदाज तपासा.",
-    "Tap a bus card to open its live route details.":
-      "थेट मार्गाची माहिती पाहण्यासाठी बस कार्डवर टॅप करा.",
-    "Review matching routes here. When buses are available, tap a bus card to see its live route.":
-      "जुळणारे मार्ग इथे पाहा. बस उपलब्ध असल्यास तिचा थेट मार्ग पाहण्यासाठी बस कार्डवर टॅप करा.",
-    "Choose where your trip starts.": "तुमच्या प्रवासाचा सुरुवातीचा थांबा निवडा.",
-    "Choose your destination stop.": "तुमच्या गंतव्याचा थांबा निवडा.",
-    "Tap an active route to see its stops, bus locations, arrival estimates, and fares.":
-      "थांबे, बसचे स्थान, पोहोचण्याचा अंदाज आणि भाडे पाहण्यासाठी सुरू असलेल्या मार्गावर टॅप करा.",
-    "Choose both stops and tap Find buses to see matching routes.":
-      "जुळणारे मार्ग पाहण्यासाठी दोन्ही थांबे निवडा आणि बस शोधा वर टॅप करा.",
-    "Choose your start and destination, then tap Find buses to see matching routes.":
-      "सुरुवात आणि गंतव्य निवडा, नंतर जुळणारे मार्ग पाहण्यासाठी बस शोधा वर टॅप करा.",
-    "Choose the starting stop.": "सुरुवातीचा थांबा निवडा.",
-    "Now choose the destination stop.": "आता गंतव्याचा थांबा निवडा.",
-    "Your stops are ready. Tap Find buses to see matching routes.":
-      "तुमचे थांबे तयार आहेत. जुळणारे मार्ग पाहण्यासाठी बस शोधा वर टॅप करा.",
-    "Tap Find buses to see matching routes.":
-      "जुळणारे मार्ग पाहण्यासाठी बस शोधा वर टॅप करा.",
-    "Tap a route card to open its live stops, bus location, arrival estimates, and fare.":
-      "थेट थांबे, बसचे स्थान, पोहोचण्याचा अंदाज आणि भाडे पाहण्यासाठी मार्ग कार्डवर टॅप करा.",
-    "Search for buses to view available routes and follow a trip.":
-      "उपलब्ध मार्ग पाहण्यासाठी आणि प्रवास ट्रॅक करण्यासाठी बस शोधा.",
-    "Try the highlighted control, or use Next to continue.":
-      "हायलाइट केलेले बटण वापरून पाहा किंवा पुढे जाण्यासाठी पुढे दाबा.",
-    "Locating this feature…": "हे वैशिष्ट्य शोधत आहे…",
+    "Select a starting stop.": "सुरुवातीचा थांबा निवडा.",
+    "Choose where you want to go.": "तुम्हाला कुठे जायचे आहे ते निवडा.",
+    "Compare buses and arrival times.": "बस आणि येण्याच्या वेळांची तुलना करा.",
+    "Track the bus along its route.": "मार्गावर बसचा मागोवा घ्या.",
+    Demo: "नमुना",
+    "Select stop": "थांबा निवडा",
+    "Central Station": "सेंट्रल स्टेशन",
+    "Riverside Market": "रिव्हरसाइड मार्केट",
+    "Moderate crowd": "मध्यम गर्दी",
+    Live: "थेट",
     "Your stop": "तुमचा थांबा",
     Destination: "गंतव्य",
     "STEP ": "टप्पा ",
@@ -553,10 +415,7 @@ const translations = {
     Next: "पुढे",
     Finish: "पूर्ण",
     "Start again": "पुन्हा सुरू करा",
-    "Handy, conversational phrases for everyday bus trips. These are curated phrases, not live machine translations.":
-      "बस प्रवासात उपयोगी पडणारी रोजची बोलण्यातील वाक्ये. ही निवडलेली वाक्ये आहेत, मशीनने केलेले भाषांतर नाही.",
     "Search a phrase or situation": "वाक्य किंवा प्रसंग शोधा",
-    "No phrases found. Try another word.": "वाक्य सापडले नाही. दुसरा शब्द शोधा.",
     "Ask the driver or conductor before boarding.":
       "बस मध्ये चढण्यापूर्वी चालक किंवा वाहकाला विचारा.",
     "Useful when you are looking for the right bus stop.":

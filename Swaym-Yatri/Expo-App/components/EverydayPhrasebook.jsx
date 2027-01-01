@@ -37,11 +37,6 @@ export default function EverydayPhrasebook({ language = "Hindi" }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.intro}>
-        {t(
-          "Handy, conversational phrases for everyday bus trips. These are curated phrases, not live machine translations.",
-        )}
-      </Text>
       <View accessibilityRole="tablist" style={styles.languageRow}>
         {languages.map((option) => (
           <Pressable
@@ -89,7 +84,7 @@ export default function EverydayPhrasebook({ language = "Hindi" }) {
         ))}
         {filteredPhrases.length === 0 ? (
           <Text style={styles.empty}>
-            {t("No phrases found. Try another word.")}
+            {t("No phrases found.")}
           </Text>
         ) : null}
       </ScrollView>
@@ -99,7 +94,6 @@ export default function EverydayPhrasebook({ language = "Hindi" }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, gap: 10 },
-  intro: { color: "#65766c", fontSize: 13, lineHeight: 19 },
   languageRow: { flexDirection: "row", gap: 8 },
   languageChip: {
     borderColor: "#dce6e2",
