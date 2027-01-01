@@ -6,6 +6,11 @@ const translations = {
   Hindi: {
     From: "कहाँ से",
     To: "कहाँ तक",
+    "Find Your Bus": "अपनी बस खोजें",
+    "Search Results": "खोज के परिणाम",
+    "Active Routes": "सक्रिय रूट",
+    "Sign In": "साइन इन",
+    "Continue as Guest": "अतिथि के रूप में जारी रखें",
     At: "यहाँ",
     active: "चालू",
     stops: "स्टॉप",
@@ -230,6 +235,11 @@ const translations = {
   Marathi: {
     From: "कुठून",
     To: "कुठपर्यंत",
+    "Find Your Bus": "तुमची बस शोधा",
+    "Search Results": "शोध परिणाम",
+    "Active Routes": "सक्रिय मार्ग",
+    "Sign In": "साइन इन",
+    "Continue as Guest": "अतिथी म्हणून पुढे जा",
     At: "येथे",
     active: "सुरू",
     stops: "थांबे",

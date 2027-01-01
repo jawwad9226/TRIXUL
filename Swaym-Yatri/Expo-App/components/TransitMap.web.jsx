@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { LanguageContext, translateText } from "../localization";
+import { colors } from "../theme/colors";
 
 const LEAFLET_STYLESHEET_ID = "swaym-yatri-leaflet-styles";
 
@@ -82,7 +83,7 @@ function renderMapData(L, map, markerLayer, routeLayer, buses, stops) {
   const routeCoordinates = validStops.map((entry) => entry.coordinate);
   if (routeCoordinates.length > 1) {
     L.polyline(routeCoordinates, {
-      color: "#357764",
+      color: colors.accentStrong,
       weight: 4,
       opacity: 0.8,
     }).addTo(routeLayer);
@@ -90,9 +91,9 @@ function renderMapData(L, map, markerLayer, routeLayer, buses, stops) {
   validStops.forEach(({ stop, coordinate }) => {
     L.circleMarker(coordinate, {
       radius: 5,
-      color: "#fff",
+      color: colors.white,
       weight: 2,
-      fillColor: "#357764",
+      fillColor: colors.accentStrong,
       fillOpacity: 1,
     })
       .bindPopup(stop.stop_name || stop.name || "Route stop")
@@ -249,12 +250,12 @@ const styles = StyleSheet.create({
     height: 300,
     overflow: "hidden",
     borderRadius: 12,
-    backgroundColor: "#eaf3ed",
+    backgroundColor: colors.surfaceGreen,
   },
   error: {
-    color: "#9a5144",
+    color: colors.dangerMuted,
     fontSize: 12,
     paddingVertical: 6,
   },
-  attribution: { color: "#788780", fontSize: 10, textAlign: "right" },
+  attribution: { color: colors.textSubtle, fontSize: 10, textAlign: "right" },
 });

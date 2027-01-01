@@ -2,6 +2,7 @@ import MapView, { Marker, Polyline, UrlTile } from "react-native-maps";
 import { useContext } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { LanguageContext, translateText } from "../localization";
+import { colors } from "../theme/colors";
 
 function getCoordinate(item) {
   if (
@@ -81,7 +82,7 @@ export default function TransitMap({ buses = [], stops = [], tileUrl = "" }) {
         {validStops.length > 1 ? (
           <Polyline
             coordinates={validStops.map((entry) => entry.coordinate)}
-            strokeColor="#357764"
+            strokeColor={colors.accentStrong}
             strokeWidth={4}
           />
         ) : null}
@@ -89,7 +90,7 @@ export default function TransitMap({ buses = [], stops = [], tileUrl = "" }) {
           <Marker
             coordinate={coordinate}
             key={`stop-${stop.stop_id || stop.stop_name}`}
-            pinColor="#357764"
+            pinColor={colors.accentStrong}
             title={stop.stop_name || stop.name || "Route stop"}
           />
         ))}
@@ -127,9 +128,9 @@ const styles = StyleSheet.create({
     minHeight: 120,
     justifyContent: "center",
     borderRadius: 12,
-    backgroundColor: "#eaf3ed",
+    backgroundColor: colors.surfaceGreen,
     padding: 16,
   },
-  emptyText: { color: "#52645a", fontSize: 13, textAlign: "center" },
-  attribution: { color: "#788780", fontSize: 10, textAlign: "right" },
+  emptyText: { color: colors.textMuted, fontSize: 13, textAlign: "center" },
+  attribution: { color: colors.textSubtle, fontSize: 10, textAlign: "right" },
 });

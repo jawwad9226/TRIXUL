@@ -32,6 +32,7 @@ import { LanguageContext, translateText } from "./localization";
 import EverydayPhrasebook from "./components/EverydayPhrasebook";
 import HowToUseGuide from "./components/HowToUseGuide";
 import TransitMap from "./components/TransitMap";
+import { colors, darkColorTokens } from "./theme/colors";
 import {
   getRecentStops,
   getStopSuggestions,
@@ -56,69 +57,6 @@ const demoOrganizations = [
   "Demo Organization B",
 ];
 const ThemeContext = createContext(false);
-
-const darkColorTokens = {
-  color: {
-    "#20342f": "#edf5ee",
-    "#34443d": "#dbe7de",
-    "#285d4f": "#91c9a5",
-    "#357764": "#83c89c",
-    "#788780": "#afbeb3",
-    "#7b8c91": "#b6c3c6",
-    "#73827a": "#bdc9bf",
-    "#26755e": "#8ecfa7",
-    "#95622f": "#e8b875",
-    "#a56a2c": "#e8b875",
-    "#ad681e": "#f0bc78",
-    "#9a5144": "#f0a296",
-    "#b33f35": "#ff9588",
-    "#1f6b43": "#9bd8ad",
-    "#8c5a18": "#f0c779",
-    "#a53024": "#ff9b8f",
-    "#8d9992": "#a8b6ac",
-    "#64a183": "#91cba8",
-  },
-  backgroundColor: {
-    "#fbfcfa": "#141d18",
-    "#f4f8f6": "#141d18",
-    "#fff": "#1e2a23",
-    "#ffffffd9": "#26342c",
-    "#fbfdfb": "#202d26",
-    "#f5f8f4": "#1a2720",
-    "#f5faf6": "#202d26",
-    "#f0f7f1": "#26382d",
-    "#e8f1ec": "#2b4034",
-    "#eaf3ed": "#293d32",
-    "#eaf3ec": "#293d32",
-    "#e4f0e7": "#2b4034",
-    "#edf4ee": "#293d32",
-    "#e1eee5": "#2b4034",
-    "#eaf4ed": "#293d32",
-    "#eaf2ee": "#202d26",
-    "#fff8ef": "#332a1d",
-    "#fff0dc": "#49371f",
-    "#fff4df": "#49371f",
-    "#fdecea": "#442522",
-    "#fff7f4": "#382321",
-    "#ffffff": "#1e2a23",
-  },
-  borderColor: {
-    "#e7ece8": "#35443a",
-    "#e6ece7": "#35443a",
-    "#e8ede8": "#35443a",
-    "#e1e9e3": "#3b4b40",
-    "#dce6e2": "#3b4b40",
-    "#e4eae4": "#35443a",
-    "#dce8df": "#3b4b40",
-    "#e2ebe5": "#3b4b40",
-    "#e8eee9": "#35443a",
-    "#edf0ed": "#35443a",
-    "#f1d8d1": "#62403a",
-    "#d6e4da": "#3b4b40",
-    "#d7e7dc": "#3b4b40",
-    "#9fbea9": "#587763",
-  },
-};
 
 function themeStyle(style, dark) {
   if (!dark || !style) return style;
@@ -491,8 +429,14 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
           >
             <Text style={styles.loginModalCloseText}>×</Text>
           </Pressable>
+          <View style={styles.loginBrandGroup}>
+            <View style={styles.loginBrandMark}>
+              <Text style={styles.loginBrandMarkText}>s</Text>
+            </View>
+            <Text style={styles.loginBrandName}>Swaym Yatri</Text>
+          </View>
           <Text style={styles.loginModalTitle}>
-            {step === "phone" ? "Sign in with your phone" : "Enter your code"}
+            {step === "phone" ? "Sign In" : "Enter your code"}
           </Text>
           {step === "code" ? (
             <Text style={styles.loginModalCopy}>
@@ -509,7 +453,7 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
                 keyboardType="phone-pad"
                 onChangeText={setPhoneNumber}
                 placeholder="+919876543210"
-                placeholderTextColor="#7b8c91"
+                placeholderTextColor={colors.placeholder}
                 style={styles.loginInput}
                 value={phoneNumber}
               />
@@ -528,7 +472,7 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
                 maxLength={6}
                 onChangeText={(value) => setCode(value.replace(/\D/g, ""))}
                 placeholder="000000"
-                placeholderTextColor="#7b8c91"
+                placeholderTextColor={colors.placeholder}
                 style={styles.loginInput}
                 value={code}
               />
@@ -574,6 +518,14 @@ function PhoneLoginModal({ visible, onClose, onAuthenticated }) {
               {error}
             </Text>
           ) : null}
+          <View style={styles.loginGuestDivider}>
+            <View style={styles.loginDividerLine} />
+            <Text style={styles.loginDividerText}>or</Text>
+            <View style={styles.loginDividerLine} />
+          </View>
+          <Pressable onPress={reset} style={styles.guestButton}>
+            <Text style={styles.guestButtonText}>Continue as Guest</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -659,7 +611,7 @@ function StopSelector({
             autoCapitalize="words"
             onChangeText={setStopSearch}
             placeholder="Type a stop name"
-            placeholderTextColor="#7b8c91"
+            placeholderTextColor={colors.placeholder}
             ref={stopSearchInputRef}
             returnKeyType="search"
             style={styles.stopSearchInput}
@@ -1605,25 +1557,55 @@ function AppContent() {
       <ThemeContext.Provider value={isDarkTheme}>
       <SafeAreaView style={themeStyle(styles.safeArea, isDarkTheme)}>
         <StatusBar
-          barStyle={isDarkTheme ? "light-content" : "dark-content"}
-          backgroundColor={isDarkTheme ? "#121a16" : "#f4f8f6"}
+          barStyle={Platform.OS === "android" ? "light-content" : "dark-content"}
+          backgroundColor={colors.primary}
         />
         <ScrollView
           ref={contentRef}
           contentContainerStyle={[
             styles.content,
-            Platform.OS === "android" && styles.contentWithBottomNav,
+            Platform.OS === "android" &&
+              screen === "search" &&
+              styles.contentWithBottomNav,
           ]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.header}>
-            <View style={styles.brandGroup}>
-              <View style={styles.brandMark}>
-                <Text style={styles.brandMarkText}>s</Text>
+          <View style={[styles.header, screen !== "search" && styles.innerHeader]}>
+            {screen === "search" ? (
+              <View style={styles.brandGroup}>
+                <View style={[styles.brandMark, styles.headerBrandMark]}>
+                  <Text
+                    style={[styles.brandMarkText, styles.headerBrandMarkText]}
+                  >
+                    s
+                  </Text>
+                </View>
+                <Text style={[styles.brand, styles.headerBrand]}>
+                  Swaym Yatri
+                </Text>
               </View>
-              <Text style={styles.brand}>Swaym Yatri</Text>
-            </View>
-            {Platform.OS === "android" && (
+            ) : (
+              <View style={styles.screenHeaderGroup}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    screen === "results" ? "Back to search" : "Back to results"
+                  }
+                  onPress={() =>
+                    setScreen(screen === "results" ? "search" : "results")
+                  }
+                  style={styles.screenHeaderBack}
+                >
+                  <Text style={styles.screenHeaderBackText}>‹</Text>
+                </Pressable>
+                <Text numberOfLines={1} style={styles.screenHeaderTitle}>
+                  {screen === "results"
+                    ? "Search Results"
+                    : selectedRoute?.route_name || "Route"}
+                </Text>
+              </View>
+            )}
+            {screen === "search" && Platform.OS === "android" && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Open navigation menu"
@@ -1635,7 +1617,7 @@ function AppContent() {
             )}
           </View>
 
-          {Platform.OS !== "android" && (
+          {Platform.OS !== "android" && screen === "search" && (
             <View style={styles.topNavigation}>
               <Pressable
                 accessibilityRole="button"
@@ -1704,6 +1686,7 @@ function AppContent() {
 
           {screen === "search" && (
             <>
+              <Text style={styles.searchPageTitle}>Find Your Bus</Text>
               <View style={styles.hero}>
                 <StopSelector
                   label="From"
@@ -1810,14 +1793,7 @@ function AppContent() {
               <View style={styles.recentSearchSection}>
                 <View style={styles.recentSearchHeading}>
                   <View>
-                    <Text style={styles.sectionTitle}>
-                      Active buses right now
-                    </Text>
-                    <Text style={styles.muted}>
-                      {loadingRoutes
-                        ? "Checking active shifts…"
-                        : `${activeRoutesPreview.length} routes running`}
-                    </Text>
+                    <Text style={styles.sectionTitle}>Active Routes</Text>
                   </View>
                   <Text style={styles.recentSearchCount}>
                     {totalActiveNetworkBuses}
@@ -1893,7 +1869,7 @@ function AppContent() {
               </MapDisclosure>
               {loadingSearch ? (
                 <ActivityIndicator
-                  color={isDarkTheme ? "#83c89c" : "#357764"}
+                  color={isDarkTheme ? colors.dark.accentStrong : colors.accentStrong}
                 />
               ) : null}
               {!loadingSearch && searchResults.length === 0 && !apiError ? (
@@ -2007,13 +1983,6 @@ function AppContent() {
 
           {screen === "route" && (
             <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setScreen("results")}
-                style={styles.routeBackButton}
-              >
-                <Text style={styles.backButtonText}>← Back to buses</Text>
-              </Pressable>
               <View
                 style={[
                   styles.dashboardGrid,
@@ -2032,11 +2001,11 @@ function AppContent() {
                     <View style={styles.routeHeading}>
                       <View style={styles.routeHeadingCopy}>
                         <Text style={styles.sectionTitle}>
-                          {selectedRoute.route_name}
+                          {selectedRoute.stop_count} stops
                         </Text>
                         <Text style={styles.muted}>
                           {translateText(
-                            `${selectedRoute.stop_count} stops · ${buses.length} active ${buses.length === 1 ? "bus" : "buses"} running`,
+                            `${buses.length} active ${buses.length === 1 ? "bus" : "buses"} running`,
                             language,
                           )}
                         </Text>
@@ -2051,7 +2020,7 @@ function AppContent() {
                     </View>
                     {loadingRoute ? (
                       <ActivityIndicator
-                        color={isDarkTheme ? "#83c89c" : "#087e75"}
+                        color={isDarkTheme ? colors.dark.accentStrong : colors.success}
                       />
                     ) : null}
                     {routeDetail && (
@@ -2250,7 +2219,7 @@ function AppContent() {
                         })}
                         {!busesLoaded && !apiError ? (
                           <ActivityIndicator
-                            color={isDarkTheme ? "#83c89c" : "#357764"}
+                            color={isDarkTheme ? colors.dark.accentStrong : colors.accentStrong}
                           />
                         ) : null}
 
@@ -2361,11 +2330,8 @@ function AppContent() {
             </View>
           )}
 
-          <Text style={styles.footer}>
-            Swaym Yatri
-          </Text>
         </ScrollView>
-        {Platform.OS === "android" && (
+        {Platform.OS === "android" && screen === "search" && (
           <View style={styles.bottomNav}>
             <Pressable
               accessibilityRole="button"
@@ -2557,10 +2523,14 @@ function AppContent() {
                     setScreen("search");
                     contentRef.current?.scrollTo({ y: 0, animated: true });
                   }}
-                  style={styles.drawerItem}
+                  style={[styles.drawerItem, styles.drawerItemActive]}
                 >
                   <Text style={styles.drawerItemIcon}>↗</Text>
-                  <Text style={styles.drawerItemText}>Track route</Text>
+                  <Text
+                    style={[styles.drawerItemText, styles.drawerItemTextActive]}
+                  >
+                    Track route
+                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -2660,9 +2630,16 @@ function AppContent() {
                   accessibilityRole="button"
                   accessibilityLabel="Close"
                   onPress={() => setActiveTool("")}
-                  style={styles.modalClose}
+                  style={[styles.modalClose, styles.primaryModalClose]}
                 >
-                  <Text style={styles.modalCloseText}>×</Text>
+                  <Text
+                    style={[
+                      styles.modalCloseText,
+                      styles.primaryModalCloseText,
+                    ]}
+                  >
+                    ×
+                  </Text>
                 </Pressable>
               </View>
               {activeTool === "theme" ? (
@@ -2930,7 +2907,7 @@ export default function App() {
 }
 
 const baseStyles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#fbfcfa" },
+  safeArea: { flex: 1, backgroundColor: colors.page },
   content: {
     width: "100%",
     maxWidth: 1120,
@@ -2942,14 +2919,38 @@ const baseStyles = StyleSheet.create({
   },
   contentWithBottomNav: { paddingBottom: 92 },
   header: {
-    minHeight: 58,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderBottomColor: "#e7ece8",
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: -18,
+    marginTop: -8,
+    paddingHorizontal: 18,
+    backgroundColor: colors.primary,
   },
+  innerHeader: { justifyContent: "flex-start" },
   brandGroup: { flexDirection: "row", alignItems: "center", gap: 9 },
+  screenHeaderGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minWidth: 0,
+  },
+  screenHeaderBack: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+    backgroundColor: colors.primaryDark,
+  },
+  screenHeaderBackText: { color: colors.white, fontSize: 30, lineHeight: 34 },
+  screenHeaderTitle: {
+    flexShrink: 1,
+    color: colors.white,
+    fontSize: 17,
+    fontWeight: "800",
+  },
   menuButton: {
     width: 40,
     height: 40,
@@ -2957,9 +2958,9 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 2,
     borderRadius: 10,
-    backgroundColor: "#e8f1ec",
+    backgroundColor: colors.primaryDark,
   },
-  menuButtonText: { color: "#285d4f", fontSize: 19, fontWeight: "800" },
+  menuButtonText: { color: colors.white, fontSize: 19, fontWeight: "800" },
   brandMark: {
     width: 31,
     height: 31,
@@ -2969,27 +2970,30 @@ const baseStyles = StyleSheet.create({
     borderTopRightRadius: 10,
     borderBottomRightRadius: 10,
     borderBottomLeftRadius: 3,
-    backgroundColor: "#357764",
+    backgroundColor: colors.primary,
   },
   brandMarkText: {
-    color: "#fff",
+    color: colors.white,
     fontFamily: "Georgia",
     fontSize: 21,
     fontStyle: "italic",
     fontWeight: "700",
   },
+  headerBrandMark: { backgroundColor: colors.primaryDark },
+  headerBrandMarkText: { color: colors.white },
   brand: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: "800",
     letterSpacing: -0.3,
   },
+  headerBrand: { color: colors.white },
   accountButton: {
     minHeight: 38,
     justifyContent: "center",
     paddingHorizontal: 10,
   },
-  accountButtonText: { color: "#285d4f", fontSize: 12, fontWeight: "800" },
+  accountButtonText: { color: colors.accent, fontSize: 12, fontWeight: "800" },
   topNavigation: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -3002,17 +3006,23 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#e1e9e3",
-    backgroundColor: "#fff",
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.white,
   },
-  navChipText: { color: "#285d4f", fontSize: 11, fontWeight: "800" },
-  muted: { color: "#788780", fontSize: 12, lineHeight: 18, marginTop: 4 },
+  navChipText: { color: colors.accent, fontSize: 11, fontWeight: "800" },
+  muted: { color: colors.textSubtle, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  searchPageTitle: {
+    color: colors.textPrimary,
+    fontSize: 20,
+    fontWeight: "800",
+    marginTop: 1,
+  },
   hero: {
     overflow: "hidden",
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 14,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     paddingBottom: 14,
   },
   searchRow: {
@@ -3020,11 +3030,11 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 15,
   },
   input: {
-    backgroundColor: "#fff",
-    borderColor: "#e8ede8",
+    backgroundColor: colors.white,
+    borderColor: colors.borderMuted,
     borderRadius: 8,
     borderWidth: 1,
-    color: "#34443d",
+    color: colors.textSecondary,
     fontSize: 13,
     minHeight: 44,
     paddingHorizontal: 11,
@@ -3038,32 +3048,32 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    borderColor: "#e8ede8",
+    borderColor: colors.borderMuted,
     borderWidth: 1,
     borderRadius: 8,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     paddingHorizontal: 11,
   },
-  stopSearchField: { borderColor: "#357764" },
-  stopSelectValue: { flex: 1, color: "#34443d", fontSize: 13 },
-  stopSelectChevron: { color: "#357764", fontSize: 19, fontWeight: "700" },
+  stopSearchField: { borderColor: colors.accentStrong },
+  stopSelectValue: { flex: 1, color: colors.textSecondary, fontSize: 13 },
+  stopSelectChevron: { color: colors.accentStrong, fontSize: 19, fontWeight: "700" },
   stopSearchClose: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 21,
     lineHeight: 24,
     paddingLeft: 8,
   },
-  stopUnavailable: { color: "#a56a2c", fontSize: 10, marginTop: 4 },
+  stopUnavailable: { color: colors.warning, fontSize: 10, marginTop: 4 },
   stopInlinePicker: {
     marginTop: 6,
     padding: 8,
-    borderColor: "#e8ede8",
+    borderColor: colors.borderMuted,
     borderWidth: 1,
     borderRadius: 10,
-    backgroundColor: "#fbfcfa",
+    backgroundColor: colors.page,
   },
   stopSuggestionHeading: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 10,
     fontWeight: "800",
     paddingHorizontal: 7,
@@ -3073,12 +3083,12 @@ const baseStyles = StyleSheet.create({
   stopSearchInput: {
     flex: 1,
     minHeight: 42,
-    color: "#34443d",
+    color: colors.textSecondary,
     fontSize: 13,
     paddingHorizontal: 0,
   },
   stopSearchEmpty: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 13,
     paddingHorizontal: 8,
     paddingVertical: 18,
@@ -3090,43 +3100,43 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 18,
-    backgroundColor: "#e8f1ec",
+    backgroundColor: colors.surfaceGreenSoft,
   },
-  modalCloseText: { color: "#285d4f", fontSize: 25, lineHeight: 28 },
+  modalCloseText: { color: colors.accent, fontSize: 25, lineHeight: 28 },
   stopOption: {
     minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderBottomColor: "#e7ece8",
+    borderBottomColor: colors.borderSoft,
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 7,
   },
-  stopOptionSelected: { backgroundColor: "#e8f1ec" },
-  stopOptionText: { color: "#34443d", fontSize: 13 },
-  stopOptionTextSelected: { color: "#285d4f", fontWeight: "800" },
+  stopOptionSelected: { backgroundColor: colors.surfaceGreenSoft },
+  stopOptionText: { color: colors.textSecondary, fontSize: 13 },
+  stopOptionTextSelected: { color: colors.accent, fontWeight: "800" },
   stopOptionCheck: {
-    color: "#357764",
+    color: colors.accentStrong,
     fontSize: 16,
     fontWeight: "800",
     paddingRight: 7,
   },
   button: {
     alignItems: "center",
-    backgroundColor: "#357764",
+    backgroundColor: colors.primary,
     borderRadius: 9,
     justifyContent: "center",
     minHeight: 44,
     paddingHorizontal: 14,
     marginTop: 8,
   },
-  buttonText: { color: "#fff", fontSize: 14, fontWeight: "800" },
-  buttonSecondary: { backgroundColor: "#e8f1ec" },
-  buttonSecondaryText: { color: "#285d4f" },
+  buttonText: { color: colors.white, fontSize: 14, fontWeight: "800" },
+  buttonSecondary: { backgroundColor: colors.surfaceGreenSoft },
+  buttonSecondaryText: { color: colors.accent },
   buttonDisabled: { opacity: 0.5 },
   buttonPressed: { opacity: 0.8 },
   section: { gap: 8 },
-  sectionTitle: { color: "#20342f", fontSize: 15, fontWeight: "800" },
+  sectionTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: "800" },
   dashboardGrid: { gap: 12 },
   dashboardGridWide: {
     flexDirection: "row",
@@ -3135,10 +3145,10 @@ const baseStyles = StyleSheet.create({
   },
   routePanel: {
     gap: 10,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 14,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     padding: 14,
   },
   routePanelWide: { flex: 1.55 },
@@ -3149,11 +3159,11 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 2,
   },
-  routeListIcon: { color: "#357764", fontSize: 24 },
+  routeListIcon: { color: colors.accentStrong, fontSize: 24 },
   routeCard: {
     alignItems: "center",
-    backgroundColor: "#fff",
-    borderColor: "#e6ece7",
+    backgroundColor: colors.white,
+    borderColor: colors.border,
     borderRadius: 9,
     borderWidth: 1,
     flexDirection: "row",
@@ -3161,20 +3171,20 @@ const baseStyles = StyleSheet.create({
     minHeight: 58,
     padding: 9,
   },
-  routeCardSelected: { borderColor: "#9fbea9", backgroundColor: "#f0f7f1" },
+  routeCardSelected: { borderColor: colors.borderSelected, backgroundColor: colors.surfaceGreenSelected },
   cardPressed: { opacity: 0.8 },
   routeBadge: {
     alignItems: "center",
-    backgroundColor: "#e8f1ec",
+    backgroundColor: colors.surfaceGreenSoft,
     borderRadius: 9,
     height: 34,
     justifyContent: "center",
     width: 34,
   },
-  routeBadgeText: { color: "#357764", fontSize: 11, fontWeight: "900" },
+  routeBadgeText: { color: colors.accentStrong, fontSize: 11, fontWeight: "900" },
   routeCopy: { flex: 1 },
-  routeName: { color: "#20342f", fontSize: 12, fontWeight: "800" },
-  chevron: { color: "#357764", fontSize: 24, paddingHorizontal: 5 },
+  routeName: { color: colors.textPrimary, fontSize: 12, fontWeight: "800" },
+  chevron: { color: colors.accentStrong, fontSize: 24, paddingHorizontal: 5 },
   routeHeading: {
     alignItems: "center",
     flexDirection: "row",
@@ -3184,28 +3194,28 @@ const baseStyles = StyleSheet.create({
   routeHeadingCopy: { flex: 1, minWidth: 0 },
   routeMeta: { alignItems: "flex-end", gap: 5 },
   dataBadge: {
-    backgroundColor: "#eaf3ec",
+    backgroundColor: colors.surfaceGreenAlt,
     borderRadius: 20,
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
-  dataBadgeDemo: { backgroundColor: "#fff0dc" },
+  dataBadgeDemo: { backgroundColor: colors.warningBackground },
   dataBadgeText: {
-    color: "#285d4f",
+    color: colors.accent,
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
-  dataBadgeTextDemo: { color: "#95622f" },
+  dataBadgeTextDemo: { color: colors.warningText },
   fieldLabel: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 12,
     fontWeight: "800",
     marginTop: 3,
   },
   progressPanel: {
-    backgroundColor: "#f5f8f4",
-    borderColor: "#e4eae4",
+    backgroundColor: colors.surfaceNeutral,
+    borderColor: colors.borderQuiet,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 8,
@@ -3220,10 +3230,10 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingBottom: 5,
   },
-  progressTitle: { color: "#20342f", fontSize: 11, fontWeight: "800" },
+  progressTitle: { color: colors.textPrimary, fontSize: 11, fontWeight: "800" },
   progressStop: {
     alignItems: "stretch",
-    borderColor: "transparent",
+    borderColor: colors.transparent,
     borderRadius: 8,
     borderWidth: 1,
     flexDirection: "row",
@@ -3231,14 +3241,14 @@ const baseStyles = StyleSheet.create({
     minHeight: 59,
     paddingHorizontal: 5,
   },
-  progressStopSelected: { backgroundColor: "#fff", borderColor: "#d7e7dc" },
+  progressStopSelected: { backgroundColor: colors.white, borderColor: colors.borderSelectedSoft },
   progressStep: {
     alignItems: "flex-start",
     justifyContent: "center",
     width: 28,
   },
   progressStepText: {
-    color: "#73827a",
+    color: colors.textDisabled,
     fontSize: 9,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
@@ -3250,7 +3260,7 @@ const baseStyles = StyleSheet.create({
     width: 18,
   },
   progressConnectorTop: {
-    backgroundColor: "#b9d1c0",
+    backgroundColor: colors.lineGreen,
     bottom: "50%",
     left: 7,
     position: "absolute",
@@ -3258,7 +3268,7 @@ const baseStyles = StyleSheet.create({
     width: 3,
   },
   progressConnectorBottom: {
-    backgroundColor: "#b9d1c0",
+    backgroundColor: colors.lineGreen,
     bottom: 0,
     left: 7,
     position: "absolute",
@@ -3266,18 +3276,18 @@ const baseStyles = StyleSheet.create({
     width: 3,
   },
   progressDot: {
-    backgroundColor: "#fff",
-    borderColor: "#7da38a",
+    backgroundColor: colors.white,
+    borderColor: colors.outlineGreen,
     borderRadius: 7,
     borderWidth: 3,
     height: 13,
     width: 13,
     zIndex: 1,
   },
-  progressDotSource: { borderColor: "#357764" },
+  progressDotSource: { borderColor: colors.accentStrong },
   progressDotCurrent: {
-    backgroundColor: "#357764",
-    borderColor: "#fff",
+    backgroundColor: colors.accentStrong,
+    borderColor: colors.white,
     height: 14,
     width: 14,
   },
@@ -3290,32 +3300,32 @@ const baseStyles = StyleSheet.create({
     zIndex: 2,
   },
   progressCopy: { flex: 1, justifyContent: "center", minWidth: 0 },
-  progressName: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  progressDistance: { color: "#788780", fontSize: 9, marginTop: 3 },
+  progressName: { color: colors.textPrimary, fontSize: 11, fontWeight: "800" },
+  progressDistance: { color: colors.textSubtle, fontSize: 9, marginTop: 3 },
   progressArrival: {
-    color: "#26755e",
+    color: colors.accentMuted,
     fontSize: 9,
     fontWeight: "800",
     marginTop: 3,
   },
   progressStatus: {
     alignSelf: "center",
-    color: "#357764",
+    color: colors.accentStrong,
     fontSize: 7,
     fontWeight: "900",
     textAlign: "right",
     width: 52,
   },
   emptyState: {
-    backgroundColor: "#fff7f4",
-    borderColor: "#f1d8d1",
+    backgroundColor: colors.dangerGuideBackground,
+    borderColor: colors.dangerBorder,
     borderWidth: 1,
     borderRadius: 9,
     padding: 11,
   },
-  emptyTitle: { color: "#20342f", fontSize: 11, fontWeight: "800" },
+  emptyTitle: { color: colors.textPrimary, fontSize: 11, fontWeight: "800" },
   emptyStateText: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 12,
     lineHeight: 18,
     padding: 12,
@@ -3327,97 +3337,97 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 9,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     paddingHorizontal: 9,
     paddingVertical: 7,
   },
-  activeBusCardSelected: { borderColor: "#9fbea9", backgroundColor: "#f0f7f1" },
+  activeBusCardSelected: { borderColor: colors.borderSelected, backgroundColor: colors.surfaceGreenSelected },
   activeBusIcon: {
     width: 29,
     height: 29,
     borderRadius: 8,
     overflow: "hidden",
-    backgroundColor: "#edf4ee",
+    backgroundColor: colors.surfaceGreenPaler,
     fontSize: 17,
     lineHeight: 29,
     textAlign: "center",
   },
   activeBusCopy: { flex: 1 },
-  activeBusRegistration: { color: "#20342f", fontSize: 11, fontWeight: "800" },
-  activeBusStop: { color: "#788780", fontSize: 9, marginTop: 3 },
+  activeBusRegistration: { color: colors.textPrimary, fontSize: 11, fontWeight: "800" },
+  activeBusStop: { color: colors.textSubtle, fontSize: 9, marginTop: 3 },
   busSelectorMeta: { alignItems: "flex-end" },
-  busSelectionLabel: { color: "#788780", fontSize: 9, fontWeight: "700" },
-  busSelectionLabelSelected: { color: "#357764" },
+  busSelectionLabel: { color: colors.textSubtle, fontSize: 9, fontWeight: "700" },
+  busSelectionLabelSelected: { color: colors.accentStrong },
   busStatusCard: {
-    borderColor: "#dce8df",
+    borderColor: colors.borderGreenSoft,
     borderWidth: 1,
     borderRadius: 11,
-    backgroundColor: "#f5faf6",
+    backgroundColor: colors.cardGreen,
     padding: 12,
   },
-  busStatusDemo: { borderColor: "#efdfc8", backgroundColor: "#fff8ef" },
+  busStatusDemo: { borderColor: colors.warningBorder, backgroundColor: colors.warningPale },
   busStatusHeading: { alignItems: "center", flexDirection: "row", gap: 9 },
   busStatusIcon: {
     width: 38,
     height: 38,
     borderRadius: 11,
     overflow: "hidden",
-    backgroundColor: "#e4f0e7",
+    backgroundColor: colors.surfaceGreenPale,
     fontSize: 21,
     lineHeight: 38,
     textAlign: "center",
   },
   busStatusIdentity: { flex: 1, minWidth: 0 },
   busStatusEyebrow: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
   busStatusRegistration: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: "900",
     marginTop: 3,
   },
   busStatusBadge: {
-    backgroundColor: "#eaf3ec",
+    backgroundColor: colors.surfaceGreenAlt,
     borderRadius: 20,
     paddingHorizontal: 8,
     paddingVertical: 6,
   },
-  busStatusBadgeDemo: { backgroundColor: "#fff0dc" },
-  busStatusBadgeStale: { backgroundColor: "#fff0dc" },
+  busStatusBadgeDemo: { backgroundColor: colors.warningBackground },
+  busStatusBadgeStale: { backgroundColor: colors.warningBackground },
   busStatusBadgeText: {
-    color: "#285d4f",
+    color: colors.accent,
     fontSize: 7,
     fontWeight: "900",
     letterSpacing: 0.35,
   },
-  busStatusBadgeTextDemo: { color: "#95622f" },
-  busStatusBadgeTextStale: { color: "#95622f" },
+  busStatusBadgeTextDemo: { color: colors.warningText },
+  busStatusBadgeTextStale: { color: colors.warningText },
   busStatusArrivalPanel: {
-    borderColor: "#e8eee9",
+    borderColor: colors.borderGreenPale,
     borderWidth: 1,
     borderRadius: 9,
-    backgroundColor: "#ffffffd9",
+    backgroundColor: colors.whiteGlass,
     marginTop: 11,
     padding: 12,
   },
-  busStatusArrivalLabel: { color: "#788780", fontSize: 10, fontWeight: "700" },
+  busStatusArrivalLabel: { color: colors.textSubtle, fontSize: 10, fontWeight: "700" },
   busStatusArrival: {
-    color: "#285d4f",
+    color: colors.accent,
     fontSize: 23,
     fontWeight: "900",
     lineHeight: 28,
     marginTop: 3,
   },
-  busStatusArrivalDemo: { color: "#95622f" },
+  busStatusArrivalDemo: { color: colors.warningText },
   busStatusArrivalDetail: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 9,
     fontWeight: "700",
     marginTop: 4,
@@ -3428,10 +3438,10 @@ const baseStyles = StyleSheet.create({
     gap: 8,
     marginTop: 10,
   },
-  busStatusLocationMarker: { color: "#357764", fontSize: 12 },
-  busStatusLocationLabel: { color: "#788780", fontSize: 9, fontWeight: "700" },
+  busStatusLocationMarker: { color: colors.accentStrong, fontSize: 12 },
+  busStatusLocationLabel: { color: colors.textSubtle, fontSize: 9, fontWeight: "700" },
   busStatusLocation: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 11,
     fontWeight: "800",
     lineHeight: 15,
@@ -3445,10 +3455,10 @@ const baseStyles = StyleSheet.create({
     gap: 4,
     marginTop: 9,
   },
-  busStatusFooterText: { color: "#788780", fontSize: 8 },
-  busStatusFooterStrong: { color: "#20342f", fontWeight: "900" },
+  busStatusFooterText: { color: colors.textSubtle, fontSize: 8 },
+  busStatusFooterStrong: { color: colors.textPrimary, fontWeight: "900" },
   busStatusNote: {
-    color: "#95622f",
+    color: colors.warningText,
     fontSize: 8,
     lineHeight: 12,
     marginTop: 7,
@@ -3459,10 +3469,10 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderColor: "#e7ece8",
+    borderColor: colors.borderSoft,
     borderWidth: 1,
     borderRadius: 9,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     padding: 10,
   },
   infoIcon: {
@@ -3470,8 +3480,8 @@ const baseStyles = StyleSheet.create({
     height: 32,
     borderRadius: 9,
     overflow: "hidden",
-    backgroundColor: "#e8f1ec",
-    color: "#357764",
+    backgroundColor: colors.surfaceGreenSoft,
+    color: colors.accentStrong,
     fontSize: 17,
     fontWeight: "800",
     lineHeight: 32,
@@ -3479,20 +3489,20 @@ const baseStyles = StyleSheet.create({
   },
   infoCopy: { flex: 1 },
   infoLabel: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 8,
     fontWeight: "800",
     letterSpacing: 0.6,
   },
   infoValue: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 11,
     fontWeight: "800",
     marginTop: 3,
   },
   panel: {
-    backgroundColor: "#fff",
-    borderColor: "#dce6e2",
+    backgroundColor: colors.white,
+    borderColor: colors.borderStrong,
     borderRadius: 16,
     borderWidth: 1,
     gap: 9,
@@ -3501,17 +3511,17 @@ const baseStyles = StyleSheet.create({
   loginModalBackdrop: {
     flex: 1,
     justifyContent: "center",
-    backgroundColor: "#20342f88",
+    backgroundColor: colors.darkOverlay,
     padding: 18,
   },
   loginModalCard: {
     width: "100%",
     maxWidth: 440,
     alignSelf: "center",
-    borderColor: "#e7ece8",
+    borderColor: colors.borderSoft,
     borderWidth: 1,
     borderRadius: 16,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     padding: 20,
   },
   loginModalClose: {
@@ -3521,51 +3531,93 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 17,
-    backgroundColor: "#e8f1ec",
+    backgroundColor: colors.surfaceGreenSoft,
   },
-  loginModalCloseText: { color: "#285d4f", fontSize: 23, lineHeight: 26 },
+  loginModalCloseText: { color: colors.accent, fontSize: 23, lineHeight: 26 },
+  loginBrandGroup: {
+    alignItems: "center",
+    gap: 7,
+    marginTop: -4,
+    marginBottom: 15,
+  },
+  loginBrandMark: {
+    width: 52,
+    height: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+  },
+  loginBrandMarkText: {
+    color: colors.white,
+    fontFamily: "Georgia",
+    fontSize: 37,
+    fontStyle: "italic",
+    fontWeight: "700",
+  },
+  loginBrandName: { color: colors.textPrimary, fontSize: 20, fontWeight: "900" },
   loginModalTitle: {
-    color: "#20342f",
-    fontSize: 22,
+    color: colors.textPrimary,
+    fontSize: 21,
     fontWeight: "800",
-    marginTop: 10,
+    marginTop: 5,
+    textAlign: "center",
   },
   loginModalCopy: {
-    color: "#788780",
+    color: colors.textSubtle,
     fontSize: 12,
     lineHeight: 18,
     marginTop: 6,
     marginBottom: 16,
   },
   loginInputLabel: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 11,
     fontWeight: "800",
     marginBottom: 6,
   },
   loginInput: {
     minHeight: 46,
-    borderColor: "#e8ede8",
+    borderColor: colors.borderMuted,
     borderWidth: 1,
     borderRadius: 8,
-    backgroundColor: "#fff",
-    color: "#34443d",
+    backgroundColor: colors.white,
+    color: colors.textSecondary,
     fontSize: 14,
     paddingHorizontal: 11,
   },
   loginChangePhone: { alignSelf: "flex-start", paddingVertical: 8 },
-  loginChangePhoneText: { color: "#285d4f", fontSize: 11, fontWeight: "800" },
+  loginChangePhoneText: { color: colors.accent, fontSize: 11, fontWeight: "800" },
+  loginGuestDivider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 14,
+    marginBottom: 10,
+  },
+  loginDividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
+  loginDividerText: { color: colors.textSubtle, fontSize: 11 },
+  guestButton: {
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: colors.lineGreen,
+    borderWidth: 1,
+    borderRadius: 9,
+    backgroundColor: colors.surfaceGreen,
+  },
+  guestButtonText: { color: colors.accent, fontSize: 13, fontWeight: "800" },
   errorText: {
-    color: "#b33f35",
+    color: colors.danger,
     fontSize: 13,
     fontWeight: "700",
     lineHeight: 19,
   },
-  successText: { color: "#087e75", fontSize: 12, lineHeight: 17 },
+  successText: { color: colors.success, fontSize: 12, lineHeight: 17 },
   loader: { marginVertical: 5 },
   discoverSection: { gap: 9, paddingVertical: 4 },
   discoverTitle: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 20,
     fontWeight: "700",
     letterSpacing: -0.5,
@@ -3576,10 +3628,10 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderColor: "#e7ece8",
+    borderColor: colors.borderSoft,
     borderWidth: 1,
     borderRadius: 10,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     paddingHorizontal: 10,
     paddingVertical: 9,
   },
@@ -3588,35 +3640,29 @@ const baseStyles = StyleSheet.create({
     height: 32,
     borderRadius: 9,
     overflow: "hidden",
-    backgroundColor: "#e8f1ec",
-    color: "#357764",
+    backgroundColor: colors.surfaceGreenSoft,
+    color: colors.accentStrong,
     fontSize: 17,
     lineHeight: 32,
     textAlign: "center",
   },
   discoverCopy: { flex: 1 },
-  discoverName: { color: "#20342f", fontSize: 11, fontWeight: "800" },
+  discoverName: { color: colors.textPrimary, fontSize: 11, fontWeight: "800" },
   comingSoon: {
     maxWidth: 75,
-    color: "#a56a2c",
+    color: colors.warning,
     fontSize: 7,
     fontWeight: "800",
     textAlign: "right",
-  },
-  footer: {
-    color: "#8d9992",
-    fontSize: 9,
-    paddingTop: 10,
-    textAlign: "center",
   },
   bottomNav: {
     minHeight: 67,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    borderTopColor: "#e6ece7",
+    borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     paddingHorizontal: 7,
     paddingTop: 4,
     paddingBottom: 5,
@@ -3637,29 +3683,29 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 16,
   },
-  bottomNavIconPillActive: { backgroundColor: "#eaf5ff" },
+  bottomNavIconPillActive: { backgroundColor: colors.surfaceGreenSoft },
   bottomNavIcon: {
-    color: "#64748b",
+    color: colors.navInactive,
     fontSize: 18,
     lineHeight: 22,
     fontWeight: "700",
   },
-  bottomNavIconActive: { color: "#1769aa" },
-  bottomNavText: { color: "#64748b", fontSize: 9, fontWeight: "700" },
-  bottomNavTextActive: { color: "#1769aa" },
+  bottomNavIconActive: { color: colors.primary },
+  bottomNavText: { color: colors.navInactive, fontSize: 9, fontWeight: "700" },
+  bottomNavTextActive: { color: colors.primary },
   drawerBackdrop: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "#17211d88",
+    backgroundColor: colors.darkScrim,
   },
   drawerScrim: { ...StyleSheet.absoluteFillObject },
   drawerPanel: {
     height: "100%",
-    backgroundColor: "#fbfcfa",
+    backgroundColor: colors.page,
     paddingHorizontal: 18,
     paddingTop: 24,
     elevation: 18,
-    shadowColor: "#000",
+    shadowColor: colors.black,
     shadowOpacity: 0.2,
     shadowRadius: 14,
     shadowOffset: { width: 4, height: 0 },
@@ -3669,7 +3715,7 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderBottomColor: "#e7ece8",
+    borderBottomColor: colors.borderSoft,
     borderBottomWidth: StyleSheet.hairlineWidth,
     marginBottom: 10,
     paddingBottom: 10,
@@ -3679,17 +3725,24 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    borderBottomColor: "#edf0ed",
+    borderBottomColor: colors.borderDark,
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 4,
   },
+  drawerItemActive: {
+    borderBottomWidth: 0,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceGreen,
+    paddingHorizontal: 8,
+  },
   drawerItemIcon: {
     width: 28,
-    color: "#357764",
+    color: colors.primary,
     fontSize: 18,
     textAlign: "center",
   },
-  drawerItemText: { color: "#20342f", fontSize: 14, fontWeight: "700" },
+  drawerItemText: { color: colors.textPrimary, fontSize: 14, fontWeight: "700" },
+  drawerItemTextActive: { color: colors.primary },
   swapButton: {
     alignSelf: "center",
     width: 38,
@@ -3698,19 +3751,19 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 7,
     marginBottom: 0,
-    borderColor: "#dce6e2",
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: 19,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
   },
-  swapButtonText: { color: "#285d4f", fontSize: 20, fontWeight: "800" },
+  swapButtonText: { color: colors.accent, fontSize: 20, fontWeight: "800" },
   resultsScreen: {
     gap: 12,
     padding: 14,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 14,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
   },
   resultsHeader: {
     flexDirection: "row",
@@ -3720,7 +3773,7 @@ const baseStyles = StyleSheet.create({
     marginBottom: 2,
   },
   resultsTitle: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 22,
     fontWeight: "800",
     marginTop: 4,
@@ -3734,29 +3787,29 @@ const baseStyles = StyleSheet.create({
   mapCard: {
     gap: 7,
     padding: 11,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
   },
   backButton: {
     minHeight: 42,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
-    borderColor: "#d6e4da",
+    borderColor: colors.borderGreen,
     borderWidth: 1,
     borderRadius: 9,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
   },
-  backButtonText: { color: "#285d4f", fontSize: 12, fontWeight: "800" },
+  backButtonText: { color: colors.accent, fontSize: 12, fontWeight: "800" },
   resultRouteCard: {
     gap: 8,
     padding: 12,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 11,
-    backgroundColor: "#fbfdfb",
+    backgroundColor: colors.cardSoft,
   },
   resultRouteHeading: {
     flexDirection: "row",
@@ -3765,8 +3818,8 @@ const baseStyles = StyleSheet.create({
     gap: 8,
   },
   resultBusCount: {
-    color: "#285d4f",
-    backgroundColor: "#e8f1ec",
+    color: colors.accent,
+    backgroundColor: colors.surfaceGreenSoft,
     fontSize: 11,
     fontWeight: "800",
     overflow: "hidden",
@@ -3781,29 +3834,19 @@ const baseStyles = StyleSheet.create({
     gap: 9,
     paddingHorizontal: 9,
     paddingVertical: 8,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 9,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
   },
-  resultBusAction: { color: "#285d4f", fontSize: 10, fontWeight: "800" },
-  routeBackButton: {
-    alignSelf: "flex-start",
-    minHeight: 42,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    borderColor: "#d6e4da",
-    borderWidth: 1,
-    borderRadius: 9,
-    backgroundColor: "#fff",
-  },
+  resultBusAction: { color: colors.accent, fontSize: 10, fontWeight: "800" },
   recentSearchSection: {
     gap: 8,
     padding: 14,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 14,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
   },
   recentSearchHeading: {
     flexDirection: "row",
@@ -3815,8 +3858,8 @@ const baseStyles = StyleSheet.create({
   recentSearchCount: {
     minWidth: 28,
     borderRadius: 16,
-    backgroundColor: "#e8f1ec",
-    color: "#285d4f",
+    backgroundColor: colors.surfaceGreenSoft,
+    color: colors.accent,
     fontSize: 11,
     fontWeight: "800",
     overflow: "hidden",
@@ -3829,20 +3872,20 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 9,
-    backgroundColor: "#fbfdfb",
+    backgroundColor: colors.cardSoft,
     paddingHorizontal: 10,
   },
   recentSearchOpen: { flex: 1, justifyContent: "center", minHeight: 48 },
-  recentSearchRoute: { color: "#20342f", fontSize: 12, fontWeight: "800" },
+  recentSearchRoute: { color: colors.textPrimary, fontSize: 12, fontWeight: "800" },
   recentSearchDelete: {
     minHeight: 40,
     justifyContent: "center",
     paddingHorizontal: 8,
   },
-  recentSearchDeleteText: { color: "#9a5144", fontSize: 11, fontWeight: "800" },
+  recentSearchDeleteText: { color: colors.dangerMuted, fontSize: 11, fontWeight: "800" },
   bottomTools: { gap: 10, paddingTop: 4 },
   toolGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   toolCard: {
@@ -3850,9 +3893,9 @@ const baseStyles = StyleSheet.create({
     flexBasis: 145,
     minHeight: 120,
     borderRadius: 13,
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     padding: 13,
   },
   toolIcon: {
@@ -3860,24 +3903,24 @@ const baseStyles = StyleSheet.create({
     height: 29,
     overflow: "hidden",
     borderRadius: 9,
-    backgroundColor: "#eaf3ed",
-    color: "#357764",
+    backgroundColor: colors.surfaceGreen,
+    color: colors.accentStrong,
     fontSize: 18,
     lineHeight: 29,
     textAlign: "center",
     fontWeight: "800",
   },
   toolTitle: {
-    color: "#20342f",
+    color: colors.textPrimary,
     fontSize: 12,
     fontWeight: "800",
     marginTop: 9,
   },
-  toolCopy: { color: "#788780", fontSize: 12, lineHeight: 18, marginTop: 8 },
+  toolCopy: { color: colors.textSubtle, fontSize: 12, lineHeight: 18, marginTop: 8 },
   toolModalBackdrop: {
     flex: 1,
     justifyContent: "center",
-    backgroundColor: "#20342f88",
+    backgroundColor: colors.darkOverlay,
     padding: 16,
   },
   toolModalCard: {
@@ -3887,7 +3930,7 @@ const baseStyles = StyleSheet.create({
     alignSelf: "center",
     overflow: "hidden",
     borderRadius: 16,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     padding: 17,
   },
   phrasebookModalCard: { height: "90%" },
@@ -3896,32 +3939,42 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    paddingBottom: 10,
+    minHeight: 54,
+    marginTop: -17,
+    marginHorizontal: -17,
+    marginBottom: 14,
+    paddingHorizontal: 17,
+    backgroundColor: colors.primary,
   },
   toolModalTitle: {
     flex: 1,
-    color: "#20342f",
+    color: colors.white,
     fontSize: 18,
     fontWeight: "800",
   },
-  settingsOptions: { gap: 8 },
+  primaryModalClose: { backgroundColor: colors.primaryDark },
+  primaryModalCloseText: { color: colors.white },
+  settingsOptions: { gap: 9 },
   settingsRow: {
-    minHeight: 48,
+    minHeight: 54,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    borderBottomColor: "#edf0ed",
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    backgroundColor: colors.cardSoft,
+    paddingHorizontal: 12,
   },
-  settingsRowText: { color: "#20342f", fontSize: 13, fontWeight: "700" },
+  settingsRowText: { color: colors.textPrimary, fontSize: 13, fontWeight: "700" },
   feedbackInput: {
     minHeight: 120,
     textAlignVertical: "top",
-    borderColor: "#e6ece7",
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 10,
-    color: "#20342f",
+    color: colors.textPrimary,
     padding: 12,
     marginTop: 12,
   },
@@ -3931,25 +3984,25 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 9,
-    backgroundColor: "#357764",
+    backgroundColor: colors.accentStrong,
     paddingHorizontal: 14,
   },
-  memberSignInButtonText: { color: "#fff", fontSize: 13, fontWeight: "800" },
+  memberSignInButtonText: { color: colors.white, fontSize: 13, fontWeight: "800" },
   crowdPill: {
     alignSelf: "flex-start",
     borderRadius: 20,
-    backgroundColor: "#eaf4ed",
+    backgroundColor: colors.surfaceGreenTintAlt,
     marginTop: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  crowdPillYellow: { backgroundColor: "#fff4df" },
-  crowdPillOrange: { backgroundColor: "#fff0dc" },
-  crowdPillRed: { backgroundColor: "#fdecea" },
-  crowdPillText: { color: "#1f6b43", fontSize: 10, fontWeight: "800" },
-  crowdPillTextYellow: { color: "#8c5a18" },
-  crowdPillTextOrange: { color: "#ad681e" },
-  crowdPillTextRed: { color: "#a53024" },
+  crowdPillYellow: { backgroundColor: colors.warningYellow },
+  crowdPillOrange: { backgroundColor: colors.warningBackground },
+  crowdPillRed: { backgroundColor: colors.dangerBackground },
+  crowdPillText: { color: colors.crowdGreen, fontSize: 10, fontWeight: "800" },
+  crowdPillTextYellow: { color: colors.crowdYellow },
+  crowdPillTextOrange: { color: colors.warningStrong },
+  crowdPillTextRed: { color: colors.crowdRed },
 });
 
 const styles = baseStyles;
